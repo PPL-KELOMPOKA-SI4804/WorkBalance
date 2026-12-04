@@ -2,41 +2,49 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Briefcase,
-  CheckCircle2,
   Edit3,
-  Lock,
   Plus,
-  RefreshCw,
-  Search,
+  RotateCcw,
   Trash2,
   UserCheck,
   UserMinus,
   Users,
-  X,
 } from 'lucide-react';
-import AppShell from '../../components/AppShell';
-import { extractApiError } from '../../services/api';
-import { employeeService } from '../../services/employeeService';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { toast } from 'sonner';
+import AppShell from '@/components/AppShell';
+import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
+import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
+import { getInitials, ROLE_LABELS, ROLE_TONES } from '@/lib/navigation';
+import { extractApiError } from '@/services/api';
+import { employeeService } from '@/services/employeeService';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Spinner } from '@/components/ui/spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  ConfirmDialog,
+  DataTable,
+  DatePicker,
+  FormSheet,
+  KpiStatCard,
+  RowActionsMenu,
+  StatusBadge,
+} from '@/components/workbalance';
 
-const STATUS_PILLS = [
-  { value: '', label: 'Semua' },
-  { value: 'active', label: 'Aktif' },
-  { value: 'inactive', label: 'Nonaktif' },
-];
-
-const ROLE_LABELS = {
-  admin: 'Admin',
-  manager: 'Manajer',
-  employee: 'Pegawai',
-};
-
-function getInitials(name = '') {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return (name || 'PG').slice(0, 2).toUpperCase();
-}
+const ALL_VALUE = '__all__';
 
 function emptyEmployeeForm(departments, positions, employmentTypes) {
   return {
@@ -48,7 +56,7 @@ function emptyEmployeeForm(departments, positions, employmentTypes) {
     department_id: departments[0]?.id ? String(departments[0].id) : '',
     position_id: positions[0]?.id ? String(positions[0].id) : '',
     employment_type_id: employmentTypes[0]?.id ? String(employmentTypes[0].id) : '',
-    join_date: new Date().toISOString().slice(0, 10),
+    join_date: toISODateLocal(),
     status: 'active',
   };
 }
@@ -61,9 +69,19 @@ function emptyTypeForm() {
   };
 }
 
+function getDailyOvertimeThreshold(typeItem) {
+  if (typeItem?.max_daily_hours !== undefined && typeItem?.max_daily_hours !== null) {
+    return Number(typeItem.max_daily_hours);
+  }
+  return Number(typeItem?.work_days_per_week) === 6 ? 7 : 8;
+}
+
 export default function EmployeesPage({ readOnly = false }) {
+  const shouldReduceMotion = useReducedMotion();
+
   const [activeTab, setActiveTab] = useState('employees');
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [employees, setEmployees] = useState([]);
@@ -83,37 +101,31 @@ export default function EmployeesPage({ readOnly = false }) {
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
-  // Toast feedback
-  const [toast, setToast] = useState(null);
+  // Detail FormSheet State
+  const [detailEmployee, setDetailEmployee] = useState(null);
+  const [detailType, setDetailType] = useState(null);
 
-  // Employee Modal State
-  const [employeeModalOpen, setEmployeeModalOpen] = useState(false);
+  // Employee FormSheet State
+  const [employeeSheetOpen, setEmployeeSheetOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [employeeForm, setEmployeeForm] = useState(emptyEmployeeForm([], [], []));
   const [employeeFormError, setEmployeeFormError] = useState('');
   const [employeeSubmitting, setEmployeeSubmitting] = useState(false);
 
-  // Delete Employee Modal
+  // Delete Employee ConfirmDialog State
   const [deletingEmployee, setDeletingEmployee] = useState(null);
   const [deleteEmployeeLoading, setDeleteEmployeeLoading] = useState(false);
 
-  // Employment Type Modal State
-  const [typeModalOpen, setTypeModalOpen] = useState(false);
+  // Employment Type FormSheet State
+  const [typeSheetOpen, setTypeSheetOpen] = useState(false);
   const [editingType, setEditingType] = useState(null);
   const [typeForm, setTypeForm] = useState(emptyTypeForm());
   const [typeFormError, setTypeFormError] = useState('');
   const [typeSubmitting, setTypeSubmitting] = useState(false);
 
-  // Delete Type Modal
+  // Delete Employment Type ConfirmDialog State
   const [deletingType, setDeletingType] = useState(null);
   const [deleteTypeLoading, setDeleteTypeLoading] = useState(false);
-
-  const showToast = useCallback((type, message) => {
-    setToast({ type, message });
-    setTimeout(() => {
-      setToast((current) => (current?.message === message ? null : current));
-    }, 4500);
-  }, []);
 
   const loadAllData = useCallback(async () => {
     setLoading(true);
@@ -144,6 +156,7 @@ export default function EmployeesPage({ readOnly = false }) {
       setEmploymentTypes(typesRes || []);
       setDepartments(deptRes || []);
       setPositions(posRes || []);
+      setHasLoaded(true);
     } catch (err) {
       setErrorMsg(extractApiError(err, 'Gagal memuat data master pegawai.').message);
     } finally {
@@ -155,8 +168,10 @@ export default function EmployeesPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
+  useRefetchOnFocus(loadAllData);
+
   const hasActiveFilters = useMemo(
-    () => Boolean(search || statusFilter || departmentFilter || typeFilter),
+    () => Boolean(search.trim() || statusFilter || departmentFilter || typeFilter),
     [search, statusFilter, departmentFilter, typeFilter]
   );
 
@@ -167,15 +182,15 @@ export default function EmployeesPage({ readOnly = false }) {
     setTypeFilter('');
   };
 
-  // --- Employee CRUD Handlers ---
-  const openCreateEmployeeModal = () => {
+  // Employee CRUD Handlers
+  const openCreateEmployeeSheet = useCallback(() => {
     setEditingEmployee(null);
     setEmployeeForm(emptyEmployeeForm(departments, positions, employmentTypes));
     setEmployeeFormError('');
-    setEmployeeModalOpen(true);
-  };
+    setEmployeeSheetOpen(true);
+  }, [departments, positions, employmentTypes]);
 
-  const openEditEmployeeModal = (emp) => {
+  const openEditEmployeeSheet = useCallback((emp) => {
     setEditingEmployee(emp);
     setEmployeeForm({
       employee_code: emp.employee_code || '',
@@ -186,17 +201,33 @@ export default function EmployeesPage({ readOnly = false }) {
       department_id: String(emp.department_id || ''),
       position_id: String(emp.position_id || ''),
       employment_type_id: String(emp.employment_type_id || ''),
-      join_date: emp.join_date ? String(emp.join_date).slice(0, 10) : '',
+      join_date: toApiDate(emp.join_date),
       status: emp.status || 'active',
     });
     setEmployeeFormError('');
-    setEmployeeModalOpen(true);
-  };
+    setEmployeeSheetOpen(true);
+  }, []);
 
   const handleEmployeeSubmit = async (e) => {
     e.preventDefault();
-    setEmployeeSubmitting(true);
     setEmployeeFormError('');
+
+    if (
+      !employeeForm.department_id ||
+      !employeeForm.position_id ||
+      !employeeForm.employment_type_id
+    ) {
+      setEmployeeFormError('Departemen, jabatan, dan jenis kepegawaian wajib dipilih.');
+      return;
+    }
+
+    const joinDate = toApiDate(employeeForm.join_date);
+    if (!joinDate) {
+      setEmployeeFormError('Tanggal bergabung wajib dipilih.');
+      return;
+    }
+
+    setEmployeeSubmitting(true);
 
     const payload = {
       employee_code: employeeForm.employee_code.trim(),
@@ -204,7 +235,7 @@ export default function EmployeesPage({ readOnly = false }) {
       department_id: Number(employeeForm.department_id),
       position_id: Number(employeeForm.position_id),
       employment_type_id: Number(employeeForm.employment_type_id),
-      join_date: employeeForm.join_date,
+      join_date: joinDate,
       status: employeeForm.status,
       role: employeeForm.role,
     };
@@ -220,12 +251,12 @@ export default function EmployeesPage({ readOnly = false }) {
     try {
       if (editingEmployee) {
         const res = await employeeService.updateEmployee(editingEmployee.id, payload);
-        showToast('success', res.message || 'Data pegawai berhasil diperbarui.');
+        toast.success(res.message || 'Data pegawai berhasil diperbarui.');
       } else {
         const res = await employeeService.createEmployee(payload);
-        showToast('success', res.message || 'Data pegawai berhasil ditambahkan.');
+        toast.success(res.message || 'Data pegawai berhasil ditambahkan.');
       }
-      setEmployeeModalOpen(false);
+      setEmployeeSheetOpen(false);
       await loadAllData();
     } catch (err) {
       setEmployeeFormError(extractApiError(err, 'Gagal menyimpan data pegawai.').message);
@@ -239,27 +270,29 @@ export default function EmployeesPage({ readOnly = false }) {
     setDeleteEmployeeLoading(true);
 
     try {
-      const res = await employeeService.deleteEmployee(deletingEmployee.id);
-      showToast('success', res.message || 'Data pegawai berhasil dihapus.');
+      const targetId = deletingEmployee.id;
+      const res = await employeeService.deleteEmployee(targetId);
+      toast.success(res.message || 'Data pegawai berhasil dihapus.');
       setDeletingEmployee(null);
+      setDetailEmployee((prev) => (prev?.id === targetId ? null : prev));
       await loadAllData();
     } catch (err) {
-      showToast('error', extractApiError(err, 'Gagal menghapus pegawai.').message);
+      toast.error(extractApiError(err, 'Gagal menghapus pegawai.').message);
       setDeletingEmployee(null);
     } finally {
       setDeleteEmployeeLoading(false);
     }
   };
 
-  // --- Employment Type CRUD Handlers ---
-  const openCreateTypeModal = () => {
+  // Employment Type CRUD Handlers
+  const openCreateTypeSheet = useCallback(() => {
     setEditingType(null);
     setTypeForm(emptyTypeForm());
     setTypeFormError('');
-    setTypeModalOpen(true);
-  };
+    setTypeSheetOpen(true);
+  }, []);
 
-  const openEditTypeModal = (typeItem) => {
+  const openEditTypeSheet = useCallback((typeItem) => {
     setEditingType(typeItem);
     setTypeForm({
       name: typeItem.name || '',
@@ -267,8 +300,8 @@ export default function EmployeesPage({ readOnly = false }) {
       normal_weekly_hours: String(typeItem.normal_weekly_hours || 40),
     });
     setTypeFormError('');
-    setTypeModalOpen(true);
-  };
+    setTypeSheetOpen(true);
+  }, []);
 
   const handleTypeSubmit = async (e) => {
     e.preventDefault();
@@ -284,12 +317,12 @@ export default function EmployeesPage({ readOnly = false }) {
     try {
       if (editingType) {
         const res = await employeeService.updateEmploymentType(editingType.id, payload);
-        showToast('success', res.message || 'Jenis kepegawaian berhasil diperbarui.');
+        toast.success(res.message || 'Jenis kepegawaian berhasil diperbarui.');
       } else {
         const res = await employeeService.createEmploymentType(payload);
-        showToast('success', res.message || 'Jenis kepegawaian berhasil ditambahkan.');
+        toast.success(res.message || 'Jenis kepegawaian berhasil ditambahkan.');
       }
-      setTypeModalOpen(false);
+      setTypeSheetOpen(false);
       await loadAllData();
     } catch (err) {
       setTypeFormError(extractApiError(err, 'Gagal menyimpan jenis kepegawaian.').message);
@@ -303,921 +336,1340 @@ export default function EmployeesPage({ readOnly = false }) {
     setDeleteTypeLoading(true);
 
     try {
-      const res = await employeeService.deleteEmploymentType(deletingType.id);
-      showToast('success', res.message || 'Jenis kepegawaian berhasil dihapus.');
+      const targetId = deletingType.id;
+      const res = await employeeService.deleteEmploymentType(targetId);
+      toast.success(res.message || 'Jenis kepegawaian berhasil dihapus.');
       setDeletingType(null);
+      setDetailType((prev) => (prev?.id === targetId ? null : prev));
       await loadAllData();
     } catch (err) {
-      showToast('error', extractApiError(err, 'Jenis kepegawaian tidak dapat dihapus.').message);
+      toast.error(extractApiError(err, 'Jenis kepegawaian tidak dapat dihapus.').message);
       setDeletingType(null);
     } finally {
       setDeleteTypeLoading(false);
     }
   };
 
-  const kpiCards = [
-    {
-      label: 'Total Pegawai',
-      value: summary.total,
-      badge: 'Seluruh unit organisasi',
-      badgeClass: 'bg-[#E0F2FE] text-[#0369A1]',
-      icon: Users,
-      iconBg: 'bg-[#E0F2FE] text-[#0284C7]',
-    },
-    {
-      label: 'Pegawai Aktif',
-      value: summary.active,
-      badge: 'Akun aktif beroperasi',
-      badgeClass: 'bg-[#D1FAE5] text-[#047857]',
-      icon: UserCheck,
-      iconBg: 'bg-[#D1FAE5] text-[#10B981]',
-    },
-    {
-      label: 'Pegawai Nonaktif',
-      value: summary.inactive,
-      badge: 'Akses dinonaktifkan',
-      badgeClass: 'bg-[#FEF3C7] text-[#B45309]',
-      icon: UserMinus,
-      iconBg: 'bg-[#FEF3C7] text-[#F59E0B]',
-    },
-    {
-      label: 'Jenis Kepegawaian',
-      value: summary.employment_types_count,
-      badge: 'Acuan jam kerja normal',
-      badgeClass: 'bg-slate-100 text-slate-600',
-      icon: Briefcase,
-      iconBg: 'bg-slate-100 text-[#1E293B]',
-    },
-  ];
+  // DataTable Columns: Employees
+  const employeeColumns = useMemo(() => {
+    const baseColumns = [
+      {
+        accessorKey: 'employee_code',
+        header: 'Kode',
+        size: 110,
+        minSize: 88,
+        maxSize: 180,
+        cell: ({ row }) => (
+          <span
+            className="block truncate font-mono text-xs font-normal text-foreground tabular-nums"
+            title={row.original.employee_code}
+          >
+            {row.original.employee_code}
+          </span>
+        ),
+      },
+      {
+        accessorFn: (row) => row.full_name || '',
+        id: 'employee',
+        header: 'Nama Lengkap',
+        size: 215,
+        minSize: 145,
+        maxSize: 380,
+        cell: ({ row }) => {
+          const emp = row.original;
+          return (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Avatar className="size-8 shrink-0 border border-border">
+                <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                  {getInitials(emp.full_name, emp.user_account?.email)}
+                </AvatarFallback>
+              </Avatar>
+              <span
+                className="min-w-0 truncate text-sm font-medium text-foreground"
+                title={emp.full_name}
+              >
+                {emp.full_name}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        accessorFn: (row) => row.user_account?.email || '',
+        id: 'email',
+        header: 'Email',
+        size: 230,
+        minSize: 150,
+        maxSize: 380,
+        cell: ({ row }) => {
+          const email = row.original.user_account?.email;
+          return (
+            <span
+              className="block truncate text-sm text-muted-foreground"
+              title={email || undefined}
+            >
+              {email || '-'}
+            </span>
+          );
+        },
+      },
+      {
+        accessorFn: (row) =>
+          row.user_account?.role
+            ? ROLE_LABELS[row.user_account.role] || row.user_account.role
+            : '',
+        id: 'role',
+        header: 'Peran',
+        size: 115,
+        minSize: 90,
+        maxSize: 180,
+        cell: ({ row }) => {
+          const role = row.original.user_account?.role;
+          if (!role) {
+            return <span className="block truncate text-sm text-muted-foreground">-</span>;
+          }
+          const label = ROLE_LABELS[role] || role;
+          return (
+            <StatusBadge
+              tone={ROLE_TONES[role] || 'neutral'}
+              label={label}
+              showDot={false}
+              className="max-w-full truncate"
+            />
+          );
+        },
+      },
+      {
+        accessorFn: (row) => row.department?.name || '',
+        id: 'department',
+        header: 'Departemen',
+        size: 210,
+        minSize: 135,
+        maxSize: 360,
+        cell: ({ row }) => {
+          const dept = row.original.department;
+          if (!dept) {
+            return <span className="block truncate text-sm text-muted-foreground">-</span>;
+          }
+          const fullLabel = dept.code ? `${dept.code} - ${dept.name}` : dept.name;
+          return (
+            <div className="flex min-w-0 items-center gap-1.5" title={fullLabel}>
+              {dept.code && (
+                <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs font-normal text-foreground tabular-nums">
+                  {dept.code}
+                </span>
+              )}
+              <span className="min-w-0 truncate text-sm text-foreground">{dept.name}</span>
+            </div>
+          );
+        },
+      },
+      {
+        accessorFn: (row) => row.position?.title || '',
+        id: 'position',
+        header: 'Jabatan',
+        size: 215,
+        minSize: 135,
+        maxSize: 360,
+        cell: ({ row }) => {
+          const pos = row.original.position;
+          if (!pos?.title) {
+            return <span className="block truncate text-sm text-muted-foreground">-</span>;
+          }
+          const fullLabel = pos.level ? `${pos.title} (${pos.level})` : pos.title;
+          return (
+            <span className="block truncate text-sm text-foreground" title={fullLabel}>
+              {pos.title}
+              {pos.level && (
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  · {pos.level}
+                </span>
+              )}
+            </span>
+          );
+        },
+      },
+      {
+        accessorFn: (row) => row.employment_type?.name || '',
+        id: 'employment_type',
+        header: 'Jenis Kerja',
+        size: 175,
+        minSize: 125,
+        maxSize: 280,
+        cell: ({ row }) => {
+          const typeName = row.original.employment_type?.name;
+          return (
+            <span
+              className="block truncate text-sm text-foreground"
+              title={typeName || undefined}
+            >
+              {typeName || '-'}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: 'join_date',
+        header: 'Tgl Bergabung',
+        size: 165,
+        minSize: 130,
+        maxSize: 240,
+        cell: ({ row }) => {
+          const formatted = formatDate(row.original.join_date);
+          return (
+            <span
+              className="block truncate text-sm text-muted-foreground tabular-nums"
+              title={formatted}
+            >
+              {formatted}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        size: 115,
+        minSize: 92,
+        maxSize: 180,
+        cell: ({ row }) => (
+          <StatusBadge status={row.original.status === 'active' ? 'active' : 'inactive'} />
+        ),
+      },
+    ];
+
+    if (!readOnly) {
+      baseColumns.push({
+        id: 'actions',
+        header: () => <span className="sr-only">Aksi</span>,
+        enableSorting: false,
+        enableResizing: false,
+        size: 64,
+        minSize: 56,
+        maxSize: 72,
+        cell: ({ row }) => {
+          const emp = row.original;
+          return (
+            <RowActionsMenu
+              ariaLabel={`Aksi untuk ${emp.full_name}`}
+              items={[
+                {
+                  key: 'edit',
+                  label: 'Ubah',
+                  icon: Edit3,
+                  onSelect: () => openEditEmployeeSheet(emp),
+                },
+                { type: 'separator' },
+                {
+                  key: 'delete',
+                  label: 'Hapus',
+                  icon: Trash2,
+                  variant: 'destructive',
+                  onSelect: () => setDeletingEmployee(emp),
+                },
+              ]}
+            />
+          );
+        },
+      });
+    }
+
+    return baseColumns;
+  }, [readOnly, openEditEmployeeSheet]);
+
+  // DataTable Columns: Employment Types
+  const typeColumns = useMemo(() => {
+    const baseColumns = [
+      {
+        accessorKey: 'name',
+        header: 'Nama Kategori',
+        size: 225,
+        minSize: 145,
+        maxSize: 400,
+        cell: ({ row }) => (
+          <span
+            className="block truncate text-sm font-medium text-foreground"
+            title={row.original.name}
+          >
+            {row.original.name}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'work_days_per_week',
+        header: 'Hari / Minggu',
+        size: 135,
+        minSize: 100,
+        maxSize: 220,
+        cell: ({ row }) => {
+          const label = `${row.original.work_days_per_week} hari`;
+          return (
+            <span className="block truncate text-sm text-foreground tabular-nums" title={label}>
+              {label}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: 'normal_weekly_hours',
+        header: 'Jam / Minggu',
+        size: 135,
+        minSize: 100,
+        maxSize: 220,
+        cell: ({ row }) => {
+          const label = `${row.original.normal_weekly_hours} jam`;
+          return (
+            <span
+              className="block truncate text-sm font-medium text-foreground tabular-nums"
+              title={label}
+            >
+              {label}
+            </span>
+          );
+        },
+      },
+      {
+        accessorFn: (row) => (Number(row.work_days_per_week) >= 6 ? 7 : 8),
+        id: 'normal_daily_hours',
+        header: 'Jam / Hari',
+        size: 125,
+        minSize: 95,
+        maxSize: 200,
+        cell: ({ row }) => {
+          const label =
+            Number(row.original.work_days_per_week) >= 6 ? '7 jam/hr' : '8 jam/hr';
+          return (
+            <span
+              className="block truncate text-sm text-muted-foreground tabular-nums"
+              title={label}
+            >
+              {label}
+            </span>
+          );
+        },
+      },
+      {
+        accessorFn: (row) => Number(row.employees_count || 0),
+        id: 'employees_count',
+        header: 'Pegawai',
+        size: 115,
+        minSize: 90,
+        maxSize: 200,
+        cell: ({ row }) => {
+          const label = `${Number(row.original.employees_count || 0)} pegawai`;
+          return (
+            <span
+              className="block truncate text-sm font-medium text-foreground tabular-nums"
+              title={label}
+            >
+              {label}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: 'updated_at',
+        header: 'Diperbarui',
+        size: 165,
+        minSize: 130,
+        maxSize: 240,
+        cell: ({ row }) => {
+          const formatted = formatDate(row.original.updated_at);
+          return (
+            <span
+              className="block truncate text-sm text-muted-foreground tabular-nums"
+              title={formatted}
+            >
+              {formatted}
+            </span>
+          );
+        },
+      },
+    ];
+
+    if (!readOnly) {
+      baseColumns.push({
+        id: 'actions',
+        header: () => <span className="sr-only">Aksi</span>,
+        enableSorting: false,
+        enableResizing: false,
+        size: 64,
+        minSize: 56,
+        maxSize: 72,
+        cell: ({ row }) => {
+          const typeItem = row.original;
+          const inUse = Number(typeItem.employees_count || 0) > 0;
+          return (
+            <RowActionsMenu
+              ariaLabel={`Aksi untuk ${typeItem.name}`}
+              items={[
+                {
+                  key: 'edit',
+                  label: 'Ubah',
+                  icon: Edit3,
+                  onSelect: () => openEditTypeSheet(typeItem),
+                },
+                { type: 'separator' },
+                {
+                  key: 'delete',
+                  label: 'Hapus',
+                  icon: Trash2,
+                  variant: 'destructive',
+                  title: inUse
+                    ? 'Masih digunakan oleh pegawai (penghapusan ditolak sistem)'
+                    : 'Hapus Jenis Kepegawaian',
+                  onSelect: () => setDeletingType(typeItem),
+                },
+              ]}
+            />
+          );
+        },
+      });
+    }
+
+    return baseColumns;
+  }, [readOnly, openEditTypeSheet]);
+
+  const activePercent =
+    summary.total > 0 ? Math.round((Number(summary.active || 0) / summary.total) * 100) : 0;
 
   return (
     <AppShell
-      title={readOnly ? 'Direktori Pegawai Tim' : 'Manajemen Pegawai & Kepegawaian'}
-      breadcrumb={readOnly ? 'Manajer / Direktori Master Pegawai (Read-Only)' : 'Admin / Data Master / PBI-01'}
-      searchValue={search}
-      onSearchChange={activeTab === 'employees' ? setSearch : undefined}
-      searchPlaceholder="Cari nama, kode pegawai, atau email..."
+      title={readOnly ? 'Direktori Pegawai' : 'Pegawai'}
+      breadcrumb={readOnly ? 'Organisasi' : 'Master Data'}
     >
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          role="status"
-          className={`fixed top-5 right-5 z-50 max-w-md flex items-start gap-3 rounded-xl px-4 py-3 shadow-lg border ${
-            toast.type === 'success'
-              ? 'bg-white border-emerald-200 text-[#047857]'
-              : 'bg-white border-red-200 text-[#B91C1C]'
-          }`}
-        >
-          {toast.type === 'success' ? (
-            <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0 mt-0.5" />
-          ) : (
-            <AlertCircle className="w-5 h-5 text-[#EF4444] shrink-0 mt-0.5" />
-          )}
-          <p className="text-sm font-medium text-[#1E293B] flex-1">{toast.message}</p>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="text-slate-400 hover:text-slate-600"
-            aria-label="Tutup notifikasi"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      <div className="space-y-6">
-        {/* 4 KPI Summary Cards */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-          {kpiCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <div
-                key={card.label}
-                className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs hover:border-slate-300 transition"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-500">{card.label}</span>
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${card.iconBg}`}>
-                    <Icon className="w-[18px] h-[18px]" />
-                  </div>
-                </div>
-                <p className="text-2xl sm:text-3xl font-bold text-[#1E293B] tabular-nums mt-2">
-                  {card.value}
-                </p>
-                <span
-                  className={`inline-block mt-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium ${card.badgeClass}`}
-                >
-                  {card.badge}
-                </span>
-              </div>
-            );
-          })}
-        </section>
-
-        {/* Tabs Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex bg-white p-1 rounded-xl border border-slate-200/80">
-            <button
-              type="button"
-              onClick={() => setActiveTab('employees')}
-              className={`px-4 py-2 text-sm font-semibold rounded-lg transition cursor-pointer ${
-                activeTab === 'employees'
-                  ? 'bg-[#0284C7] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Data Master Pegawai (FR-02)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('employment-types')}
-              className={`px-4 py-2 text-sm font-semibold rounded-lg transition cursor-pointer ${
-                activeTab === 'employment-types'
-                  ? 'bg-[#0284C7] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Jenis Kepegawaian (FR-05)
-            </button>
+      <div className="flex flex-col gap-6">
+        {/* Row 1: 4 KPI Summary Cards */}
+        {loading && !hasLoaded ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <Skeleton key={n} className="h-32 rounded-2xl" />
+            ))}
           </div>
+        ) : (
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiStatCard
+              label="Total Pegawai"
+              value={summary.total}
+              unit="pegawai"
+              icon={Users}
+              hint="Seluruh unit"
+            />
 
-          {readOnly && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E0F2FE] text-[#0369A1] text-xs font-medium">
-              <Lock className="w-3.5 h-3.5" />
-              Mode Baca Saja (Akses Manajer)
-            </span>
-          )}
-        </div>
+            <KpiStatCard
+              label="Pegawai Aktif"
+              value={summary.active}
+              unit="pegawai"
+              icon={UserCheck}
+              status="active"
+              statusLabel={`${activePercent}% dari total`}
+            />
 
-        {/* Error State Banner */}
-        {errorMsg && (
-          <div className="bg-white rounded-xl border border-red-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-[#FEE2E2] text-[#EF4444] flex items-center justify-center shrink-0">
-                <AlertCircle className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-semibold text-[#1E293B]">Gagal Memuat Data</h2>
-                <p className="text-sm text-slate-600 mt-0.5">{errorMsg}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={loadAllData}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-sm font-semibold transition cursor-pointer shrink-0"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>Coba Lagi</span>
-            </button>
-          </div>
+            <KpiStatCard
+              label="Pegawai Nonaktif"
+              value={summary.inactive}
+              unit="pegawai"
+              icon={UserMinus}
+              status={Number(summary.inactive || 0) > 0 ? 'inactive' : 'active'}
+              statusLabel={Number(summary.inactive || 0) > 0 ? 'Akses nonaktif' : 'Semua aktif'}
+            />
+
+            <KpiStatCard
+              label="Jenis Kepegawaian"
+              value={summary.employment_types_count}
+              unit="kategori"
+              icon={Briefcase}
+              hint="Standar jam kerja"
+            />
+          </section>
         )}
 
-        {/* Tab 1: Data Master Pegawai (FR-02) */}
-        {activeTab === 'employees' && !errorMsg && (
-          <section className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
-            {/* Table Toolbar */}
-            <div className="p-4 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base font-semibold text-[#1E293B]">Daftar Pegawai</h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 tabular-nums">
-                  {employees.length}
-                </span>
-              </div>
+        {/* Row 2: Tabs (Pegawai / Jenis Kepegawaian) */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TabsList>
+              <TabsTrigger value="employees" className="px-3">
+                Pegawai
+              </TabsTrigger>
+              <TabsTrigger value="employment-types" className="px-3">
+                Jenis Kepegawaian
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                {/* Local Search (visible on smaller screens or always accessible) */}
-                <div className="relative w-full sm:w-56">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Cari nama / kode..."
-                    className="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#0284C7] focus:outline-none"
-                  />
-                </div>
-
-                {/* Status Filter Pills */}
-                <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
-                  {STATUS_PILLS.map((pill) => (
-                    <button
-                      key={pill.label}
-                      type="button"
-                      onClick={() => setStatusFilter(pill.value)}
-                      className={`px-3 py-1 text-xs font-medium rounded-md transition cursor-pointer ${
-                        statusFilter === pill.value
-                          ? 'bg-white text-[#1E293B] shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-800'
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Department Filter */}
-                <select
-                  value={departmentFilter}
-                  onChange={(e) => setDepartmentFilter(e.target.value)}
-                  className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:border-[#0284C7] focus:outline-none"
-                  aria-label="Filter Departemen"
-                >
-                  <option value="">Semua Departemen</option>
-                  {departments.map((dept) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Employment Type Filter */}
-                <select
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-200 rounded-lg text-slate-700 focus:border-[#0284C7] focus:outline-none"
-                  aria-label="Filter Jenis Kepegawaian"
-                >
-                  <option value="">Semua Kepegawaian</option>
-                  {employmentTypes.map((typeItem) => (
-                    <option key={typeItem.id} value={typeItem.id}>
-                      {typeItem.name}
-                    </option>
-                  ))}
-                </select>
-
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={openCreateEmployeeModal}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-semibold transition cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Tambah Pegawai</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Loading State */}
-            {loading ? (
-              <div className="p-6 space-y-3" aria-busy="true">
-                {[1, 2, 3, 4].map((row) => (
-                  <div key={row} className="h-12 bg-slate-100 rounded-lg animate-pulse" />
-                ))}
-              </div>
-            ) : employees.length === 0 ? (
-              /* Empty State */
-              <div className="p-12 text-center">
-                <div className="w-12 h-12 rounded-full bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center mx-auto mb-3">
-                  <Users className="w-6 h-6" />
-                </div>
-                <h3 className="text-sm font-semibold text-[#1E293B]">
-                  {hasActiveFilters ? 'Tidak ada pegawai yang sesuai filter' : 'Belum ada data pegawai'}
-                </h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                  {hasActiveFilters
-                    ? 'Coba ubah kata kunci pencarian atau setel ulang filter yang aktif.'
-                    : 'Tambahkan data pegawai pertama untuk mulai memantau kondisi kerja tim.'}
-                </p>
-                <div className="mt-4 flex justify-center gap-2">
+          {/* Tab 1: Pegawai */}
+          <TabsContent value="employees">
+            <DataTable
+              title="Pegawai"
+              countLabel="pegawai"
+              columns={employeeColumns}
+              data={employees}
+              loading={loading}
+              error={errorMsg}
+              onRetry={loadAllData}
+              searchable
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Cari nama, kode, atau email..."
+              pageSize={10}
+              onRowClick={(emp) => setDetailEmployee(emp)}
+              emptyTitle={
+                hasActiveFilters
+                  ? 'Tidak ada pegawai yang sesuai filter'
+                  : 'Belum ada pegawai'
+              }
+              emptyDescription={
+                hasActiveFilters
+                  ? 'Coba ubah kata kunci pencarian atau setel ulang filter yang aktif.'
+                  : 'Tambahkan data pegawai pertama untuk mulai memantau kondisi kerja tim.'
+              }
+              emptyAction={
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   {hasActiveFilters && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={resetFilters}
-                      className="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="h-9 rounded-xl"
                     >
+                      <RotateCcw data-icon="inline-start" className="size-4" />
                       Setel Ulang Filter
-                    </button>
+                    </Button>
                   )}
                   {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={openCreateEmployeeModal}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white cursor-pointer"
+                    <Button
+                      variant="cta"
+                      size="sm"
+                      onClick={openCreateEmployeeSheet}
+                      className="h-9 rounded-xl px-3.5"
                     >
-                      <Plus className="w-4 h-4" />
-                      <span>Tambah Pegawai</span>
-                    </button>
+                      <Plus data-icon="inline-start" className="size-4" />
+                      Tambah Pegawai
+                    </Button>
                   )}
                 </div>
-              </div>
-            ) : (
-              /* Success State Table */
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50/80 text-[#64748B] text-xs uppercase tracking-wider border-b border-slate-200">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Pegawai</th>
-                      <th className="py-3 px-4 font-semibold">Kode</th>
-                      <th className="py-3 px-4 font-semibold">Departemen & Jabatan</th>
-                      <th className="py-3 px-4 font-semibold">Jenis Kepegawaian</th>
-                      <th className="py-3 px-4 font-semibold">Tgl Bergabung</th>
-                      <th className="py-3 px-4 font-semibold">Status</th>
-                      {!readOnly && <th className="py-3 px-4 font-semibold text-right">Aksi</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="text-sm text-[#334155]">
-                    {employees.map((emp) => (
-                      <tr
-                        key={emp.id}
-                        className="border-b border-slate-100 hover:bg-slate-50/70 transition-colors"
-                      >
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-[#E0F2FE] text-[#0369A1] text-xs font-bold flex items-center justify-center shrink-0">
-                              {getInitials(emp.full_name)}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-semibold text-[#1E293B] truncate">{emp.full_name}</p>
-                              <p className="text-xs text-slate-500 truncate">
-                                {emp.user_account?.email || 'Tanpa akun login'}
-                                {emp.user_account?.role && (
-                                  <span className="ml-1.5 text-[#0284C7] font-medium">
-                                    ({ROLE_LABELS[emp.user_account.role] || emp.user_account.role})
-                                  </span>
-                                )}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 font-medium tabular-nums text-[#1E293B] whitespace-nowrap">
-                          {emp.employee_code}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <p className="font-medium text-[#1E293B]">{emp.position?.title || '-'}</p>
-                          <p className="text-xs text-slate-500">{emp.department?.name || '-'}</p>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <p className="font-medium text-[#1E293B]">
-                            {emp.employment_type?.name || '-'}
-                          </p>
-                          {emp.employment_type && (
-                            <p className="text-xs text-slate-500 tabular-nums">
-                              {emp.employment_type.work_days_per_week} hari/mgg •{' '}
-                              {emp.employment_type.normal_weekly_hours} jam/mgg
-                            </p>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 tabular-nums whitespace-nowrap text-slate-600">
-                          {emp.join_date ? String(emp.join_date).slice(0, 10) : '-'}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          {emp.status === 'active' ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#D1FAE5] text-[#047857]">
-                              Aktif
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#FEE2E2] text-[#B91C1C]">
-                              Nonaktif
-                            </span>
-                          )}
-                        </td>
-                        {!readOnly && (
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openEditEmployeeModal(emp)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0284C7] hover:bg-[#E0F2FE]/60 transition cursor-pointer"
-                                title="Ubah Pegawai"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeletingEmployee(emp)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-[#EF4444] hover:bg-[#FEE2E2]/70 transition cursor-pointer"
-                                title="Hapus Pegawai"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
+              }
+              filterSlot={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select
+                    name="filter_status"
+                    value={statusFilter || ALL_VALUE}
+                    onValueChange={(val) => setStatusFilter(val === ALL_VALUE ? '' : val)}
+                  >
+                    <SelectTrigger
+                      id="emp-filter-status"
+                      className="h-9 w-36 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      aria-label="Filter Status Pegawai"
+                    >
+                      <SelectValue placeholder="Semua Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value={ALL_VALUE}>Semua Status</SelectItem>
+                        <SelectItem value="active">Aktif</SelectItem>
+                        <SelectItem value="inactive">Nonaktif</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
 
-        {/* Tab 2: Jenis Kepegawaian (FR-05) */}
-        {activeTab === 'employment-types' && !errorMsg && (
-          <section className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
-            <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base font-semibold text-[#1E293B]">
-                  Daftar Jenis Kepegawaian (FR-05)
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 tabular-nums">
-                  {employmentTypes.length}
-                </span>
-              </div>
+                  <Select
+                    name="filter_department"
+                    value={departmentFilter || ALL_VALUE}
+                    onValueChange={(val) => setDepartmentFilter(val === ALL_VALUE ? '' : val)}
+                  >
+                    <SelectTrigger
+                      id="emp-filter-department"
+                      className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      aria-label="Filter Departemen"
+                    >
+                      <SelectValue placeholder="Semua Departemen" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value={ALL_VALUE}>Semua Departemen</SelectItem>
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={String(dept.id)}>
+                            {dept.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
 
-              {!readOnly && (
-                <button
-                  type="button"
-                  onClick={openCreateTypeModal}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-semibold transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Tambah Jenis Kepegawaian</span>
-                </button>
-              )}
-            </div>
-
-            {loading ? (
-              <div className="p-6 space-y-3" aria-busy="true">
-                {[1, 2, 3].map((row) => (
-                  <div key={row} className="h-12 bg-slate-100 rounded-lg animate-pulse" />
-                ))}
-              </div>
-            ) : employmentTypes.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="w-12 h-12 rounded-full bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center mx-auto mb-3">
-                  <Briefcase className="w-6 h-6" />
-                </div>
-                <h3 className="text-sm font-semibold text-[#1E293B]">Belum ada jenis kepegawaian</h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Tambahkan kategori hubungan kerja untuk menetapkan standar hari dan jam kerja normal.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-slate-50/80 text-[#64748B] text-xs uppercase tracking-wider border-b border-slate-200">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Nama Jenis Kepegawaian</th>
-                      <th className="py-3 px-4 font-semibold">Hari Kerja / Minggu</th>
-                      <th className="py-3 px-4 font-semibold">Ambang Lembur Harian</th>
-                      <th className="py-3 px-4 font-semibold">Jam Kerja Normal / Minggu</th>
-                      <th className="py-3 px-4 font-semibold">Pegawai Terkait</th>
-                      {!readOnly && <th className="py-3 px-4 font-semibold text-right">Aksi</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="text-sm text-[#334155]">
-                    {employmentTypes.map((typeItem) => {
-                      const inUse = Number(typeItem.employees_count || 0) > 0;
-                      const dailyLimit = Number(typeItem.work_days_per_week) === 6 ? 7 : 8;
-                      return (
-                        <tr
-                          key={typeItem.id}
-                          className="border-b border-slate-100 hover:bg-slate-50/70 transition-colors"
-                        >
-                          <td className="py-3.5 px-4 font-semibold text-[#1E293B]">
+                  <Select
+                    name="filter_employment_type"
+                    value={typeFilter || ALL_VALUE}
+                    onValueChange={(val) => setTypeFilter(val === ALL_VALUE ? '' : val)}
+                  >
+                    <SelectTrigger
+                      id="emp-filter-type"
+                      className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      aria-label="Filter Jenis Kepegawaian"
+                    >
+                      <SelectValue placeholder="Semua Kepegawaian" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value={ALL_VALUE}>Semua Kepegawaian</SelectItem>
+                        {employmentTypes.map((typeItem) => (
+                          <SelectItem key={typeItem.id} value={String(typeItem.id)}>
                             {typeItem.name}
-                          </td>
-                          <td className="py-3.5 px-4 tabular-nums">
-                            {typeItem.work_days_per_week} hari/minggu
-                          </td>
-                          <td className="py-3.5 px-4 tabular-nums text-slate-600">
-                            &gt; {dailyLimit} jam/hari (PP 35/2021)
-                          </td>
-                          <td className="py-3.5 px-4 tabular-nums font-medium text-[#1E293B]">
-                            {typeItem.normal_weekly_hours} jam
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium tabular-nums ${
-                                inUse
-                                  ? 'bg-[#E0F2FE] text-[#0369A1]'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
-                              title={
-                                inUse
-                                  ? 'Tidak dapat dihapus karena masih direferensikan oleh data pegawai aktif'
-                                  : 'Belum digunakan oleh pegawai'
-                              }
-                            >
-                              {inUse && <Lock className="w-3 h-3" />}
-                              {typeItem.employees_count || 0} pegawai
-                            </span>
-                          </td>
-                          {!readOnly && (
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditTypeModal(typeItem)}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#0284C7] hover:bg-[#E0F2FE]/60 transition cursor-pointer"
-                                  title="Ubah Jenis Kepegawaian"
-                                >
-                                  <Edit3 className="w-4 h-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setDeletingType(typeItem)}
-                                  className={`p-1.5 rounded-lg transition cursor-pointer ${
-                                    inUse
-                                      ? 'text-slate-400 hover:text-[#B45309] hover:bg-[#FEF3C7]/70'
-                                      : 'text-slate-500 hover:text-[#EF4444] hover:bg-[#FEE2E2]/70'
-                                  }`}
-                                  title={
-                                    inUse
-                                      ? 'Masih digunakan oleh pegawai (penghapusan ditolak sistem)'
-                                      : 'Hapus Jenis Kepegawaian'
-                                  }
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+
+                  <AnimatePresence initial={false}>
+                    {hasActiveFilters && (
+                      <motion.div
+                        key="emp-reset-filter"
+                        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.15 }}
+                      >
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={resetFilters}
+                          className="h-9 rounded-xl"
+                        >
+                          <RotateCcw data-icon="inline-start" className="size-4" />
+                          Reset
+                        </Button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              }
+              actionsSlot={
+                !readOnly ? (
+                  <Button
+                    variant="cta"
+                    size="sm"
+                    onClick={openCreateEmployeeSheet}
+                    className="h-9 rounded-xl px-3.5"
+                  >
+                    <Plus data-icon="inline-start" className="size-4" />
+                    Tambah Pegawai
+                  </Button>
+                ) : undefined
+              }
+            />
+          </TabsContent>
+
+          {/* Tab 2: Jenis Kepegawaian */}
+          <TabsContent value="employment-types">
+            <DataTable
+              title="Jenis Kepegawaian"
+              countLabel="kategori"
+              columns={typeColumns}
+              data={employmentTypes}
+              loading={loading}
+              error={errorMsg}
+              onRetry={loadAllData}
+              searchable
+              searchPlaceholder="Cari jenis kepegawaian..."
+              pageSize={10}
+              onRowClick={(typeItem) => setDetailType(typeItem)}
+              emptyTitle="Belum ada jenis kepegawaian"
+              emptyDescription="Tambahkan kategori hubungan kerja untuk menetapkan standar hari dan jam kerja normal."
+              emptyAction={
+                !readOnly ? (
+                  <Button
+                    variant="cta"
+                    size="sm"
+                    onClick={openCreateTypeSheet}
+                    className="h-9 rounded-xl px-3.5"
+                  >
+                    <Plus data-icon="inline-start" className="size-4" />
+                    Tambah Jenis Kepegawaian
+                  </Button>
+                ) : undefined
+              }
+              actionsSlot={
+                !readOnly ? (
+                  <Button
+                    variant="cta"
+                    size="sm"
+                    onClick={openCreateTypeSheet}
+                    className="h-9 rounded-xl px-3.5"
+                  >
+                    <Plus data-icon="inline-start" className="size-4" />
+                    Tambah Jenis Kepegawaian
+                  </Button>
+                ) : undefined
+              }
+            />
+          </TabsContent>
+        </Tabs>
       </div>
 
-      {/* Modal Tambah / Ubah Pegawai */}
-      {employeeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-xl max-h-[92vh] overflow-y-auto">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#1E293B]">
-                {editingEmployee ? 'Ubah Data Pegawai' : 'Tambah Pegawai Baru'}
-              </h3>
-              <button
+      {/* FormSheet: Employee Detail */}
+      <FormSheet
+        open={Boolean(detailEmployee)}
+        onOpenChange={(open) => {
+          if (!open) setDetailEmployee(null);
+        }}
+        title="Detail Pegawai"
+        description={
+          detailEmployee ? `Profil kepegawaian dan informasi akun ${detailEmployee.full_name}.` : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDetailEmployee(null)}
+              className="rounded-xl"
+            >
+              Tutup
+            </Button>
+            {!readOnly && detailEmployee && (
+              <Button
                 type="button"
-                onClick={() => setEmployeeModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+                variant="cta"
+                onClick={() => {
+                  const target = detailEmployee;
+                  setDetailEmployee(null);
+                  openEditEmployeeSheet(target);
+                }}
+                className="rounded-xl"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <Edit3 data-icon="inline-start" className="size-4" />
+                Ubah Pegawai
+              </Button>
+            )}
+          </>
+        }
+      >
+        {detailEmployee && (
+          <div className="flex flex-col gap-6">
+            <div className="flex items-center gap-3.5">
+              <Avatar className="size-11 shrink-0 border border-border">
+                <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">
+                  {getInitials(detailEmployee.full_name, detailEmployee.user_account?.email)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="truncate text-base font-bold tracking-[-0.02em] text-foreground">
+                    {detailEmployee.full_name}
+                  </h4>
+                  <StatusBadge
+                    status={detailEmployee.status === 'active' ? 'active' : 'inactive'}
+                  />
+                </div>
+                <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
+                  {detailEmployee.employee_code}
+                </span>
+              </div>
             </div>
 
-            <form onSubmit={handleEmployeeSubmit} className="p-6 space-y-4">
-              {employeeFormError && (
-                <div className="flex items-start gap-2 rounded-lg bg-[#FEE2E2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{employeeFormError}</span>
-                </div>
-              )}
+            <Separator />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Kode Pegawai
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={employeeForm.employee_code}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, employee_code: e.target.value })
-                    }
-                    placeholder="EMP-006"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7] tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={employeeForm.full_name}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, full_name: e.target.value })
-                    }
-                    placeholder="Nama lengkap pegawai"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Departemen
-                  </label>
-                  <select
-                    required
-                    value={employeeForm.department_id}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, department_id: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  >
-                    <option value="">Pilih Departemen</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Jabatan / Posisi
-                  </label>
-                  <select
-                    required
-                    value={employeeForm.position_id}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, position_id: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  >
-                    <option value="">Pilih Jabatan</option>
-                    {positions.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Jenis Kepegawaian
-                  </label>
-                  <select
-                    required
-                    value={employeeForm.employment_type_id}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, employment_type_id: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  >
-                    <option value="">Pilih Jenis Kepegawaian</option>
-                    {employmentTypes.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tanggal Bergabung
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={employeeForm.join_date}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, join_date: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7] tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Email Akun
-                  </label>
-                  <input
-                    type="email"
-                    value={employeeForm.email}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, email: e.target.value })
-                    }
-                    placeholder="pegawai@workbalance.id"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {editingEmployee ? 'Kata Sandi Baru (Opsional)' : 'Kata Sandi Awal'}
-                  </label>
-                  <input
-                    type="password"
-                    minLength={8}
-                    value={employeeForm.password}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, password: e.target.value })
-                    }
-                    placeholder={editingEmployee ? 'Kosongkan jika tetap' : 'Min. 8 karakter (default password123)'}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Peran Akses (RBAC)
-                  </label>
-                  <select
-                    value={employeeForm.role}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, role: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  >
-                    <option value="employee">Pegawai</option>
-                    <option value="manager">Manajer</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Status Keaktifan
-                  </label>
-                  <select
-                    value={employeeForm.status}
-                    onChange={(e) =>
-                      setEmployeeForm({ ...employeeForm, status: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
-                  >
-                    <option value="active">Aktif</option>
-                    <option value="inactive">Nonaktif</option>
-                  </select>
-                </div>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Departemen</dt>
+                <dd className="font-medium text-foreground">
+                  {detailEmployee.department?.name || '-'}
+                </dd>
               </div>
-
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setEmployeeModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={employeeSubmitting}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-60 rounded-lg transition cursor-pointer"
-                >
-                  {employeeSubmitting ? 'Menyimpan...' : editingEmployee ? 'Simpan Perubahan' : 'Simpan Pegawai'}
-                </button>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Jabatan / Posisi</dt>
+                <dd className="font-medium text-foreground">
+                  {detailEmployee.position?.title || '-'}
+                </dd>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Jenis Kepegawaian</dt>
+                <dd className="font-medium text-foreground">
+                  {detailEmployee.employment_type?.name || '-'}
+                  {detailEmployee.employment_type && (
+                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground tabular-nums">
+                      {detailEmployee.employment_type.work_days_per_week} hari/minggu ·{' '}
+                      {detailEmployee.employment_type.normal_weekly_hours} jam/minggu
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Tanggal Bergabung</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(detailEmployee.join_date)}
+                </dd>
+              </div>
+            </dl>
 
-      {/* Modal Konfirmasi Hapus Pegawai */}
-      {deletingEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-6">
-            <h3 className="text-base font-bold text-[#1E293B]">Hapus Data Pegawai?</h3>
-            <p className="text-sm text-slate-600 mt-2">
-              Data pegawai <span className="font-semibold text-[#1E293B]">{deletingEmployee.full_name}</span>{' '}
-              (<span className="tabular-nums">{deletingEmployee.employee_code}</span>) beserta akun login terkait akan dihapus secara permanen.
-            </p>
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDeletingEmployee(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deleteEmployeeLoading}
-                onClick={handleConfirmDeleteEmployee}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#EF4444] hover:bg-red-600 disabled:opacity-60 rounded-lg cursor-pointer"
-              >
-                {deleteEmployeeLoading ? 'Menghapus...' : 'Hapus Pegawai'}
-              </button>
+            <Separator />
+
+            <div className="flex flex-col gap-3">
+              <h5 className="text-xs font-semibold text-foreground">Akun &amp; Akses</h5>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">Email Akun</dt>
+                  <dd className="break-all font-medium text-foreground">
+                    {detailEmployee.user_account?.email || 'Tanpa akun login'}
+                  </dd>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">Status Akun / Peran</dt>
+                  <dd className="font-medium text-foreground">
+                    {detailEmployee.user_account?.role
+                      ? ROLE_LABELS[detailEmployee.user_account.role] ||
+                        detailEmployee.user_account.role
+                      : 'Belum memiliki akun'}
+                  </dd>
+                </div>
+              </dl>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </FormSheet>
 
-      {/* Modal Tambah / Ubah Jenis Kepegawaian */}
-      {typeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#1E293B]">
-                {editingType ? 'Ubah Jenis Kepegawaian' : 'Tambah Jenis Kepegawaian'}
-              </h3>
-              <button
+      {/* FormSheet: Employment Type Detail */}
+      <FormSheet
+        open={Boolean(detailType)}
+        onOpenChange={(open) => {
+          if (!open) setDetailType(null);
+        }}
+        title="Detail Jenis Kepegawaian"
+        description="Standar hari kerja dan ambang lembur harian sesuai PP No. 35/2021."
+        size="sm"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDetailType(null)}
+              className="rounded-xl"
+            >
+              Tutup
+            </Button>
+            {!readOnly && detailType && (
+              <Button
                 type="button"
-                onClick={() => setTypeModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+                variant="cta"
+                onClick={() => {
+                  const target = detailType;
+                  setDetailType(null);
+                  openEditTypeSheet(target);
+                }}
+                className="rounded-xl"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <Edit3 data-icon="inline-start" className="size-4" />
+                Ubah Kategori
+              </Button>
+            )}
+          </>
+        }
+      >
+        {detailType && (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-1.5">
+              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                {detailType.name}
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Acuan standar waktu kerja untuk perhitungan kapasitas dan lembur pegawai.
+              </p>
             </div>
 
-            <form onSubmit={handleTypeSubmit} className="p-6 space-y-4">
-              {typeFormError && (
-                <div className="flex items-start gap-2 rounded-lg bg-[#FEE2E2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{typeFormError}</span>
-                </div>
-              )}
+            <Separator />
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Jenis Kepegawaian
-                </label>
-                <input
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Hari Kerja / Minggu</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {detailType.work_days_per_week} hari/minggu
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Ambang Lembur Harian</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  &gt; {getDailyOvertimeThreshold(detailType)} jam/hari
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Jam Normal / Minggu</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {detailType.normal_weekly_hours} jam/minggu
+                </dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs text-muted-foreground">Pegawai Terkait</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {Number(detailType.employees_count || 0)} pegawai
+                </dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      </FormSheet>
+
+      {/* FormSheet: Create / Edit Employee */}
+      <FormSheet
+        open={employeeSheetOpen}
+        onOpenChange={(open) => {
+          if (!employeeSubmitting) setEmployeeSheetOpen(open);
+        }}
+        title={editingEmployee ? 'Ubah Pegawai' : 'Tambah Pegawai'}
+        description={
+          editingEmployee
+            ? `Perbarui profil kepegawaian dan akses akun untuk ${editingEmployee.full_name}.`
+            : 'Daftarkan profil pegawai baru beserta akun login dan peran aksesnya.'
+        }
+        size="lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEmployeeSheetOpen(false)}
+              disabled={employeeSubmitting}
+              className="rounded-xl"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="cta"
+              form="employee-form"
+              disabled={employeeSubmitting}
+              className="rounded-xl"
+            >
+              {employeeSubmitting && <Spinner data-icon="inline-start" />}
+              {employeeSubmitting
+                ? 'Menyimpan...'
+                : editingEmployee
+                  ? 'Simpan Perubahan'
+                  : 'Simpan Pegawai'}
+            </Button>
+          </>
+        }
+      >
+        <form id="employee-form" onSubmit={handleEmployeeSubmit} className="flex flex-col gap-6">
+          <AnimatePresence initial={false}>
+            {employeeFormError && (
+              <motion.div
+                key="employee-form-error"
+                role="alert"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{employeeFormError}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="flex flex-col gap-4">
+            <p className="text-xs font-semibold text-foreground">Identitas &amp; Penempatan</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-code" className="text-xs font-semibold">
+                  Kode Pegawai <span className="text-danger">*</span>
+                </Label>
+                <Input
+                  id="emp-code"
+                  name="employee_code"
                   type="text"
                   required
-                  value={typeForm.name}
-                  onChange={(e) => setTypeForm({ ...typeForm, name: e.target.value })}
-                  placeholder="Misal: Tetap (PKWTT)"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
+                  value={employeeForm.employee_code}
+                  onChange={(e) =>
+                    setEmployeeForm({ ...employeeForm, employee_code: e.target.value })
+                  }
+                  placeholder="EMP-006"
+                  className="h-10 rounded-xl bg-background tabular-nums"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Hari Kerja / Minggu
-                  </label>
-                  <select
-                    value={typeForm.work_days_per_week}
-                    onChange={(e) =>
-                      setTypeForm({ ...typeForm, work_days_per_week: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7]"
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-full-name" className="text-xs font-semibold">
+                  Nama Lengkap <span className="text-danger">*</span>
+                </Label>
+                <Input
+                  id="emp-full-name"
+                  name="full_name"
+                  type="text"
+                  required
+                  value={employeeForm.full_name}
+                  onChange={(e) =>
+                    setEmployeeForm({ ...employeeForm, full_name: e.target.value })
+                  }
+                  placeholder="Nama lengkap pegawai"
+                  className="h-10 rounded-xl bg-background"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-department" className="text-xs font-semibold">
+                  Departemen <span className="text-danger">*</span>
+                </Label>
+                <Select
+                  name="department_id"
+                  value={employeeForm.department_id || undefined}
+                  onValueChange={(val) =>
+                    setEmployeeForm({ ...employeeForm, department_id: val })
+                  }
+                >
+                  <SelectTrigger
+                    id="emp-department"
+                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
                   >
-                    <option value="5">5 Hari (8 jam/hari)</option>
-                    <option value="6">6 Hari (7 jam/hari)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Jam Normal / Minggu
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={80}
-                    required
-                    value={typeForm.normal_weekly_hours}
-                    onChange={(e) =>
-                      setTypeForm({ ...typeForm, normal_weekly_hours: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#0284C7] tabular-nums"
-                  />
-                </div>
+                    <SelectValue placeholder="Pilih Departemen" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {departments.map((d) => (
+                        <SelectItem key={d.id} value={String(d.id)}>
+                          {d.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setTypeModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-position" className="text-xs font-semibold">
+                  Jabatan / Posisi <span className="text-danger">*</span>
+                </Label>
+                <Select
+                  name="position_id"
+                  value={employeeForm.position_id || undefined}
+                  onValueChange={(val) => setEmployeeForm({ ...employeeForm, position_id: val })}
                 >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={typeSubmitting}
-                  className="px-4 py-2 text-sm font-semibold text-white bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-60 rounded-lg cursor-pointer"
-                >
-                  {typeSubmitting ? 'Menyimpan...' : 'Simpan'}
-                </button>
+                  <SelectTrigger
+                    id="emp-position"
+                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  >
+                    <SelectValue placeholder="Pilih Jabatan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {positions.map((p) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          {p.title}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* Modal Konfirmasi Hapus Jenis Kepegawaian */}
-      {deletingType && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md p-6">
-            <h3 className="text-base font-bold text-[#1E293B]">Hapus Jenis Kepegawaian?</h3>
-            <p className="text-sm text-slate-600 mt-2">
-              Anda akan menghapus kategori{' '}
-              <span className="font-semibold text-[#1E293B]">{deletingType.name}</span>.
-              {Number(deletingType.employees_count || 0) > 0 && (
-                <span className="block mt-2 text-xs text-[#B45309] bg-[#FEF3C7] p-2.5 rounded-lg">
-                  Perhatian: Jenis kepegawaian ini masih digunakan oleh {deletingType.employees_count}{' '}
-                  pegawai. Sistem akan menolak penghapusan untuk menjaga integritas data.
-                </span>
-              )}
-            </p>
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDeletingType(null)}
-                className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={deleteTypeLoading}
-                onClick={handleConfirmDeleteType}
-                className="px-4 py-2 text-sm font-semibold text-white bg-[#EF4444] hover:bg-red-600 disabled:opacity-60 rounded-lg cursor-pointer"
-              >
-                {deleteTypeLoading ? 'Memproses...' : 'Hapus'}
-              </button>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-type" className="text-xs font-semibold">
+                  Jenis Kepegawaian <span className="text-danger">*</span>
+                </Label>
+                <Select
+                  name="employment_type_id"
+                  value={employeeForm.employment_type_id || undefined}
+                  onValueChange={(val) =>
+                    setEmployeeForm({ ...employeeForm, employment_type_id: val })
+                  }
+                >
+                  <SelectTrigger
+                    id="emp-type"
+                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  >
+                    <SelectValue placeholder="Pilih Jenis Kepegawaian" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {employmentTypes.map((t) => (
+                        <SelectItem key={t.id} value={String(t.id)}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-join-date" className="text-xs font-semibold">
+                  Tanggal Bergabung <span className="text-danger">*</span>
+                </Label>
+                <DatePicker
+                  id="emp-join-date"
+                  value={employeeForm.join_date}
+                  onChange={(val) =>
+                    setEmployeeForm({ ...employeeForm, join_date: val })
+                  }
+                  ariaLabel="Tanggal Bergabung"
+                  className="h-10 rounded-xl"
+                />
+              </div>
             </div>
           </div>
-        </div>
-      )}
+
+          <Separator />
+
+          <div className="flex flex-col gap-4">
+            <p className="text-xs font-semibold text-foreground">Akun &amp; Akses</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-email" className="text-xs font-semibold">
+                  Email Akun
+                </Label>
+                <Input
+                  id="emp-email"
+                  name="email"
+                  type="email"
+                  autoComplete="off"
+                  value={employeeForm.email}
+                  onChange={(e) => setEmployeeForm({ ...employeeForm, email: e.target.value })}
+                  placeholder="pegawai@workbalance.id"
+                  className="h-10 rounded-xl bg-background"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-password" className="text-xs font-semibold">
+                  {editingEmployee ? 'Kata Sandi Baru (Opsional)' : 'Kata Sandi Awal'}
+                </Label>
+                <Input
+                  id="emp-password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={employeeForm.password}
+                  onChange={(e) => setEmployeeForm({ ...employeeForm, password: e.target.value })}
+                  placeholder={
+                    editingEmployee
+                      ? 'Kosongkan jika tetap'
+                      : 'Min. 8 karakter (default password123)'
+                  }
+                  className="h-10 rounded-xl bg-background"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-role" className="text-xs font-semibold">
+                  Peran Akses (RBAC) <span className="text-danger">*</span>
+                </Label>
+                <Select
+                  name="role"
+                  value={employeeForm.role}
+                  onValueChange={(val) => setEmployeeForm({ ...employeeForm, role: val })}
+                >
+                  <SelectTrigger
+                    id="emp-role"
+                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  >
+                    <SelectValue placeholder="Pilih Peran" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="employee">Pegawai</SelectItem>
+                      <SelectItem value="manager">Manajer</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="emp-status" className="text-xs font-semibold">
+                  Status Keaktifan <span className="text-danger">*</span>
+                </Label>
+                <Select
+                  name="status"
+                  value={employeeForm.status}
+                  onValueChange={(val) => setEmployeeForm({ ...employeeForm, status: val })}
+                >
+                  <SelectTrigger
+                    id="emp-status"
+                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  >
+                    <SelectValue placeholder="Pilih Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="active">Aktif</SelectItem>
+                      <SelectItem value="inactive">Nonaktif</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+        </form>
+      </FormSheet>
+
+      {/* ConfirmDialog: Delete Employee */}
+      <ConfirmDialog
+        open={Boolean(deletingEmployee)}
+        onOpenChange={(open) => {
+          if (!open && !deleteEmployeeLoading) setDeletingEmployee(null);
+        }}
+        title="Hapus Pegawai?"
+        description={
+          deletingEmployee ? (
+            <>
+              Data pegawai{' '}
+              <span className="font-semibold text-foreground">{deletingEmployee.full_name}</span> (
+              <span className="font-mono font-normal tabular-nums">
+                {deletingEmployee.employee_code}
+              </span>
+              ) beserta akun login terkait akan dihapus secara permanen.
+            </>
+          ) : undefined
+        }
+        confirmLabel="Hapus Pegawai"
+        variant="destructive"
+        loading={deleteEmployeeLoading}
+        onConfirm={handleConfirmDeleteEmployee}
+      />
+
+      {/* FormSheet: Create / Edit Employment Type */}
+      <FormSheet
+        open={typeSheetOpen}
+        onOpenChange={(open) => {
+          if (!typeSubmitting) setTypeSheetOpen(open);
+        }}
+        title={editingType ? 'Ubah Jenis Kepegawaian' : 'Tambah Jenis Kepegawaian'}
+        description="Tetapkan standar hari kerja dan jam kerja normal mingguan sesuai PP No. 35/2021."
+        size="sm"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setTypeSheetOpen(false)}
+              disabled={typeSubmitting}
+              className="rounded-xl"
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              variant="cta"
+              form="employment-type-form"
+              disabled={typeSubmitting}
+              className="rounded-xl"
+            >
+              {typeSubmitting && <Spinner data-icon="inline-start" />}
+              {typeSubmitting ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          </>
+        }
+      >
+        <form id="employment-type-form" onSubmit={handleTypeSubmit} className="flex flex-col gap-5">
+          <AnimatePresence initial={false}>
+            {typeFormError && (
+              <motion.div
+                key="type-form-error"
+                role="alert"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{typeFormError}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="type-name" className="text-xs font-semibold">
+              Nama Jenis Kepegawaian <span className="text-danger">*</span>
+            </Label>
+            <Input
+              id="type-name"
+              name="name"
+              type="text"
+              required
+              value={typeForm.name}
+              onChange={(e) => setTypeForm({ ...typeForm, name: e.target.value })}
+              placeholder="Misal: Tetap (PKWTT)"
+              className="h-10 rounded-xl bg-background"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="type-work-days" className="text-xs font-semibold">
+                Hari Kerja / Minggu <span className="text-danger">*</span>
+              </Label>
+              <Select
+                name="work_days_per_week"
+                value={typeForm.work_days_per_week}
+                onValueChange={(val) => setTypeForm({ ...typeForm, work_days_per_week: val })}
+              >
+                <SelectTrigger
+                  id="type-work-days"
+                  className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                >
+                  <SelectValue placeholder="Pilih Hari Kerja" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="5">5 Hari (8 jam/hari)</SelectItem>
+                    <SelectItem value="6">6 Hari (7 jam/hari)</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="type-weekly-hours" className="text-xs font-semibold">
+                Jam Normal / Minggu <span className="text-danger">*</span>
+              </Label>
+              <Input
+                id="type-weekly-hours"
+                name="normal_weekly_hours"
+                type="number"
+                min={1}
+                max={80}
+                required
+                value={typeForm.normal_weekly_hours}
+                onChange={(e) =>
+                  setTypeForm({ ...typeForm, normal_weekly_hours: e.target.value })
+                }
+                className="h-10 rounded-xl bg-background tabular-nums"
+              />
+            </div>
+          </div>
+        </form>
+      </FormSheet>
+
+      {/* ConfirmDialog: Delete Employment Type */}
+      <ConfirmDialog
+        open={Boolean(deletingType)}
+        onOpenChange={(open) => {
+          if (!open && !deleteTypeLoading) setDeletingType(null);
+        }}
+        title="Hapus Jenis Kepegawaian?"
+        description={
+          deletingType ? (
+            <>
+              Anda akan menghapus kategori{' '}
+              <span className="font-semibold text-foreground">{deletingType.name}</span>.
+              {Number(deletingType.employees_count || 0) > 0 && (
+                <span className="mt-2.5 block rounded-xl border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
+                  Perhatian: Jenis kepegawaian ini masih digunakan oleh{' '}
+                  {deletingType.employees_count} pegawai. Sistem akan menolak penghapusan untuk
+                  menjaga integritas data.
+                </span>
+              )}
+            </>
+          ) : undefined
+        }
+        confirmLabel="Hapus"
+        variant="destructive"
+        loading={deleteTypeLoading}
+        onConfirm={handleConfirmDeleteType}
+      />
     </AppShell>
   );
 }

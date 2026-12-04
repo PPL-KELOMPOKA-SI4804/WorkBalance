@@ -1,19 +1,22 @@
 import { Navigate } from 'react-router-dom';
-import { getDefaultRouteForRole, useAuth } from '../context/AuthContext';
+import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { Spinner } from '@/components/ui/spinner';
+import { BrandLogo } from '@/components/workbalance';
 
 export default function RoleRouteGuard({ allowedRoles = [], children }) {
   const { user, loading } = useAuth();
+  useDocumentTitle(loading ? 'Memuat' : null);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-        <div className="bg-white rounded-xl border border-slate-200/80 px-6 py-5 flex items-center gap-3 shadow-xs">
-          <img
-            src="/assets/workbalance_logo_2.svg"
-            alt="WorkBalance"
-            className="w-7 h-7 animate-pulse"
-          />
-          <span className="text-sm font-medium text-slate-600">Memverifikasi sesi pengguna...</span>
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-5 py-4">
+          <BrandLogo variant="mark" className="shrink-0" />
+          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <Spinner className="size-4 text-primary" />
+            <span>Memverifikasi sesi...</span>
+          </div>
         </div>
       </div>
     );
