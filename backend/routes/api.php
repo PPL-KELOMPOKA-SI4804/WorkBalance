@@ -5,7 +5,7 @@ use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmploymentTypeController;
 use App\Http\Controllers\Api\V1\ManagerDashboardController;
-use App\Http\Controllers\Api\V1\MasterLookupController;
+use App\Http\Controllers\Api\V1\PositionController;
 use App\Http\Controllers\Api\V1\SurveyController;
 use App\Http\Controllers\Api\V1\TaskAssignmentController;
 use App\Http\Controllers\Api\V1\TaskController;
@@ -35,10 +35,11 @@ Route::prefix('v1')->group(function () {
             Route::get('/employment-types/{employmentType}', [EmploymentTypeController::class, 'show']);
             Route::get('/departments', [DepartmentController::class, 'index']);
             Route::get('/departments/{department}', [DepartmentController::class, 'show']);
-            Route::get('/positions', [MasterLookupController::class, 'positions']);
+            Route::get('/positions', [PositionController::class, 'index']);
+            Route::get('/positions/{position}', [PositionController::class, 'show']);
         });
 
-        // Write access strictly for Admin (PBI-01: FR-02 & FR-05, PBI-02: FR-03)
+        // Write access strictly for Admin (PBI-01: FR-02 & FR-05, PBI-02: FR-03, PBI-12: FR-04)
         Route::middleware('role:admin')->group(function () {
             Route::post('/employees', [EmployeeController::class, 'store']);
             Route::put('/employees/{employee}', [EmployeeController::class, 'update']);
@@ -51,6 +52,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/departments', [DepartmentController::class, 'store']);
             Route::put('/departments/{department}', [DepartmentController::class, 'update']);
             Route::delete('/departments/{department}', [DepartmentController::class, 'destroy']);
+
+            Route::post('/positions', [PositionController::class, 'store']);
+            Route::put('/positions/{position}', [PositionController::class, 'update']);
+            Route::delete('/positions/{position}', [PositionController::class, 'destroy']);
         });
 
         // Read access for Admin, Manager, & Employee (PBI-03: FR-06, PBI-04: FR-07, PBI-06: FR-15)

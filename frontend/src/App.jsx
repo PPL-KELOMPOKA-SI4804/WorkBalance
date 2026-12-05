@@ -7,6 +7,7 @@ import RoleRouteGuard from './context/RoleRouteGuard';
 import LoginPage from './pages/LoginPage';
 import DepartmentsPage from './pages/admin/DepartmentsPage';
 import EmployeesPage from './pages/admin/EmployeesPage';
+import PositionsPage from './pages/admin/PositionsPage';
 import TrainingParticipationsPage from './pages/admin/TrainingParticipationsPage';
 import TrainingsPage from './pages/admin/TrainingsPage';
 import EmployeeDashboardPage from './pages/employee/EmployeeDashboardPage';
@@ -65,6 +66,15 @@ export default function App() {
             element={
               <RoleRouteGuard allowedRoles={['admin']}>
                 <DepartmentsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/admin/positions"
+            element={
+              <RoleRouteGuard allowedRoles={['admin']}>
+                <PositionsPage />
               </RoleRouteGuard>
             }
           />
@@ -164,6 +174,15 @@ export default function App() {
             element={
               <RoleRouteGuard allowedRoles={['manager']}>
                 <DepartmentsPage readOnly />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/manager/positions"
+            element={
+              <RoleRouteGuard allowedRoles={['manager']}>
+                <PositionsPage readOnly />
               </RoleRouteGuard>
             }
           />
