@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./frontend/public/assets/workbalance_horizontal_logo_2.svg" alt="WorkBalance Logo" width="320">
+
 # WorkBalance
 
 > Sistem pendukung keputusan berbasis web untuk memantau beban kerja dan kondisi kerja pegawai (SDG 8).
