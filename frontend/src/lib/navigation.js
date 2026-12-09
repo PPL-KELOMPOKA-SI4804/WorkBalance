@@ -11,6 +11,7 @@ import {
   Layers,
   LayoutGrid,
   MessageSquareWarning,
+  ShieldAlert,
   Target,
   Users,
 } from 'lucide-react';
@@ -118,6 +119,12 @@ export const NAV_GROUPS_BY_ROLE = {
           keywords: 'k3 insiden permasalahan kerja laporan',
         },
         {
+          label: 'Insiden K3',
+          to: '/admin/safety-incidents',
+          icon: ShieldAlert,
+          keywords: 'k3 safety insiden keselamatan kerja kecelakaan mitigasi',
+        },
+        {
           label: 'Pelatihan',
           to: '/admin/trainings',
           icon: GraduationCap,
@@ -218,6 +225,12 @@ export const NAV_GROUPS_BY_ROLE = {
           to: '/manager/workplace-issues',
           icon: MessageSquareWarning,
           keywords: 'k3 insiden permasalahan kerja',
+        },
+        {
+          label: 'Insiden K3',
+          to: '/manager/safety-incidents',
+          icon: ShieldAlert,
+          keywords: 'k3 safety insiden keselamatan kerja kecelakaan mitigasi',
         },
         {
           label: 'Pelatihan',
@@ -325,6 +338,12 @@ export const NAV_GROUPS_BY_ROLE = {
           to: '/employee/workplace-issues',
           icon: MessageSquareWarning,
           keywords: 'lapor k3 permasalahan kerja',
+        },
+        {
+          label: 'Insiden K3',
+          to: '/employee/safety-incidents',
+          icon: ShieldAlert,
+          keywords: 'k3 safety insiden keselamatan kerja kecelakaan mitigasi',
         },
       ],
     },
