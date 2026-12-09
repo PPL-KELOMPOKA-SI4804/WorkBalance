@@ -148,7 +148,7 @@ Seluruh respons menggunakan format JSON standar:
 | **Analytics**  | PBI-15   | `GET /api/v1/analytics/trends`                           | Admin, Manager              | Perbandingan tren bulanan/mingguan & antar-departemen (agregat NFR-02) |
 | **Action**     | PBI-18   | `GET /api/v1/recommendations`                            | Manager                     | Daftar rekomendasi tindakan berbasis aturan      |
 | **Action**     | FR-21    | `GET, POST, PUT /api/v1/improvement-actions`             | Manager                     | Pencatatan & audit monitoring tindak lanjut      |
-| **Reports**    | PBI-16   | `POST, GET /api/v1/reports/work-condition`               | Manager                     | Pembuatan & pengunduhan laporan periodik         |
+| **Reports**    | PBI-16   | `POST, GET /api/v1/reports/work-condition`               | Admin, Manager              | Penyusunan, pratinjau & ekspor CSV/cetak laporan periodik (NFR-02) |
 
 ---
 
