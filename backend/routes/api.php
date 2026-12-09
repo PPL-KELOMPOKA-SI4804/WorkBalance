@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CompetencyController;
 use App\Http\Controllers\Api\V1\DepartmentController;
+use App\Http\Controllers\Api\V1\EmployeeCompetencyController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmploymentTypeController;
 use App\Http\Controllers\Api\V1\ManagerDashboardController;
@@ -11,8 +13,8 @@ use App\Http\Controllers\Api\V1\TaskAssignmentController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\TrainingController;
 use App\Http\Controllers\Api\V1\TrainingParticipationController;
-use App\Http\Controllers\Api\V1\WorkLogController;
 use App\Http\Controllers\Api\V1\WorkloadRiskController;
+use App\Http\Controllers\Api\V1\WorkLogController;
 use App\Http\Controllers\Api\V1\WorkplaceIssueController;
 use Illuminate\Support\Facades\Route;
 
@@ -141,6 +143,24 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('role:admin,manager')->group(function () {
             Route::post('/analytics/workload-risk', [WorkloadRiskController::class, 'calculate']);
+        });
+
+        // Competency Catalog & Employee Competency Gap Assessment (PBI-13: FR-16)
+        Route::middleware('role:admin,manager,employee')->group(function () {
+            Route::get('/competencies', [CompetencyController::class, 'index']);
+            Route::get('/competencies/{competency}', [CompetencyController::class, 'show']);
+
+            Route::get('/employee-competencies', [EmployeeCompetencyController::class, 'index']);
+            Route::post('/employee-competencies', [EmployeeCompetencyController::class, 'store']);
+            Route::get('/employee-competencies/{employeeCompetency}', [EmployeeCompetencyController::class, 'show']);
+            Route::put('/employee-competencies/{employeeCompetency}', [EmployeeCompetencyController::class, 'update']);
+            Route::delete('/employee-competencies/{employeeCompetency}', [EmployeeCompetencyController::class, 'destroy']);
+        });
+
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::post('/competencies', [CompetencyController::class, 'store']);
+            Route::put('/competencies/{competency}', [CompetencyController::class, 'update']);
+            Route::delete('/competencies/{competency}', [CompetencyController::class, 'destroy']);
         });
     });
 });
