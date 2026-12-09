@@ -13,6 +13,7 @@ import {
   MessageSquareWarning,
   ShieldAlert,
   Target,
+  TrendingUp,
   Users,
 } from 'lucide-react';
 
@@ -73,6 +74,12 @@ export const NAV_GROUPS_BY_ROLE = {
           to: '/admin/workload-risk',
           icon: Activity,
           keywords: 'workload risk lembur pp 35',
+        },
+        {
+          label: 'Tren Analitik',
+          to: '/admin/analytics-trends',
+          icon: TrendingUp,
+          keywords: 'tren trend analitik perbandingan departemen periode decent work workload',
         },
       ],
     },
@@ -181,6 +188,12 @@ export const NAV_GROUPS_BY_ROLE = {
           to: '/manager/workload-risk',
           icon: Activity,
           keywords: 'workload risk lembur pp 35',
+        },
+        {
+          label: 'Tren Analitik',
+          to: '/manager/analytics-trends',
+          icon: TrendingUp,
+          keywords: 'tren trend analitik perbandingan departemen periode decent work workload',
         },
       ],
     },
