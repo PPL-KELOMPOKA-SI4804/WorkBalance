@@ -141,7 +141,7 @@ Seluruh respons menggunakan format JSON standar:
 | **Safety**     | PBI-14   | `GET, POST, PUT, DELETE /api/v1/safety-incidents`        | Employee, Manager           | Pencatatan insiden K3 & status penyelesaian      |
 | **Training**   | PBI-05   | `GET, POST, PUT, DELETE /api/v1/trainings`               | Admin, Manager              | Pengelolaan katalog program pelatihan            |
 | **Training**   | PBI-06   | `GET, POST, PUT, DELETE /api/v1/training-participations` | Admin, Manager, Employee    | Pendaftaran & pemantauan kelulusan pelatihan     |
-| **Competency** | PBI-13   | `GET, POST, PUT, DELETE /api/v1/employee-competencies`   | Employee, Manager           | Pencatatan level keterampilan saat ini vs target |
+| **Competency** | PBI-13   | `GET, POST, PUT, DELETE /api/v1/competencies` & `/employee-competencies` | Employee, Manager (Katalog: Admin, Manager) | Manajemen katalog kompetensi, level saat ini vs target & kesenjangan |
 | **Analytics**  | PBI-11   | `POST, GET /api/v1/analytics/workload-risk`              | Manager (Self: Employee)    | Kalkulasi & pembacaan skor _Workload Risk_       |
 | **Analytics**  | PBI-17   | `POST, GET /api/v1/analytics/decent-work-score`          | Manager, Admin              | Kalkulasi & pembacaan _Decent Work Score_        |
 | **Dashboard**  | PBI-10   | `GET /api/v1/dashboard/manager`                          | Manager                     | Ringkasan KPI tim, kategori risiko & masalah     |
