@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmploymentTypeController;
 use App\Http\Controllers\Api\V1\ManagerDashboardController;
 use App\Http\Controllers\Api\V1\PositionController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SafetyIncidentController;
 use App\Http\Controllers\Api\V1\SurveyController;
 use App\Http\Controllers\Api\V1\TaskAssignmentController;
@@ -177,6 +178,12 @@ Route::prefix('v1')->group(function () {
         // Multi-Period Workload Risk & Decent Work Trends (PBI-15: FR-19)
         Route::middleware(['survey.privacy', 'role:admin,manager'])->group(function () {
             Route::get('/analytics/trends', [AnalyticsTrendController::class, 'index']);
+        });
+
+        // Periodic Work Condition Reports & Export (PBI-16: FR-22)
+        Route::middleware(['survey.privacy', 'role:admin,manager'])->group(function () {
+            Route::get('/reports/work-condition', [ReportController::class, 'index']);
+            Route::post('/reports/work-condition', [ReportController::class, 'generate']);
         });
     });
 });
