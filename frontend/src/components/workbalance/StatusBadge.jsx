@@ -64,6 +64,11 @@ const STATUS_PRESETS = {
   minor: { label: 'Ringan', tone: 'info' },
   moderate: { label: 'Sedang', tone: 'warning' },
   severe: { label: 'Kritis', tone: 'danger' },
+
+  // Analytics Trend Direction
+  improving: { label: 'Membaik', tone: 'success' },
+  stable: { label: 'Stabil', tone: 'info' },
+  declining: { label: 'Perlu Perhatian', tone: 'warning' },
 };
 
 export function StatusBadge({
