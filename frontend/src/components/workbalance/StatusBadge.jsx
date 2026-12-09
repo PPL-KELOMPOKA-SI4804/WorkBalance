@@ -35,6 +35,11 @@ const STATUS_PRESETS = {
   needs_attention: { label: 'Perlu Perhatian', tone: 'warning' },
   action_priority: { label: 'Prioritas Tindakan', tone: 'danger' },
 
+  // Competency Gap
+  met: { label: 'Mencapai Target', tone: 'success' },
+  gap: { label: 'Perlu Pengembangan', tone: 'warning' },
+  critical_gap: { label: 'Prioritas Pelatihan', tone: 'danger' },
+
   // Workflow & Approvals
   approved: { label: 'Disetujui', tone: 'success' },
   completed: { label: 'Selesai', tone: 'success' },
