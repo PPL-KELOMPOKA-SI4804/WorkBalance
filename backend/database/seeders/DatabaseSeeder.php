@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Competency;
+use App\Models\DecentWorkScore;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\EmployeeCompetency;
@@ -474,6 +475,45 @@ class DatabaseSeeder extends Seeder
                             'incident_date' => $incident['incident_date'],
                             'severity' => $incident['severity'],
                             'status' => $incident['status'],
+                        ]
+                    );
+                }
+            }
+
+            // Historical Decent Work Scores across 4 consecutive months for multi-period trends (PBI-15)
+            $baseMonth = now()->startOfMonth();
+            $deptTrendProfiles = [
+                [$engDept, [68.5, 71.0, 74.5, 78.0]],
+                [$opsDept, [66.0, 64.5, 62.0, 59.5]],
+                [$hrdDept, [80.0, 81.0, 81.5, 82.0]],
+            ];
+
+            foreach ($deptTrendProfiles as [$dept, $scores]) {
+                if (! $dept) {
+                    continue;
+                }
+
+                foreach ($scores as $idx => $score) {
+                    $offset = 3 - $idx;
+                    $periodMonth = $baseMonth->copy()->subMonths($offset)->format('Y-m');
+                    $statusCategory = $score >= 75
+                        ? 'good'
+                        : ($score >= 50 ? 'needs_attention' : 'action_priority');
+
+                    DecentWorkScore::firstOrCreate(
+                        [
+                            'department_id' => $dept->id,
+                            'period_month' => $periodMonth,
+                        ],
+                        [
+                            'dim_workload_score' => round($score, 2),
+                            'dim_wlb_score' => round($score, 2),
+                            'dim_compensation_score' => round(min(100, $score + 4), 2),
+                            'dim_safety_score' => round(max(0, $score - 2), 2),
+                            'dim_voice_score' => round(max(0, $score - 2), 2),
+                            'dim_competency_score' => round($score, 2),
+                            'final_score' => round($score, 2),
+                            'status_category' => $statusCategory,
                         ]
                     );
                 }
