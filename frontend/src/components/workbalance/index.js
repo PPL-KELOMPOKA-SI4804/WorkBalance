@@ -19,4 +19,5 @@ export {
   WorkHoursBarChart,
   WorkloadTrendAreaChart,
   PerformanceLineChart,
+  DepartmentComparisonBarChart,
 } from './Charts';
