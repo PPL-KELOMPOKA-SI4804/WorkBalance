@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Models\Competency;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\EmployeeCompetency;
 use App\Models\EmploymentType;
 use App\Models\Position;
 use App\Models\Task;
@@ -315,6 +317,108 @@ class DatabaseSeeder extends Seeder
                         'end_date' => $trainingData['end_date'],
                     ]
                 );
+            }
+
+            $seedCompetencies = [
+                [
+                    'name' => 'Manajemen Beban & Prioritas Kerja',
+                    'category' => 'Kepemimpinan',
+                    'description' => 'Kemampuan merencanakan kapasitas tugas dan menjaga ritme kerja berkelanjutan.',
+                ],
+                [
+                    'name' => 'Rekayasa & Arsitektur Sistem',
+                    'category' => 'Teknis',
+                    'description' => 'Perancangan aplikasi yang andal, aman, dan mudah dirawat.',
+                ],
+                [
+                    'name' => 'Keunggulan Operasional & SLA',
+                    'category' => 'Operasional',
+                    'description' => 'Pengelolaan layanan pelanggan dan stabilitas proses harian.',
+                ],
+                [
+                    'name' => 'Keselamatan & Kesehatan Kerja (K3)',
+                    'category' => 'Kepatuhan',
+                    'description' => 'Penerapan ergonomi, pencegahan risiko kerja, dan respons tanggap darurat.',
+                ],
+                [
+                    'name' => 'Analisis Data & Pengambilan Keputusan',
+                    'category' => 'Analitik',
+                    'description' => 'Pengolahan metrik kinerja berbasis bukti secara objektif dan non-punitif.',
+                ],
+                [
+                    'name' => 'Kolaborasi Lintas Departemen',
+                    'category' => 'Komunikasi',
+                    'description' => 'Koordinasi efektif antar tim untuk mencegah penumpukan pekerjaan.',
+                ],
+            ];
+
+            $competencyMap = [];
+            foreach ($seedCompetencies as $compData) {
+                $competencyMap[$compData['name']] = Competency::firstOrCreate(
+                    ['name' => $compData['name']],
+                    [
+                        'category' => $compData['category'],
+                        'description' => $compData['description'],
+                    ]
+                );
+            }
+
+            $emp3 = Employee::where('employee_code', 'EMP-003')->first();
+            $emp4 = Employee::where('employee_code', 'EMP-004')->first();
+            $emp5 = Employee::where('employee_code', 'EMP-005')->first();
+
+            $seedEmployeeCompetencies = [
+                [
+                    'employee' => $emp3,
+                    'competency' => $competencyMap['Rekayasa & Arsitektur Sistem'] ?? null,
+                    'current_level' => 4,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(10),
+                ],
+                [
+                    'employee' => $emp3,
+                    'competency' => $competencyMap['Manajemen Beban & Prioritas Kerja'] ?? null,
+                    'current_level' => 3,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(8),
+                ],
+                [
+                    'employee' => $emp4,
+                    'competency' => $competencyMap['Keunggulan Operasional & SLA'] ?? null,
+                    'current_level' => 2,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(12),
+                ],
+                [
+                    'employee' => $emp4,
+                    'competency' => $competencyMap['Keselamatan & Kesehatan Kerja (K3)'] ?? null,
+                    'current_level' => 3,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(6),
+                ],
+                [
+                    'employee' => $emp5,
+                    'competency' => $competencyMap['Kolaborasi Lintas Departemen'] ?? null,
+                    'current_level' => 3,
+                    'target_level' => 3,
+                    'last_assessed_at' => now()->subDays(5),
+                ],
+            ];
+
+            foreach ($seedEmployeeCompetencies as $entry) {
+                if ($entry['employee'] && $entry['competency']) {
+                    EmployeeCompetency::firstOrCreate(
+                        [
+                            'employee_id' => $entry['employee']->id,
+                            'competency_id' => $entry['competency']->id,
+                        ],
+                        [
+                            'current_level' => $entry['current_level'],
+                            'target_level' => $entry['target_level'],
+                            'last_assessed_at' => $entry['last_assessed_at'],
+                        ]
+                    );
+                }
             }
         });
     }

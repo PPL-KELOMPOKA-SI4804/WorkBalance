@@ -11,6 +11,7 @@ import {
   Layers,
   LayoutGrid,
   MessageSquareWarning,
+  Target,
   Users,
 } from 'lucide-react';
 
@@ -128,6 +129,12 @@ export const NAV_GROUPS_BY_ROLE = {
           icon: Award,
           keywords: 'keikutsertaan sertifikasi pelatihan',
         },
+        {
+          label: 'Kompetensi',
+          to: '/admin/competencies',
+          icon: Target,
+          keywords: 'kompetensi skill keterampilan target level gap pengembangan',
+        },
       ],
     },
     {
@@ -224,6 +231,12 @@ export const NAV_GROUPS_BY_ROLE = {
           icon: Award,
           keywords: 'keikutsertaan pelatihan tim',
         },
+        {
+          label: 'Kompetensi',
+          to: '/manager/competencies',
+          icon: Target,
+          keywords: 'kompetensi skill keterampilan target level gap pengembangan',
+        },
       ],
     },
     {
@@ -294,6 +307,12 @@ export const NAV_GROUPS_BY_ROLE = {
           to: '/employee/training-participations',
           icon: Award,
           keywords: 'training pelatihan saya',
+        },
+        {
+          label: 'Kompetensi',
+          to: '/employee/competencies',
+          icon: Target,
+          keywords: 'kompetensi skill keterampilan target level gap pengembangan',
         },
         {
           label: 'Survei',

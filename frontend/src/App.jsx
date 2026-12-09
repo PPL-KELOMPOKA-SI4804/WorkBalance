@@ -10,6 +10,7 @@ import EmployeesPage from './pages/admin/EmployeesPage';
 import PositionsPage from './pages/admin/PositionsPage';
 import TrainingParticipationsPage from './pages/admin/TrainingParticipationsPage';
 import TrainingsPage from './pages/admin/TrainingsPage';
+import CompetenciesPage from './pages/employee/CompetenciesPage';
 import EmployeeDashboardPage from './pages/employee/EmployeeDashboardPage';
 import SurveysPage from './pages/employee/SurveysPage';
 import WorkLogsPage from './pages/employee/WorkLogsPage';
@@ -111,6 +112,15 @@ export default function App() {
             element={
               <RoleRouteGuard allowedRoles={['admin']}>
                 <TrainingParticipationsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/admin/competencies"
+            element={
+              <RoleRouteGuard allowedRoles={['admin']}>
+                <CompetenciesPage />
               </RoleRouteGuard>
             }
           />
@@ -224,6 +234,15 @@ export default function App() {
           />
 
           <Route
+            path="/manager/competencies"
+            element={
+              <RoleRouteGuard allowedRoles={['manager']}>
+                <CompetenciesPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
             path="/manager/surveys"
             element={
               <RoleRouteGuard allowedRoles={['manager']}>
@@ -291,6 +310,15 @@ export default function App() {
             element={
               <RoleRouteGuard allowedRoles={['employee']}>
                 <TrainingParticipationsPage readOnly />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/employee/competencies"
+            element={
+              <RoleRouteGuard allowedRoles={['employee']}>
+                <CompetenciesPage readOnly />
               </RoleRouteGuard>
             }
           />
