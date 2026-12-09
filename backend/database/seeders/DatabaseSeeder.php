@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\EmployeeCompetency;
 use App\Models\EmploymentType;
 use App\Models\Position;
+use App\Models\SafetyIncident;
 use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\Training;
@@ -416,6 +417,63 @@ class DatabaseSeeder extends Seeder
                             'current_level' => $entry['current_level'],
                             'target_level' => $entry['target_level'],
                             'last_assessed_at' => $entry['last_assessed_at'],
+                        ]
+                    );
+                }
+            }
+
+            $seedSafetyIncidents = [
+                [
+                    'employee' => $emp3,
+                    'department' => $engDept,
+                    'incident_date' => now()->subDays(2)->toDateString(),
+                    'location' => 'Ruang Server Lantai 3',
+                    'severity' => 'moderate',
+                    'description' => 'Suhu rak server meningkat akibat gangguan pendingin ruangan dan memerlukan pemeriksaan teknisi.',
+                    'status' => 'reported',
+                ],
+                [
+                    'employee' => $emp3,
+                    'department' => $engDept,
+                    'incident_date' => now()->subDays(9)->toDateString(),
+                    'location' => 'Area Kerja Ergonomi Sayap Timur',
+                    'severity' => 'minor',
+                    'description' => 'Kabel daya di bawah meja kerja longgar dan telah dirapikan menggunakan pelindung kabel.',
+                    'status' => 'resolved',
+                ],
+                [
+                    'employee' => $emp4,
+                    'department' => $opsDept,
+                    'incident_date' => now()->subDays(4)->toDateString(),
+                    'location' => 'Gudang Operasional Shift B',
+                    'severity' => 'severe',
+                    'description' => 'Tumpukan kotak logistik jatuh dekat jalur evakuasi; area telah disterilkan untuk investigasi K3.',
+                    'status' => 'investigating',
+                ],
+                [
+                    'employee' => $emp5,
+                    'department' => $opsDept,
+                    'incident_date' => now()->subDays(14)->toDateString(),
+                    'location' => 'Tangga Darurat Lantai 2',
+                    'severity' => 'minor',
+                    'description' => 'Permukaan anak tangga licin pasca pembersihan pagi; tanda peringatan dan karet anti-selip sudah dipasang.',
+                    'status' => 'resolved',
+                ],
+            ];
+
+            foreach ($seedSafetyIncidents as $incident) {
+                if ($incident['employee'] && $incident['department']) {
+                    SafetyIncident::firstOrCreate(
+                        [
+                            'reported_by' => $incident['employee']->id,
+                            'location' => $incident['location'],
+                            'description' => $incident['description'],
+                        ],
+                        [
+                            'department_id' => $incident['department']->id,
+                            'incident_date' => $incident['incident_date'],
+                            'severity' => $incident['severity'],
+                            'status' => $incident['status'],
                         ]
                     );
                 }
