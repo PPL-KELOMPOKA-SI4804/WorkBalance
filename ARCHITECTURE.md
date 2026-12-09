@@ -138,7 +138,7 @@ Seluruh respons menggunakan format JSON standar:
 | **TimeOff**    | FR-09/10 | `GET, POST, PUT /api/v1/overtimes` & `/leave-requests`   | Employee (Approve: Manager) | Pengajuan & persetujuan lembur/cuti              |
 | **Wellbeing**  | PBI-07   | `GET, POST, PUT, DELETE /api/v1/surveys`                 | Admin, Manager, Employee    | Pembuatan kuesioner & pengiriman respons survei  |
 | **Issues**     | PBI-08   | `GET, POST, PUT, DELETE /api/v1/workplace-issues`        | Employee, Manager           | Pelaporan masalah kerja & pembaruan penanganan   |
-| **Safety**     | PBI-14   | `GET, POST, PUT, DELETE /api/v1/safety-incidents`        | Employee, Manager           | Pencatatan insiden K3 & status penyelesaian      |
+| **Safety**     | PBI-14   | `GET, POST, PUT, DELETE /api/v1/safety-incidents`        | Employee, Manager, Admin    | Pelaporan insiden K3, investigasi mitigasi & skor keselamatan K3 |
 | **Training**   | PBI-05   | `GET, POST, PUT, DELETE /api/v1/trainings`               | Admin, Manager              | Pengelolaan katalog program pelatihan            |
 | **Training**   | PBI-06   | `GET, POST, PUT, DELETE /api/v1/training-participations` | Admin, Manager, Employee    | Pendaftaran & pemantauan kelulusan pelatihan     |
 | **Competency** | PBI-13   | `GET, POST, PUT, DELETE /api/v1/competencies` & `/employee-competencies` | Employee, Manager (Katalog: Admin, Manager) | Manajemen katalog kompetensi, level saat ini vs target & kesenjangan |

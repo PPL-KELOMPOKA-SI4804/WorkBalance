@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmploymentTypeController;
 use App\Http\Controllers\Api\V1\ManagerDashboardController;
 use App\Http\Controllers\Api\V1\PositionController;
+use App\Http\Controllers\Api\V1\SafetyIncidentController;
 use App\Http\Controllers\Api\V1\SurveyController;
 use App\Http\Controllers\Api\V1\TaskAssignmentController;
 use App\Http\Controllers\Api\V1\TaskController;
@@ -161,6 +162,15 @@ Route::prefix('v1')->group(function () {
             Route::post('/competencies', [CompetencyController::class, 'store']);
             Route::put('/competencies/{competency}', [CompetencyController::class, 'update']);
             Route::delete('/competencies/{competency}', [CompetencyController::class, 'destroy']);
+        });
+
+        // Safety Incidents Reporting & K3 Mitigation (PBI-14: FR-14)
+        Route::middleware('role:admin,manager,employee')->group(function () {
+            Route::get('/safety-incidents', [SafetyIncidentController::class, 'index']);
+            Route::post('/safety-incidents', [SafetyIncidentController::class, 'store']);
+            Route::get('/safety-incidents/{safetyIncident}', [SafetyIncidentController::class, 'show']);
+            Route::put('/safety-incidents/{safetyIncident}', [SafetyIncidentController::class, 'update']);
+            Route::delete('/safety-incidents/{safetyIncident}', [SafetyIncidentController::class, 'destroy']);
         });
     });
 });

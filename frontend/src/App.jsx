@@ -12,6 +12,7 @@ import TrainingParticipationsPage from './pages/admin/TrainingParticipationsPage
 import TrainingsPage from './pages/admin/TrainingsPage';
 import CompetenciesPage from './pages/employee/CompetenciesPage';
 import EmployeeDashboardPage from './pages/employee/EmployeeDashboardPage';
+import SafetyIncidentsPage from './pages/employee/SafetyIncidentsPage';
 import SurveysPage from './pages/employee/SurveysPage';
 import WorkLogsPage from './pages/employee/WorkLogsPage';
 import WorkplaceIssuesPage from './pages/employee/WorkplaceIssuesPage';
@@ -144,6 +145,15 @@ export default function App() {
           />
 
           <Route
+            path="/admin/safety-incidents"
+            element={
+              <RoleRouteGuard allowedRoles={['admin']}>
+                <SafetyIncidentsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
             path="/admin/work-logs"
             element={
               <RoleRouteGuard allowedRoles={['admin']}>
@@ -261,6 +271,15 @@ export default function App() {
           />
 
           <Route
+            path="/manager/safety-incidents"
+            element={
+              <RoleRouteGuard allowedRoles={['manager']}>
+                <SafetyIncidentsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
             path="/manager/work-logs"
             element={
               <RoleRouteGuard allowedRoles={['manager']}>
@@ -337,6 +356,15 @@ export default function App() {
             element={
               <RoleRouteGuard allowedRoles={['employee']}>
                 <WorkplaceIssuesPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/employee/safety-incidents"
+            element={
+              <RoleRouteGuard allowedRoles={['employee']}>
+                <SafetyIncidentsPage />
               </RoleRouteGuard>
             }
           />
