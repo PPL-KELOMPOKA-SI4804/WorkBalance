@@ -16,9 +16,11 @@ import SafetyIncidentsPage from './pages/employee/SafetyIncidentsPage';
 import SurveysPage from './pages/employee/SurveysPage';
 import WorkLogsPage from './pages/employee/WorkLogsPage';
 import WorkplaceIssuesPage from './pages/employee/WorkplaceIssuesPage';
+import AnalyticsTrendsPage from './pages/manager/AnalyticsTrendsPage';
 import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
 import TaskAssignmentsPage from './pages/manager/TaskAssignmentsPage';
 import TasksPage from './pages/manager/TasksPage';
+import WorkConditionReportsPage from './pages/manager/WorkConditionReportsPage';
 import WorkloadRiskPage from './pages/manager/WorkloadRiskPage';
 
 function HomeRedirect() {
@@ -172,6 +174,24 @@ export default function App() {
           />
 
           <Route
+            path="/admin/analytics-trends"
+            element={
+              <RoleRouteGuard allowedRoles={['admin']}>
+                <AnalyticsTrendsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/admin/reports"
+            element={
+              <RoleRouteGuard allowedRoles={['admin']}>
+                <WorkConditionReportsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
             path="/manager/employees"
             element={
               <RoleRouteGuard allowedRoles={['manager']}>
@@ -293,6 +313,24 @@ export default function App() {
             element={
               <RoleRouteGuard allowedRoles={['manager']}>
                 <WorkloadRiskPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/manager/analytics-trends"
+            element={
+              <RoleRouteGuard allowedRoles={['manager']}>
+                <AnalyticsTrendsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/manager/reports"
+            element={
+              <RoleRouteGuard allowedRoles={['manager']}>
+                <WorkConditionReportsPage />
               </RoleRouteGuard>
             }
           />

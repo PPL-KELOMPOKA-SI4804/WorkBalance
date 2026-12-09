@@ -326,3 +326,65 @@ export function PerformanceLineChart({
     </ChartContainer>
   );
 }
+
+/**
+ * Grouped bar chart comparing previous vs latest period scores across departments.
+ */
+export function DepartmentComparisonBarChart({
+  data = [],
+  xKey = 'code',
+  previousKey = 'previous_decent_work_score',
+  latestKey = 'latest_decent_work_score',
+  previousLabel = 'Periode Sebelumnya',
+  latestLabel = 'Periode Terbaru',
+  heightClass = 'h-64',
+  className,
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const chartConfig = {
+    [previousKey]: { label: previousLabel, color: 'var(--chart-4)' },
+    [latestKey]: { label: latestLabel, color: 'var(--chart-2)' },
+  };
+
+  return (
+    <ChartContainer
+      config={chartConfig}
+      className={cn('w-full aspect-auto', heightClass, className)}
+    >
+      <BarChart data={data} margin={{ top: 12, right: 12, left: -12, bottom: 0 }}>
+        <CartesianGrid vertical={false} strokeDasharray="3 3" />
+        <XAxis
+          dataKey={xKey}
+          tickLine={false}
+          axisLine={false}
+          tickMargin={10}
+        />
+        <YAxis
+          domain={[0, 100]}
+          tickLine={false}
+          axisLine={false}
+          tickMargin={8}
+        />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <Bar
+          dataKey={previousKey}
+          fill={`var(--color-${previousKey})`}
+          radius={[6, 6, 0, 0]}
+          maxBarSize={24}
+          isAnimationActive={!prefersReducedMotion}
+          animationDuration={220}
+          animationEasing="ease-out"
+        />
+        <Bar
+          dataKey={latestKey}
+          fill={`var(--color-${latestKey})`}
+          radius={[6, 6, 0, 0]}
+          maxBarSize={24}
+          isAnimationActive={!prefersReducedMotion}
+          animationDuration={220}
+          animationEasing="ease-out"
+        />
+      </BarChart>
+    </ChartContainer>
+  );
+}
