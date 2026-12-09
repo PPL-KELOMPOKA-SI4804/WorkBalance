@@ -57,6 +57,12 @@ const STATUS_PRESETS = {
   rejected: { label: 'Ditolak', tone: 'danger' },
   cancelled: { label: 'Dibatalkan', tone: 'neutral' },
   inactive: { label: 'Nonaktif', tone: 'neutral' },
+
+  // Safety Incidents (K3)
+  reported: { label: 'Dilaporkan', tone: 'info' },
+  investigating: { label: 'Investigasi', tone: 'warning' },
+  minor: { label: 'Ringan', tone: 'info' },
+  moderate: { label: 'Sedang', tone: 'warning' },
   severe: { label: 'Kritis', tone: 'danger' },
 };
 
