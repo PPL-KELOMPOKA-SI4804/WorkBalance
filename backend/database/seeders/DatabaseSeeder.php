@@ -142,18 +142,19 @@ class DatabaseSeeder extends Seeder
                     ]
                 );
 
-                $employee = Employee::firstOrCreate(
-                    ['employee_code' => $entry['employee_code']],
-                    [
-                        'user_account_id' => $account->id,
+                $employee = Employee::firstOrNew(['employee_code' => $entry['employee_code']]);
+                if (! $employee->exists) {
+                    $employee->fill([
                         'department_id' => $entry['department_id'],
                         'position_id' => $entry['position_id'],
                         'employment_type_id' => $entry['employment_type_id'],
                         'full_name' => $entry['full_name'],
                         'join_date' => $entry['join_date'],
                         'status' => 'active',
-                    ]
-                );
+                    ]);
+                    $employee->userAccount()->associate($account);
+                    $employee->save();
+                }
 
                 if (isset($entry['manages_department'])) {
                     $entry['manages_department']->update(['manager_id' => $employee->id]);
