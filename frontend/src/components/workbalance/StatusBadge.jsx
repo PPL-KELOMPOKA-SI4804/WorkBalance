@@ -2,23 +2,33 @@ import { cn } from '@/lib/utils';
 
 const TONE_CLASSES = {
   success: {
-    pill: 'border-success-border bg-success-subtle text-success',
+    subtle: 'border-success-border bg-success-subtle text-success',
+    bold: 'border-transparent bg-[var(--ds-background-success-bold)] text-[var(--ds-text-inverse)]',
     dot: 'bg-success-solid',
   },
   warning: {
-    pill: 'border-warning-border bg-warning-subtle text-warning',
+    subtle: 'border-warning-border bg-warning-subtle text-warning',
+    bold: 'border-transparent bg-[var(--ds-background-warning-bold)] text-[var(--ds-text-warning-inverse)]',
     dot: 'bg-warning-solid',
   },
   danger: {
-    pill: 'border-danger-border bg-danger-subtle text-danger',
+    subtle: 'border-danger-border bg-danger-subtle text-danger',
+    bold: 'border-transparent bg-[var(--ds-background-danger-bold)] text-[var(--ds-text-inverse)]',
     dot: 'bg-danger-solid',
   },
   info: {
-    pill: 'border-info-border bg-info-subtle text-info',
+    subtle: 'border-info-border bg-info-subtle text-info',
+    bold: 'border-transparent bg-[var(--ds-background-information-bold)] text-[var(--ds-text-inverse)]',
     dot: 'bg-info-solid',
   },
+  discovery: {
+    subtle: 'border-discovery-border bg-discovery-subtle text-discovery',
+    bold: 'border-transparent bg-[var(--ds-background-discovery-bold)] text-[var(--ds-text-inverse)]',
+    dot: 'bg-discovery-solid',
+  },
   neutral: {
-    pill: 'border-border bg-muted text-foreground',
+    subtle: 'border-border bg-secondary text-foreground',
+    bold: 'border-transparent bg-[var(--ds-background-neutral-bold)] text-[var(--ds-text-inverse)]',
     dot: 'bg-muted-foreground',
   },
 };
@@ -50,6 +60,7 @@ const STATUS_PRESETS = {
   in_progress: { label: 'Ditangani', tone: 'warning' },
 
   open: { label: 'Terbuka', tone: 'info' },
+  assigned: { label: 'Ditugaskan', tone: 'info' },
   enrolled: { label: 'Terdaftar', tone: 'info' },
   planned: { label: 'Direncanakan', tone: 'info' },
   todo: { label: 'Belum Mulai', tone: 'info' },
@@ -74,27 +85,34 @@ const STATUS_PRESETS = {
   critical: { label: 'Kritis', tone: 'danger' },
   adopted: { label: 'Diadopsi', tone: 'success' },
   not_adopted: { label: 'Belum Diadopsi', tone: 'warning' },
+  recommendation: { label: 'Rekomendasi', tone: 'discovery' },
+  survey: { label: 'Survei', tone: 'discovery' },
 };
 
 export function StatusBadge({
   status,
   tone,
   label,
-  showDot = true,
+  appearance = 'subtle',
+  isBold = false,
+  showDot = false,
   className,
 }) {
   const key = typeof status === 'string' ? status.toLowerCase() : '';
   const preset = STATUS_PRESETS[key];
   const resolvedTone = tone || preset?.tone || 'neutral';
   const resolvedLabel = label || preset?.label || status || '-';
+  const resolvedAppearance = appearance === 'bold' || isBold ? 'bold' : 'subtle';
   const styles = TONE_CLASSES[resolvedTone] || TONE_CLASSES.neutral;
 
   return (
     <span
       data-slot="status-badge"
+      data-tone={resolvedTone}
+      data-appearance={resolvedAppearance}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs leading-4 font-medium whitespace-nowrap tabular-nums',
-        styles.pill,
+        'inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[11px] leading-4 font-bold uppercase tracking-[0.02em] whitespace-nowrap tabular-nums select-none',
+        styles[resolvedAppearance],
         className
       )}
     >
@@ -102,8 +120,8 @@ export function StatusBadge({
         <span
           aria-hidden="true"
           className={cn(
-            'size-1.5 shrink-0 -translate-y-[0.5px] rounded-full',
-            styles.dot
+            'size-1.5 shrink-0 rounded-full',
+            resolvedAppearance === 'bold' ? 'bg-current' : styles.dot
           )}
         />
       )}

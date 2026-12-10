@@ -5,6 +5,7 @@ export { HeroBentoCard } from './HeroBentoCard';
 export { PageHeader } from './PageHeader';
 export { KpiStatCard } from './KpiStatCard';
 export { StatusBadge } from './StatusBadge';
+export { IssueKeyChip } from './IssueKeyChip';
 export { DataTable } from './DataTable';
 export { RowActionsMenu } from './RowActionsMenu';
 export { DatePicker } from './DatePicker';
