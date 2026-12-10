@@ -18,6 +18,7 @@ import WorkLogsPage from './pages/employee/WorkLogsPage';
 import WorkplaceIssuesPage from './pages/employee/WorkplaceIssuesPage';
 import AnalyticsTrendsPage from './pages/manager/AnalyticsTrendsPage';
 import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
+import RecommendationsAndActionsPage from './pages/manager/RecommendationsAndActionsPage';
 import TaskAssignmentsPage from './pages/manager/TaskAssignmentsPage';
 import TasksPage from './pages/manager/TasksPage';
 import WorkConditionReportsPage from './pages/manager/WorkConditionReportsPage';
@@ -192,6 +193,24 @@ export default function App() {
           />
 
           <Route
+            path="/admin/recommendations"
+            element={
+              <RoleRouteGuard allowedRoles={['admin']}>
+                <RecommendationsAndActionsPage initialTab="recommendations" />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/admin/improvement-actions"
+            element={
+              <RoleRouteGuard allowedRoles={['admin']}>
+                <RecommendationsAndActionsPage initialTab="actions" />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
             path="/manager/employees"
             element={
               <RoleRouteGuard allowedRoles={['manager']}>
@@ -331,6 +350,24 @@ export default function App() {
             element={
               <RoleRouteGuard allowedRoles={['manager']}>
                 <WorkConditionReportsPage />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/manager/recommendations"
+            element={
+              <RoleRouteGuard allowedRoles={['manager']}>
+                <RecommendationsAndActionsPage initialTab="recommendations" />
+              </RoleRouteGuard>
+            }
+          />
+
+          <Route
+            path="/manager/improvement-actions"
+            element={
+              <RoleRouteGuard allowedRoles={['manager']}>
+                <RecommendationsAndActionsPage initialTab="actions" />
               </RoleRouteGuard>
             }
           />

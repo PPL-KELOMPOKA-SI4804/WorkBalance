@@ -146,8 +146,8 @@ Seluruh respons menggunakan format JSON standar:
 | **Analytics**  | PBI-17   | `POST, GET /api/v1/analytics/decent-work-score`          | Manager, Admin              | Kalkulasi & pembacaan _Decent Work Score_        |
 | **Dashboard**  | PBI-10   | `GET /api/v1/dashboard/manager`                          | Manager                     | Ringkasan KPI tim, kategori risiko & masalah     |
 | **Analytics**  | PBI-15   | `GET /api/v1/analytics/trends`                           | Admin, Manager              | Perbandingan tren bulanan/mingguan & antar-departemen (agregat NFR-02) |
-| **Action**     | PBI-18   | `GET /api/v1/recommendations`                            | Manager                     | Daftar rekomendasi tindakan berbasis aturan      |
-| **Action**     | FR-21    | `GET, POST, PUT /api/v1/improvement-actions`             | Manager                     | Pencatatan & audit monitoring tindak lanjut      |
+| **Action**     | PBI-18   | `GET, POST /api/v1/recommendations`                      | Admin, Manager              | Evaluasi & daftar rekomendasi tindakan deterministik (FR-20, NFR-07) |
+| **Action**     | FR-21    | `GET, POST, PUT, DELETE /api/v1/improvement-actions`     | Admin, Manager              | Pencatatan, adopsi & jejak audit monitoring tindak lanjut (NFR-08) |
 | **Reports**    | PBI-16   | `POST, GET /api/v1/reports/work-condition`               | Admin, Manager              | Penyusunan, pratinjau & ekspor CSV/cetak laporan periodik (NFR-02) |
 
 ---
