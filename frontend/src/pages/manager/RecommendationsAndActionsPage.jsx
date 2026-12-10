@@ -6,14 +6,18 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Columns3,
   History,
   Info,
+  List,
   ListChecks,
   Plus,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
@@ -39,11 +43,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   ConfirmDialog,
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
+  KanbanBoard,
   KpiStatCard,
   MonthPicker,
   StatusBadge,
@@ -51,6 +58,13 @@ import {
 } from '@/components/workbalance';
 
 const ALL_VALUE = '__all__';
+
+const ACTION_KANBAN_COLUMNS = [
+  { id: 'planned', label: 'Direncanakan', tone: 'info', emptyLabel: 'Belum ada rencana baru' },
+  { id: 'in_progress', label: 'Ditangani', tone: 'warning', emptyLabel: 'Belum ada tindakan aktif' },
+  { id: 'completed', label: 'Selesai', tone: 'success', emptyLabel: 'Belum ada tindakan selesai' },
+  { id: 'cancelled', label: 'Dibatalkan', tone: 'neutral', emptyLabel: 'Tidak ada tindakan dibatalkan' },
+];
 
 function getDefaultDueDate() {
   const dt = new Date();
@@ -82,6 +96,8 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
   const [actLoading, setActLoading] = useState(true);
   const [actError, setActError] = useState('');
   const [actPayload, setActPayload] = useState(null);
+  const [actionsViewMode, setActionsViewMode] = useState('list');
+  const [movingActionId, setMovingActionId] = useState(null);
   const [actDepartmentId, setActDepartmentId] = useState('');
   const [actStatus, setActStatus] = useState('');
   const [actPicId, setActPicId] = useState('');
@@ -132,7 +148,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       });
       setRecPayload(data);
     } catch (err) {
-      setRecError(extractApiError(err, 'Gagal memuat daftar rekomendasi tindakan.'));
+      setRecError(extractApiError(err, 'Gagal memuat daftar rekomendasi tindakan.').message);
     } finally {
       setRecLoading(false);
     }
@@ -150,7 +166,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       });
       setActPayload(data);
     } catch (err) {
-      setActError(extractApiError(err, 'Gagal memuat rencana tindak lanjut perbaikan.'));
+      setActError(extractApiError(err, 'Gagal memuat rencana tindak lanjut perbaikan.').message);
     } finally {
       setActLoading(false);
     }
@@ -183,36 +199,40 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
         `Evaluasi aturan selesai: ${created} rekomendasi baru, ${updated} diperbarui.`
       );
     } catch (err) {
-      toast.error(extractApiError(err, 'Gagal menjalankan mesin rekomendasi tindakan.'));
+      toast.error(extractApiError(err, 'Gagal menjalankan mesin rekomendasi tindakan.').message);
     } finally {
       setRecGenerating(false);
     }
   };
 
-  const openAdoptModal = (rec) => {
-    const deptId = rec?.department_id ? String(rec.department_id) : '';
-    const defaultPic =
-      rec?.target_type === 'employee'
-        ? String(rec.target_id)
-        : (actPayload?.employees || []).find((emp) => String(emp.department_id) === deptId)?.id
-          ? String(
-              (actPayload?.employees || []).find((emp) => String(emp.department_id) === deptId).id
-            )
-          : '';
+  const openAdoptModal = useCallback(
+    (rec) => {
+      const deptId = rec?.department_id ? String(rec.department_id) : '';
+      const matchedEmployee = (actPayload?.employees || []).find(
+        (emp) => String(emp.department_id) === deptId
+      );
+      const defaultPic =
+        rec?.target_type === 'employee'
+          ? String(rec.target_id)
+          : matchedEmployee?.id
+            ? String(matchedEmployee.id)
+            : '';
 
-    setAdoptingRec(rec);
-    setCreateForm({
-      recommendation_id: rec.id,
-      department_id: deptId,
-      pic_employee_id: defaultPic,
-      title: rec.title || '',
-      action_plan: rec.suggested_action || '',
-      due_date: getDefaultDueDate(),
-      status: 'planned',
-      notes: `Diadopsi dari rekomendasi sistem (${rec.trigger_label || rec.trigger_source}).`,
-    });
-    setCreateOpen(true);
-  };
+      setAdoptingRec(rec);
+      setCreateForm({
+        recommendation_id: rec.id,
+        department_id: deptId,
+        pic_employee_id: defaultPic,
+        title: rec.title || '',
+        action_plan: rec.suggested_action || '',
+        due_date: getDefaultDueDate(),
+        status: 'planned',
+        notes: `Diadopsi dari rekomendasi sistem (${rec.trigger_label || rec.trigger_source}).`,
+      });
+      setCreateOpen(true);
+    },
+    [actPayload]
+  );
 
   const openManualCreateModal = () => {
     const firstDeptId = actDepartmentId || String((actPayload?.departments || [])[0]?.id || '');
@@ -267,13 +287,13 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
         setActiveTab('actions');
       }
     } catch (err) {
-      toast.error(extractApiError(err, 'Gagal menyimpan rencana tindak lanjut perbaikan.'));
+      toast.error(extractApiError(err, 'Gagal menyimpan rencana tindak lanjut perbaikan.').message);
     } finally {
       setCreateSubmitting(false);
     }
   };
 
-  const handleOpenDetail = async (actionRow) => {
+  const handleOpenDetail = useCallback(async (actionRow) => {
     setSelectedAction(actionRow);
     setUpdateForm({
       status: actionRow.status || 'planned',
@@ -296,11 +316,11 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
         });
       }
     } catch (err) {
-      toast.error(extractApiError(err, 'Gagal memuat riwayat audit tindak lanjut.'));
+      toast.error(extractApiError(err, 'Gagal memuat riwayat audit tindak lanjut.').message);
     } finally {
       setDetailLoading(false);
     }
-  };
+  }, []);
 
   const handleUpdateSubmit = async (event) => {
     event.preventDefault();
@@ -329,11 +349,31 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       toast.success('Progres tindak lanjut diperbarui dan tercatat ke jejak audit.');
       await loadActions();
     } catch (err) {
-      toast.error(extractApiError(err, 'Gagal memperbarui progres tindak lanjut.'));
+      toast.error(extractApiError(err, 'Gagal memperbarui progres tindak lanjut.').message);
     } finally {
       setDetailSubmitting(false);
     }
   };
+
+  const handleMoveActionStatus = useCallback(
+    async (actionRow, nextStatus) => {
+      if (!actionRow || actionRow.status === nextStatus) return;
+      setMovingActionId(actionRow.id);
+      try {
+        await improvementActionService.updateImprovementAction(actionRow.id, {
+          status: nextStatus,
+          notes: 'Status diperbarui melalui papan Kanban.',
+        });
+        toast.success('Status tindak lanjut diperbarui dan tercatat ke jejak audit.');
+        await loadActions();
+      } catch (err) {
+        toast.error(extractApiError(err, 'Gagal memperbarui status tindak lanjut.').message);
+      } finally {
+        setMovingActionId(null);
+      }
+    },
+    [loadActions]
+  );
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -348,7 +388,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       }
       await Promise.all([loadActions(), loadRecommendations()]);
     } catch (err) {
-      toast.error(extractApiError(err, 'Gagal menghapus rencana tindak lanjut.'));
+      toast.error(extractApiError(err, 'Gagal menghapus rencana tindak lanjut.').message);
     } finally {
       setDeleteLoading(false);
     }
@@ -395,182 +435,300 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
   const recColumns = useMemo(
     () => [
       {
+        accessorFn: (item) => item.target?.name || item.department?.name || '-',
         id: 'target',
         header: 'Target & Departemen',
-        cell: (row) => (
-          <div className="min-w-0">
-            <TruncatedText
-              text={row.target?.name || '-'}
-              className="block max-w-[180px] text-sm font-medium text-foreground"
-            />
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <Badge variant="outline" className="text-[11px] font-normal">
-                {row.target_type === 'department' ? 'Departemen' : 'Pegawai'}
-              </Badge>
-              <span>{row.department?.code || row.target?.code || '-'}</span>
-              {row.period && <span>({formatMonth(row.period)})</span>}
+        size: 215,
+        minSize: 150,
+        maxSize: 340,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <IssueKeyChip
+                  prefix="REC"
+                  id={item.id}
+                  icon={Sparkles}
+                  tone="discovery"
+                  size="sm"
+                />
+                <TruncatedText
+                  text={item.target?.name || '-'}
+                  className="min-w-0 text-xs font-semibold text-foreground"
+                />
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <Badge variant="outline" className="text-[11px] font-normal">
+                  {item.target_type === 'department' ? 'Departemen' : 'Pegawai'}
+                </Badge>
+                {(item.department?.code || item.target?.code) && (
+                  <IssueKeyChip
+                    code={item.department?.code || item.target?.code}
+                    size="sm"
+                  />
+                )}
+                {item.period && <span>({formatMonth(item.period)})</span>}
+              </div>
             </div>
-          </div>
-        ),
+          );
+        },
       },
       {
+        accessorKey: 'title',
         id: 'recommendation',
         header: 'Pemicu & Saran Tindakan',
-        cell: (row) => (
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {row.trigger_label}
+        size: 360,
+        minSize: 220,
+        maxSize: 520,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="min-w-0 space-y-1">
+              <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {item.trigger_label}
               </span>
+              <TruncatedText
+                text={item.title}
+                className="block text-xs font-semibold text-foreground"
+              />
+              <TruncatedText
+                text={item.suggested_action}
+                className="block text-xs text-muted-foreground"
+              />
             </div>
-            <TruncatedText
-              text={row.title}
-              className="block max-w-[340px] text-sm font-semibold text-foreground"
-            />
-            <TruncatedText
-              text={row.suggested_action}
-              className="block max-w-[340px] text-xs text-muted-foreground"
-            />
-          </div>
-        ),
+          );
+        },
       },
       {
-        id: 'priority',
+        accessorKey: 'priority',
         header: 'Prioritas',
-        cell: (row) => <StatusBadge status={row.priority} />,
+        size: 120,
+        minSize: 95,
+        maxSize: 170,
+        cell: ({ row }) => <StatusBadge status={row.original.priority} />,
       },
       {
+        accessorFn: (item) => (item.is_adopted ? 'adopted' : 'not_adopted'),
         id: 'adoption',
         header: 'Status Adopsi',
-        cell: (row) => (
-          <div className="flex flex-col items-start gap-1">
-            <StatusBadge status={row.is_adopted ? 'adopted' : 'not_adopted'} />
-            {row.adopted_actions_count > 0 && (
-              <span className="text-[11px] text-muted-foreground tabular-nums">
-                {row.adopted_actions_count} tindak lanjut
-              </span>
-            )}
-          </div>
-        ),
+        size: 155,
+        minSize: 120,
+        maxSize: 210,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="flex flex-col items-start gap-1">
+              <StatusBadge status={item.is_adopted ? 'adopted' : 'not_adopted'} />
+              {item.adopted_actions_count > 0 && (
+                <span className="text-[11px] text-muted-foreground tabular-nums">
+                  {item.adopted_actions_count} tindak lanjut
+                </span>
+              )}
+            </div>
+          );
+        },
       },
       {
         id: 'actions',
         header: 'Aksi',
-        align: 'right',
-        cell: (row) => (
-          <Button
-            type="button"
-            size="sm"
-            variant={row.is_adopted ? 'outline' : 'default'}
-            onClick={() => openAdoptModal(row)}
-          >
-            <ClipboardCheck className="size-3.5" />
-            {row.is_adopted ? 'Tambah Rencana' : 'Adopsi'}
-          </Button>
-        ),
+        enableSorting: false,
+        enableResizing: false,
+        size: 145,
+        minSize: 120,
+        maxSize: 175,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <Button
+              type="button"
+              size="sm"
+              variant={item.is_adopted ? 'outline' : 'default'}
+              onClick={(event) => {
+                event.stopPropagation();
+                openAdoptModal(item);
+              }}
+            >
+              <ClipboardCheck className="size-3.5" />
+              {item.is_adopted ? 'Tambah Rencana' : 'Adopsi'}
+            </Button>
+          );
+        },
       },
     ],
-    [actPayload]
+    [openAdoptModal]
   );
 
   const actColumns = useMemo(
     () => [
       {
-        id: 'title',
+        accessorKey: 'title',
         header: 'Rencana Tindak Lanjut',
-        cell: (row) => (
-          <div className="min-w-0 space-y-1">
-            <TruncatedText
-              text={row.title}
-              className="block max-w-[280px] text-sm font-semibold text-foreground"
-            />
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant={row.recommendation_id ? 'secondary' : 'outline'} className="text-[11px]">
-                {row.recommendation_id ? 'Dari Rekomendasi' : 'Manual'}
-              </Badge>
-              <TruncatedText
-                text={row.action_plan}
-                className="block max-w-[220px] text-xs text-muted-foreground"
-              />
+        size: 320,
+        minSize: 200,
+        maxSize: 480,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2">
+                <IssueKeyChip
+                  prefix="ACT"
+                  id={item.id}
+                  icon={ListChecks}
+                  tone="info"
+                  size="sm"
+                />
+                <TruncatedText
+                  text={item.title}
+                  className="min-w-0 text-xs font-semibold text-foreground"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusBadge
+                  tone={item.recommendation_id ? 'discovery' : 'neutral'}
+                  label={item.recommendation_id ? 'Rekomendasi' : 'Manual'}
+                />
+                <TruncatedText
+                  text={item.action_plan}
+                  className="min-w-0 text-xs text-muted-foreground"
+                />
+              </div>
             </div>
-          </div>
-        ),
+          );
+        },
       },
       {
+        accessorFn: (item) => item.pic_employee?.full_name || '-',
         id: 'pic',
         header: 'Departemen & PIC',
-        cell: (row) => (
-          <div className="min-w-0">
-            <TruncatedText
-              text={row.pic_employee?.full_name || '-'}
-              className="block max-w-[170px] text-sm font-medium text-foreground"
-            />
-            <span className="text-xs text-muted-foreground">
-              {row.department?.code || '-'} - {row.department?.name || '-'}
-            </span>
-          </div>
-        ),
+        size: 215,
+        minSize: 150,
+        maxSize: 320,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="min-w-0 space-y-0.5">
+              <TruncatedText
+                text={item.pic_employee?.full_name || '-'}
+                className="block text-xs font-medium text-foreground"
+              />
+              <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                {item.department?.code && (
+                  <IssueKeyChip code={item.department.code} size="sm" />
+                )}
+                <span className="truncate">{item.department?.name || '-'}</span>
+              </div>
+            </div>
+          );
+        },
       },
       {
-        id: 'due_date',
+        accessorKey: 'due_date',
         header: 'Tenggat Waktu',
-        cell: (row) => (
-          <div className="flex flex-col items-start gap-1">
-            <span className="text-sm text-foreground tabular-nums">
-              {formatDate(row.due_date)}
-            </span>
-            {row.is_overdue && (
-              <Badge variant="destructive" className="text-[11px]">
-                Terlambat
-              </Badge>
-            )}
-          </div>
-        ),
+        size: 145,
+        minSize: 115,
+        maxSize: 200,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="flex flex-col items-start gap-1">
+              <span className="text-xs font-medium text-foreground tabular-nums">
+                {formatDate(item.due_date)}
+              </span>
+              {item.is_overdue && (
+                <StatusBadge tone="danger" label="Terlambat" appearance="bold" />
+              )}
+            </div>
+          );
+        },
       },
       {
-        id: 'status',
+        accessorKey: 'status',
         header: 'Status & Audit',
-        cell: (row) => (
-          <div className="flex flex-col items-start gap-1">
-            <StatusBadge status={row.status} />
-            <span className="text-[11px] text-muted-foreground tabular-nums">
-              {row.updates_count ?? 0} catatan audit
-            </span>
-          </div>
-        ),
+        size: 150,
+        minSize: 120,
+        maxSize: 210,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="flex flex-col items-start gap-1">
+              <StatusBadge status={item.status} />
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {item.updates_count ?? 0} catatan audit
+              </span>
+            </div>
+          );
+        },
       },
       {
         id: 'actions',
         header: 'Aksi',
-        align: 'right',
-        cell: (row) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleOpenDetail(row)}
-            >
-              <History className="size-3.5" />
-              Progres &amp; Audit
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`Hapus ${row.title}`}
-              onClick={() => setDeleteTarget(row)}
-            >
-              <Trash2 className="size-4 text-danger" />
-            </Button>
-          </div>
-        ),
+        enableSorting: false,
+        enableResizing: false,
+        size: 185,
+        minSize: 165,
+        maxSize: 220,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="flex items-center justify-end gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleOpenDetail(item);
+                }}
+              >
+                <History className="size-3.5" />
+                Progres &amp; Audit
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Hapus ${item.title}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setDeleteTarget(item);
+                }}
+              >
+                <Trash2 className="size-4 text-danger" />
+              </Button>
+            </div>
+          );
+        },
       },
     ],
-    []
+    [handleOpenDetail]
   );
 
   const initialKpiLoading = recLoading && !recPayload && actLoading && !actPayload;
+
+  const actionsViewSwitcher = (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      spacing={0}
+      aria-label="Pilih tampilan tindak lanjut"
+      value={actionsViewMode}
+      onValueChange={(val) => {
+        if (val) setActionsViewMode(val);
+      }}
+    >
+      <ToggleGroupItem value="list" aria-label="Tampilan Daftar">
+        <List className="size-3.5" />
+        <span>Daftar</span>
+      </ToggleGroupItem>
+      <ToggleGroupItem value="board" aria-label="Tampilan Papan Kanban">
+        <Columns3 className="size-3.5" />
+        <span>Papan</span>
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
 
   return (
     <AppShell title="Rekomendasi & Tindak Lanjut" breadcrumb="Tindak Lanjut">
@@ -579,11 +737,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
         {initialKpiLoading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((item) => (
-              <div key={item} className="rounded-xl border border-border bg-card p-5">
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="mt-3 h-8 w-16" />
-                <Skeleton className="mt-2 h-3.5 w-32" />
-              </div>
+              <Skeleton key={item} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -654,17 +808,20 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={openManualCreateModal}
-                className="h-9"
+                className="h-8"
               >
                 <Plus className="size-4" />
                 Tambah Rencana Manual
               </Button>
               <Button
                 type="button"
+                variant="default"
+                size="sm"
                 onClick={handleGenerateRecommendations}
                 disabled={recGenerating}
-                className="h-9"
+                className="h-8"
               >
                 {recGenerating ? <Spinner className="size-4" /> : <Sparkles className="size-4" />}
                 {recGenerating ? 'Mengevaluasi...' : 'Evaluasi Rekomendasi'}
@@ -674,7 +831,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
 
           {/* TAB 1: RECOMMENDATIONS (FR-20) */}
           <TabsContent value="recommendations" className="mt-0 flex flex-col gap-5">
-            <section className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-border bg-card p-5">
+            <section className="flex flex-wrap items-end justify-between gap-3 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-4 shadow-[var(--ds-shadow-raised)]">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-muted-foreground">Periode</span>
@@ -682,6 +839,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={recPeriod}
                     onChange={(val) => setRecPeriod(val || '')}
                     clearable
+                    size="sm"
                     className="w-44"
                   />
                 </div>
@@ -692,7 +850,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={recDepartmentId || ALL_VALUE}
                     onValueChange={(val) => setRecDepartmentId(val === ALL_VALUE ? '' : val)}
                   >
-                    <SelectTrigger className="w-48 bg-background">
+                    <SelectTrigger className="h-8 w-48 rounded-[6px] text-xs data-[size=default]:h-8">
                       <SelectValue placeholder="Semua Departemen" />
                     </SelectTrigger>
                     <SelectContent>
@@ -714,7 +872,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={recTrigger || ALL_VALUE}
                     onValueChange={(val) => setRecTrigger(val === ALL_VALUE ? '' : val)}
                   >
-                    <SelectTrigger className="w-52 bg-background">
+                    <SelectTrigger className="h-8 w-52 rounded-[6px] text-xs data-[size=default]:h-8">
                       <SelectValue placeholder="Semua Pemicu" />
                     </SelectTrigger>
                     <SelectContent>
@@ -736,7 +894,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={recPriority || ALL_VALUE}
                     onValueChange={(val) => setRecPriority(val === ALL_VALUE ? '' : val)}
                   >
-                    <SelectTrigger className="w-40 bg-background">
+                    <SelectTrigger className="h-8 w-40 rounded-[6px] text-xs data-[size=default]:h-8">
                       <SelectValue placeholder="Semua Prioritas" />
                     </SelectTrigger>
                     <SelectContent>
@@ -757,7 +915,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={recAdopted || ALL_VALUE}
                     onValueChange={(val) => setRecAdopted(val === ALL_VALUE ? '' : val)}
                   >
-                    <SelectTrigger className="w-44 bg-background">
+                    <SelectTrigger className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8">
                       <SelectValue placeholder="Semua Status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -776,7 +934,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     variant="ghost"
                     size="sm"
                     onClick={resetRecFilters}
-                    className="h-9"
+                    className="h-8"
                   >
                     <RotateCcw className="size-4" />
                     Reset
@@ -786,7 +944,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
             </section>
 
             {recError && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-border bg-danger-subtle px-4 py-3 text-sm text-danger">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-danger-border bg-danger-subtle px-4 py-3 text-sm text-danger">
                 <div className="flex items-center gap-2.5">
                   <AlertCircle className="size-4 shrink-0" />
                   <span>{recError}</span>
@@ -828,15 +986,44 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
 
           {/* TAB 2: IMPROVEMENT ACTIONS & AUDIT (FR-21 & NFR-08) */}
           <TabsContent value="actions" className="mt-0 flex flex-col gap-5">
-            <section className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-border bg-card p-5">
+            <section className="flex flex-wrap items-end justify-between gap-3 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-4 shadow-[var(--ds-shadow-raised)]">
               <div className="flex flex-wrap items-end gap-3">
+                {actionsViewMode === 'board' && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">Cari Rencana</span>
+                    <div className="relative w-56">
+                      <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--ds-icon-subtlest)]"
+                      />
+                      <Input
+                        id="actions-board-search"
+                        value={actSearch}
+                        onChange={(e) => setActSearch(e.target.value)}
+                        placeholder="Cari judul atau PIC..."
+                        className="h-8 rounded-[6px] pl-8 pr-7 text-xs"
+                      />
+                      {actSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setActSearch('')}
+                          aria-label="Hapus pencarian"
+                          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-[4px] p-0.5 text-muted-foreground hover:bg-hover-surface-strong hover:text-foreground"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium text-muted-foreground">Departemen</span>
                   <Select
                     value={actDepartmentId || ALL_VALUE}
                     onValueChange={(val) => setActDepartmentId(val === ALL_VALUE ? '' : val)}
                   >
-                    <SelectTrigger className="w-48 bg-background">
+                    <SelectTrigger className="h-8 w-48 rounded-[6px] text-xs data-[size=default]:h-8">
                       <SelectValue placeholder="Semua Departemen" />
                     </SelectTrigger>
                     <SelectContent>
@@ -858,7 +1045,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={actStatus || ALL_VALUE}
                     onValueChange={(val) => setActStatus(val === ALL_VALUE ? '' : val)}
                   >
-                    <SelectTrigger className="w-44 bg-background">
+                    <SelectTrigger className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8">
                       <SelectValue placeholder="Semua Status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -879,7 +1066,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={actPicId || ALL_VALUE}
                     onValueChange={(val) => setActPicId(val === ALL_VALUE ? '' : val)}
                   >
-                    <SelectTrigger className="w-52 bg-background">
+                    <SelectTrigger className="h-8 w-52 rounded-[6px] text-xs data-[size=default]:h-8">
                       <SelectValue placeholder="Semua PIC" />
                     </SelectTrigger>
                     <SelectContent>
@@ -901,17 +1088,21 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     variant="ghost"
                     size="sm"
                     onClick={resetActFilters}
-                    className="h-9"
+                    className="h-8"
                   >
                     <RotateCcw className="size-4" />
                     Reset
                   </Button>
                 )}
               </div>
+
+              <div className="flex items-center gap-2">
+                {actionsViewSwitcher}
+              </div>
             </section>
 
             {actError && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger-border bg-danger-subtle px-4 py-3 text-sm text-danger">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-danger-border bg-danger-subtle px-4 py-3 text-sm text-danger">
                 <div className="flex items-center gap-2.5">
                   <AlertCircle className="size-4 shrink-0" />
                   <span>{actError}</span>
@@ -923,32 +1114,100 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
               </div>
             )}
 
-            <DataTable
-              title="Daftar Rencana Tindak Lanjut Perbaikan"
-              countLabel="tindak lanjut"
-              columns={actColumns}
-              data={actions}
-              loading={actLoading}
-              error={actError}
-              onRetry={loadActions}
-              searchable
-              searchPlaceholder="Cari judul, rencana, departemen, atau nama PIC..."
-              searchValue={actSearch}
-              onSearchChange={setActSearch}
-              emptyTitle="Belum ada rencana tindak lanjut"
-              emptyDescription="Adopsi rekomendasi dari tab Rekomendasi Otomatis atau buat rencana tindak lanjut manual dengan menetapkan PIC dan tenggat waktu."
-              emptyAction={
-                <Button type="button" size="sm" onClick={openManualCreateModal}>
-                  <Plus className="size-4" />
-                  Tambah Rencana Manual
-                </Button>
-              }
-            />
+            {actionsViewMode === 'list' ? (
+              <DataTable
+                title="Daftar Rencana Tindak Lanjut Perbaikan"
+                countLabel="tindak lanjut"
+                columns={actColumns}
+                data={actions}
+                loading={actLoading}
+                error={actError}
+                onRetry={loadActions}
+                onRowClick={(item) => handleOpenDetail(item)}
+                searchable
+                searchPlaceholder="Cari judul, rencana, departemen, atau nama PIC..."
+                searchValue={actSearch}
+                onSearchChange={setActSearch}
+                actionsSlot={actionsViewSwitcher}
+                emptyTitle="Belum ada rencana tindak lanjut"
+                emptyDescription="Adopsi rekomendasi dari tab Rekomendasi Otomatis atau buat rencana tindak lanjut manual dengan menetapkan PIC dan tenggat waktu."
+                emptyAction={
+                  <Button type="button" size="sm" onClick={openManualCreateModal}>
+                    <Plus className="size-4" />
+                    Tambah Rencana Manual
+                  </Button>
+                }
+              />
+            ) : (
+              <KanbanBoard
+                columns={ACTION_KANBAN_COLUMNS}
+                items={actions}
+                loading={actLoading}
+                error={actError}
+                onRetry={loadActions}
+                canMove
+                movingItemId={movingActionId}
+                onMoveStatus={handleMoveActionStatus}
+                onCardClick={handleOpenDetail}
+                emptyTitle="Belum ada rencana tindak lanjut"
+                emptyDescription="Adopsi rekomendasi dari tab Rekomendasi Otomatis atau buat rencana tindak lanjut manual untuk memantau status pada papan."
+                emptyAction={
+                  <Button type="button" size="sm" onClick={openManualCreateModal}>
+                    <Plus className="size-4" />
+                    Tambah Rencana Manual
+                  </Button>
+                }
+                getCardProps={(item) => ({
+                  keyPrefix: 'ACT',
+                  keyId: item.id,
+                  keyIcon: ListChecks,
+                  keyTone: 'info',
+                  title: item.title,
+                  subtitle: item.action_plan,
+                  badges: [
+                    {
+                      key: `src-${item.id}`,
+                      tone: item.recommendation_id ? 'discovery' : 'neutral',
+                      label: item.recommendation_id ? 'Rekomendasi' : 'Manual',
+                    },
+                    ...(item.department?.code
+                      ? [
+                          <IssueKeyChip
+                            key={`dept-${item.id}`}
+                            code={item.department.code}
+                            size="sm"
+                          />,
+                        ]
+                      : []),
+                    ...(item.is_overdue
+                      ? [
+                          {
+                            key: `due-${item.id}`,
+                            tone: 'danger',
+                            label: 'Terlambat',
+                            appearance: 'bold',
+                          },
+                        ]
+                      : []),
+                  ],
+                  meta: (
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <History className="size-3" />
+                      <span>{item.updates_count ?? 0} catatan audit</span>
+                    </span>
+                  ),
+                  dueLabel: formatDate(item.due_date),
+                  isOverdue: Boolean(item.is_overdue),
+                  assigneeName: item.pic_employee?.full_name,
+                  assigneeCode: item.pic_employee?.employee_code,
+                })}
+              />
+            )}
           </TabsContent>
         </Tabs>
 
         {/* Governance & NFR-08 Audit Footer */}
-        <footer className="flex items-start gap-3 rounded-xl border border-info-border bg-info-subtle px-4 py-3 text-xs text-foreground">
+        <footer className="flex items-start gap-3 rounded-[8px] border border-info-border bg-info-subtle px-4 py-3 text-xs text-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-info" />
           <div className="space-y-1">
             <p className="font-semibold">
@@ -972,7 +1231,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       >
         <form onSubmit={handleCreateSubmit} className="flex flex-col gap-4 pb-6">
           {adoptingRec && (
-            <div className="rounded-xl border border-info-border bg-info-subtle p-3.5 text-xs">
+            <div className="rounded-[6px] border border-info-border bg-info-subtle p-3.5 text-xs">
               <div className="flex items-center gap-2 font-semibold text-foreground">
                 <Info className="size-4 text-info" />
                 <span>Mengadopsi Rekomendasi Sistem</span>
@@ -992,7 +1251,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                 setCreateForm((prev) => ({ ...prev, department_id: val }))
               }
             >
-              <SelectTrigger id="create-dept" className="bg-background">
+              <SelectTrigger id="create-dept" className="h-9 w-full rounded-[6px] data-[size=default]:h-9">
                 <SelectValue placeholder="Pilih departemen" />
               </SelectTrigger>
               <SelectContent>
@@ -1015,7 +1274,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                 setCreateForm((prev) => ({ ...prev, pic_employee_id: val }))
               }
             >
-              <SelectTrigger id="create-pic" className="bg-background">
+              <SelectTrigger id="create-pic" className="h-9 w-full rounded-[6px] data-[size=default]:h-9">
                 <SelectValue placeholder="Pilih pegawai PIC" />
               </SelectTrigger>
               <SelectContent>
@@ -1039,6 +1298,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
               placeholder="Contoh: Redistribusi beban tugas sprint Q4"
               maxLength={255}
               required
+              className="h-9 rounded-[6px]"
             />
           </div>
 
@@ -1053,6 +1313,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
               rows={4}
               placeholder="Uraikan langkah perbaikan, penyesuaian kapasitas, atau jadwal pelatihan..."
               required
+              className="rounded-[6px]"
             />
           </div>
 
@@ -1063,6 +1324,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                 id="create-due-date"
                 value={createForm.due_date}
                 onChange={(val) => setCreateForm((prev) => ({ ...prev, due_date: val }))}
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -1072,7 +1334,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                 value={createForm.status}
                 onValueChange={(val) => setCreateForm((prev) => ({ ...prev, status: val }))}
               >
-                <SelectTrigger id="create-status" className="bg-background">
+                <SelectTrigger id="create-status" className="h-9 w-full rounded-[6px] data-[size=default]:h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1093,6 +1355,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
               onChange={(e) => setCreateForm((prev) => ({ ...prev, notes: e.target.value }))}
               rows={2}
               placeholder="Catatan awal untuk log audit NFR-08..."
+              className="rounded-[6px]"
             />
           </div>
 
@@ -1113,35 +1376,102 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
         </form>
       </FormSheet>
 
-      {/* Update Progress & Audit History FormSheet */}
+      {/* 2-Column Jira Update Progress & Audit History FormSheet */}
       <FormSheet
         open={detailOpen && Boolean(selectedAction)}
         onOpenChange={(open) => setDetailOpen(open)}
         title={selectedAction?.title || 'Progres & Jejak Audit'}
         description={
           selectedAction
-            ? `${selectedAction.department?.name || '-'} - PIC: ${selectedAction.pic_employee?.full_name || '-'}`
+            ? `${selectedAction.department?.name || '-'} · PIC ${selectedAction.pic_employee?.full_name || '-'}`
             : ''
+        }
+        headerBadge={
+          selectedAction && (
+            <>
+              <IssueKeyChip
+                prefix="ACT"
+                id={selectedAction.id}
+                icon={ListChecks}
+                tone="info"
+              />
+              <StatusBadge status={selectedAction.status} />
+              {selectedAction.is_overdue && (
+                <StatusBadge tone="danger" label="Melewati Tenggat" appearance="bold" />
+              )}
+            </>
+          )
+        }
+        metaTitle="Detail Tindak Lanjut"
+        metaPanel={
+          selectedAction && (
+            <div className="flex flex-col gap-4 text-xs">
+              <dl className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Departemen</dt>
+                  <dd className="flex items-center gap-1.5 text-right font-medium text-foreground">
+                    {selectedAction.department?.code && (
+                      <IssueKeyChip code={selectedAction.department.code} size="sm" />
+                    )}
+                    <span>{selectedAction.department?.name || '-'}</span>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">PIC Penanggung Jawab</dt>
+                  <dd className="flex flex-col items-end gap-0.5 text-right font-medium text-foreground">
+                    <span>{selectedAction.pic_employee?.full_name || '-'}</span>
+                    {selectedAction.pic_employee?.employee_code && (
+                      <IssueKeyChip code={selectedAction.pic_employee.employee_code} size="sm" />
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Tenggat Waktu</dt>
+                  <dd className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
+                    <Clock className="size-3.5 text-muted-foreground" />
+                    {formatDate(selectedAction.due_date)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Sumber</dt>
+                  <dd>
+                    <StatusBadge
+                      tone={selectedAction.recommendation_id ? 'discovery' : 'neutral'}
+                      label={selectedAction.recommendation_id ? 'Rekomendasi' : 'Manual'}
+                    />
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Catatan Audit</dt>
+                  <dd className="font-mono font-semibold text-foreground tabular-nums">
+                    {selectedAction.updates?.length ?? selectedAction.updates_count ?? 0} entri
+                  </dd>
+                </div>
+              </dl>
+
+              <Separator />
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full text-danger hover:bg-danger-subtle hover:text-danger"
+                onClick={() => setDeleteTarget(selectedAction)}
+              >
+                <Trash2 className="size-3.5" />
+                Hapus Rencana Ini
+              </Button>
+            </div>
+          )
         }
       >
         {selectedAction && (
-          <div className="flex flex-col gap-5 pb-6">
-            <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={selectedAction.status} />
-                  {selectedAction.is_overdue && (
-                    <Badge variant="destructive" className="text-[11px]">
-                      Melewati Tenggat
-                    </Badge>
-                  )}
-                </div>
-                <span className="flex items-center gap-1.5 text-muted-foreground tabular-nums">
-                  <Clock className="size-3.5" />
-                  Tenggat {formatDate(selectedAction.due_date)}
-                </span>
-              </div>
-              <p className="mt-2.5 leading-relaxed text-foreground">
+          <div className="flex flex-col gap-5 pb-4">
+            <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4 text-xs">
+              <p className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Rencana Tindakan Konkret
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-foreground">
                 {selectedAction.action_plan}
               </p>
               {selectedAction.recommendation && (
@@ -1152,7 +1482,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
             </div>
 
             <form onSubmit={handleUpdateSubmit} className="space-y-4">
-              <h3 className="text-sm font-semibold text-foreground">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
                 Perbarui Progres Tindak Lanjut
               </h3>
 
@@ -1163,7 +1493,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     value={updateForm.status}
                     onValueChange={(val) => setUpdateForm((prev) => ({ ...prev, status: val }))}
                   >
-                    <SelectTrigger id="upd-status" className="bg-background">
+                    <SelectTrigger id="upd-status" className="h-9 w-full rounded-[6px] data-[size=default]:h-9">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1183,6 +1513,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     id="upd-due-date"
                     value={updateForm.due_date}
                     onChange={(val) => setUpdateForm((prev) => ({ ...prev, due_date: val }))}
+                    className="h-9 rounded-[6px]"
                   />
                 </div>
               </div>
@@ -1195,7 +1526,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                     setUpdateForm((prev) => ({ ...prev, pic_employee_id: val }))
                   }
                 >
-                  <SelectTrigger id="upd-pic" className="bg-background">
+                  <SelectTrigger id="upd-pic" className="h-9 w-full rounded-[6px] data-[size=default]:h-9">
                     <SelectValue placeholder="Pilih pegawai PIC" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1218,10 +1549,11 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                   onChange={(e) => setUpdateForm((prev) => ({ ...prev, notes: e.target.value }))}
                   rows={2}
                   placeholder="Tuliskan hasil progres, kendala, atau verifikasi penyelesaian..."
+                  className="rounded-[6px]"
                 />
               </div>
 
-              <Button type="submit" className="w-full" disabled={detailSubmitting}>
+              <Button type="submit" variant="default" className="w-full" disabled={detailSubmitting}>
                 {detailSubmitting && <Spinner className="size-4" />}
                 Simpan Pembaruan
               </Button>
@@ -1232,7 +1564,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
             {/* Chronological Audit Timeline */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
                   Jejak Audit Perubahan (NFR-08)
                 </h3>
                 <Badge variant="outline" className="tabular-nums">
@@ -1243,11 +1575,11 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
               {detailLoading ? (
                 <div className="space-y-2">
                   {[1, 2, 3].map((n) => (
-                    <Skeleton key={n} className="h-14 w-full" />
+                    <Skeleton key={n} className="h-14 w-full rounded-[6px]" />
                   ))}
                 </div>
               ) : !selectedAction.updates || selectedAction.updates.length === 0 ? (
-                <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+                <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3 text-xs text-muted-foreground">
                   Belum ada catatan riwayat perubahan pada tindakan ini.
                 </p>
               ) : (
@@ -1255,7 +1587,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                   {selectedAction.updates.map((log) => (
                     <div
                       key={log.id}
-                      className="rounded-xl border border-border bg-card p-3.5 text-xs"
+                      className="rounded-[6px] border border-border bg-[var(--ds-surface-raised)] p-3.5 text-xs shadow-[var(--ds-shadow-raised)]"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
@@ -1265,9 +1597,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                               <ArrowRight className="size-3.5 text-muted-foreground" />
                             </>
                           ) : (
-                            <Badge variant="outline" className="text-[11px]">
-                              Dibuat
-                            </Badge>
+                            <StatusBadge tone="info" label="Dibuat" />
                           )}
                           <StatusBadge status={log.new_status} />
                         </div>
