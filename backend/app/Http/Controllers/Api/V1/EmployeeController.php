@@ -43,14 +43,14 @@ class EmployeeController extends Controller
 
     public function update(UpdateEmployeeRequest $request, Employee $employee): JsonResponse
     {
-        $updated = $this->employeeService->update($employee, $request->validated());
+        $updated = $this->employeeService->update($employee, $request->validated(), $request->user());
 
         return $this->successResponse($updated, 'Data pegawai berhasil diperbarui.');
     }
 
-    public function destroy(Employee $employee): JsonResponse
+    public function destroy(Request $request, Employee $employee): JsonResponse
     {
-        $this->employeeService->delete($employee);
+        $this->employeeService->delete($employee, $request->user());
 
         return $this->successResponse(null, 'Data pegawai berhasil dihapus.');
     }

@@ -11,7 +11,6 @@ class Employee extends Model
     protected $table = 'employees';
 
     protected $fillable = [
-        'user_account_id',
         'department_id',
         'position_id',
         'employment_type_id',

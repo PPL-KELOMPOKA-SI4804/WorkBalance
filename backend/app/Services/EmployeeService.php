@@ -76,7 +76,7 @@ class EmployeeService
     {
         return DB::transaction(function () use ($data) {
             $status = $data['status'] ?? 'active';
-            $userAccountId = null;
+            $userAccount = null;
 
             if (! empty($data['email'])) {
                 $userAccount = UserAccount::create([
@@ -85,11 +85,9 @@ class EmployeeService
                     'role' => $data['role'] ?? 'employee',
                     'is_active' => $status === 'active',
                 ]);
-                $userAccountId = $userAccount->id;
             }
 
-            $employee = Employee::create([
-                'user_account_id' => $userAccountId,
+            $employee = new Employee([
                 'department_id' => $data['department_id'],
                 'position_id' => $data['position_id'],
                 'employment_type_id' => $data['employment_type_id'],
@@ -98,6 +96,12 @@ class EmployeeService
                 'join_date' => $data['join_date'],
                 'status' => $status,
             ]);
+
+            if ($userAccount !== null) {
+                $employee->userAccount()->associate($userAccount);
+            }
+
+            $employee->save();
 
             return $employee->load(['userAccount', 'department', 'position', 'employmentType']);
         });
@@ -108,8 +112,18 @@ class EmployeeService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Employee $employee, array $data): Employee
+    public function update(Employee $employee, array $data, ?UserAccount $actor = null): Employee
     {
+        if ($actor !== null && $employee->user_account_id !== null && $actor->id === $employee->user_account_id) {
+            if (array_key_exists('status', $data) && $data['status'] !== 'active') {
+                throw new ConflictHttpException('Anda tidak dapat menonaktifkan akun pegawai Anda sendiri.');
+            }
+
+            if (array_key_exists('role', $data) && $data['role'] !== $actor->role) {
+                throw new ConflictHttpException('Anda tidak dapat mengubah peran akses akun Anda sendiri.');
+            }
+        }
+
         return DB::transaction(function () use ($employee, $data) {
             $employeeFields = array_intersect_key($data, array_flip([
                 'department_id',
@@ -151,7 +165,8 @@ class EmployeeService
                     'role' => $data['role'] ?? 'employee',
                     'is_active' => $isActive,
                 ]);
-                $employee->update(['user_account_id' => $newAccount->id]);
+                $employee->userAccount()->associate($newAccount);
+                $employee->save();
             }
 
             return $employee->fresh(['userAccount', 'department', 'position', 'employmentType']);
@@ -159,10 +174,14 @@ class EmployeeService
     }
 
     /**
-     * Delete an employee safely while guarding active operational references.
+     * Delete an employee safely while guarding active operational references and self-deletion.
      */
-    public function delete(Employee $employee): void
+    public function delete(Employee $employee, ?UserAccount $actor = null): void
     {
+        if ($actor !== null && $employee->user_account_id !== null && $actor->id === $employee->user_account_id) {
+            throw new ConflictHttpException('Anda tidak dapat menghapus data pegawai untuk akun Anda sendiri.');
+        }
+
         if ($employee->managedDepartments()->exists()) {
             throw new ConflictHttpException('Pegawai tidak dapat dihapus karena masih ditunjuk sebagai manajer departemen.');
         }
@@ -181,7 +200,6 @@ class EmployeeService
             $employee->delete();
 
             if ($userAccount) {
-                $userAccount->tokens()->delete();
                 $userAccount->delete();
             }
         });
