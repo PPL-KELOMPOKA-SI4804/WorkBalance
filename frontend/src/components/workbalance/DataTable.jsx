@@ -266,21 +266,21 @@ export function DataTable({
     <div
       data-slot="data-table"
       className={cn(
-        'relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card',
+        'relative flex flex-col overflow-hidden rounded-[8px] border border-border bg-[var(--ds-surface-raised)] shadow-[var(--ds-shadow-raised)]',
         className
       )}
     >
-      {/* HRDashboard Card Header: Title + Count on left, Primary CTA on top-right */}
+      {/* Dynamic Table Card Header: Title + Count on left, Primary CTA on top-right */}
       {(title || actionsSlot) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-3 sm:px-5">
           <div className="flex flex-col gap-0.5">
-            <div className="flex items-baseline gap-2.5">
+            <div className="flex items-center gap-2">
               {title && (
-                <h3 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                <h3 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                   {title}
                 </h3>
               )}
-              <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              <span className="inline-flex h-5 items-center rounded-[4px] bg-secondary px-1.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
                 {totalFiltered}
                 {countLabel ? ` ${countLabel}` : ''}
               </span>
@@ -300,15 +300,15 @@ export function DataTable({
       {hasToolbarRow && (
         <div
           className={cn(
-            'flex flex-col gap-2.5 px-5 pb-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between',
-            !title && !actionsSlot && 'pt-5'
+            'flex flex-col gap-2.5 px-4 pb-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between',
+            !title && !actionsSlot && 'pt-4'
           )}
         >
           {searchable && (
             <div className="relative w-full lg:max-w-sm lg:flex-1">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--ds-icon-subtlest)]"
               />
               <Input
                 id={searchInputId}
@@ -317,14 +317,14 @@ export function DataTable({
                 value={activeSearch}
                 onChange={(e) => handleSearch(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="h-9 rounded-xl bg-background pl-9 pr-8 text-xs transition-colors hover:border-hover-border sm:text-sm"
+                className="h-8 rounded-[6px] pl-8 pr-7 text-xs sm:text-[13px]"
               />
               {activeSearch && (
                 <button
                   type="button"
                   onClick={() => handleSearch('')}
                   aria-label="Hapus pencarian"
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-hover-surface-strong hover:text-foreground"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-[4px] p-0.5 text-muted-foreground transition-colors hover:bg-hover-surface-strong hover:text-foreground"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -341,7 +341,7 @@ export function DataTable({
                   variant="ghost"
                   size="sm"
                   onClick={() => table.resetColumnSizing()}
-                  className="h-9 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+                  className="h-8 rounded-[6px] text-xs text-muted-foreground hover:text-foreground"
                 >
                   <Columns3 data-icon="inline-start" />
                   Reset Lebar
@@ -387,20 +387,20 @@ export function DataTable({
             <p className="max-w-md text-xs text-muted-foreground">{error}</p>
           </div>
           {onRetry && (
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={onRetry}>
+            <Button variant="outline" size="sm" onClick={onRetry}>
               Coba Lagi
             </Button>
           )}
         </div>
       ) : isInitialLoading ? (
-        <div className="flex flex-col gap-2.5 px-5 pb-6 sm:px-6">
-          <Skeleton className="h-10 w-full rounded-xl" />
+        <div className="flex flex-col gap-2 px-4 pb-5 sm:px-5">
+          <Skeleton className="h-9 w-full rounded-[6px]" />
           {Array.from({ length: Math.min(pageSize, 6) }).map((_, idx) => (
-            <div key={idx} className="flex items-center gap-4 py-1">
-              <Skeleton className="h-8 w-1/4 rounded-lg" />
-              <Skeleton className="h-8 w-1/3 rounded-lg" />
-              <Skeleton className="h-8 w-1/5 rounded-lg" />
-              <Skeleton className="h-8 flex-1 rounded-lg" />
+            <div key={idx} className="flex items-center gap-3 py-1">
+              <Skeleton className="h-7 w-1/4 rounded-[6px]" />
+              <Skeleton className="h-7 w-1/3 rounded-[6px]" />
+              <Skeleton className="h-7 w-1/5 rounded-[6px]" />
+              <Skeleton className="h-7 flex-1 rounded-[6px]" />
             </div>
           ))}
         </div>
@@ -418,7 +418,7 @@ export function DataTable({
       ) : (
         <div
           className={cn(
-            'overflow-x-auto px-5 pb-2 transition-opacity duration-150 sm:px-6',
+            'overflow-x-auto px-4 pb-2 transition-opacity duration-150 sm:px-5',
             isRefetching && 'pointer-events-none opacity-60',
             isAnyResizing && 'select-none'
           )}
@@ -431,17 +431,16 @@ export function DataTable({
                 : undefined
             }
           >
-            <TableHeader className="[&_tr]:border-b-0">
+            <TableHeader className="[&_tr]:border-b-2 [&_tr]:border-border">
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow
                   key={headerGroup.id}
-                  className="bg-muted/85 hover:bg-muted/85"
+                  className="bg-transparent hover:bg-transparent"
                 >
                   {headerGroup.headers.map((header, idx) => {
                     const canSort = header.column.getCanSort();
                     const sortDir = header.column.getIsSorted();
                     const colMetaClass = header.column.columnDef.meta?.className;
-                    const isFirst = idx === 0;
                     const isLast = idx === headerGroup.headers.length - 1;
                     const canResize =
                       resizable && !isLast && header.column.getCanResize();
@@ -465,9 +464,7 @@ export function DataTable({
                             : undefined
                         }
                         className={cn(
-                          'relative h-11 px-4 text-xs font-semibold text-muted-foreground',
-                          isFirst && 'rounded-l-xl',
-                          isLast && 'rounded-r-xl',
+                          'relative h-[34px] px-3 text-xs font-semibold text-muted-foreground',
                           colMetaClass
                         )}
                       >
@@ -476,7 +473,7 @@ export function DataTable({
                             <button
                               type="button"
                               onClick={header.column.getToggleSortingHandler()}
-                              className="group/sort inline-flex min-w-0 items-center gap-1.5 rounded-md px-1 -mx-1 py-0.5 text-left font-semibold text-muted-foreground transition-colors duration-150 hover:bg-hover-surface-strong hover:text-foreground"
+                              className="group/sort inline-flex min-w-0 items-center gap-1.5 rounded-[4px] px-1 -mx-1 py-0.5 text-left font-semibold text-muted-foreground transition-colors duration-150 hover:bg-hover-surface-strong hover:text-foreground"
                             >
                               <span className="truncate">
                                 {flexRender(
@@ -485,11 +482,11 @@ export function DataTable({
                                 )}
                               </span>
                               {sortDir === 'asc' ? (
-                                <ArrowUp className="size-3.5 shrink-0 text-primary" />
+                                <ArrowUp className="size-3.5 shrink-0 text-[var(--ds-icon-selected)]" />
                               ) : sortDir === 'desc' ? (
-                                <ArrowDown className="size-3.5 shrink-0 text-primary" />
+                                <ArrowDown className="size-3.5 shrink-0 text-[var(--ds-icon-selected)]" />
                               ) : (
-                                <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover/sort:text-primary" />
+                                <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover/sort:text-[var(--ds-icon-selected)]" />
                               )}
                             </button>
                           ) : (
@@ -521,8 +518,8 @@ export function DataTable({
                               className={cn(
                                 'h-full rounded-full transition-all duration-150',
                                 isResizing
-                                  ? 'w-[2.5px] bg-primary shadow-[0_0_0_2px_color-mix(in_oklch,var(--primary)_24%,transparent)]'
-                                  : 'w-px bg-border group-hover/resizer:w-[2.5px] group-hover/resizer:bg-primary'
+                                  ? 'w-[2px] bg-[var(--ds-border-selected)]'
+                                  : 'w-px bg-border group-hover/resizer:w-[2px] group-hover/resizer:bg-[var(--ds-border-selected)]'
                               )}
                             />
                           </div>
@@ -553,9 +550,9 @@ export function DataTable({
                       : undefined
                   }
                   className={cn(
-                    'group/row border-b border-border/75 transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] last:border-b-0 hover:bg-hover-surface',
+                    'group/row border-b border-border transition-colors duration-100 last:border-b-0 hover:bg-hover-surface',
                     onRowClick &&
-                      'cursor-pointer hover:shadow-[inset_3px_0_0_var(--primary)] focus-visible:bg-hover-surface focus-visible:shadow-[inset_3px_0_0_var(--primary)] focus-visible:outline-none'
+                      'cursor-pointer hover:shadow-[inset_3px_0_0_var(--ds-border-selected)] focus-visible:bg-hover-surface focus-visible:shadow-[inset_3px_0_0_var(--ds-border-selected)] focus-visible:outline-none'
                   )}
                 >
                   {row.getVisibleCells().map((cell) => (
@@ -572,7 +569,7 @@ export function DataTable({
                           : undefined
                       }
                       className={cn(
-                        'px-4 py-3.5 text-sm',
+                        'px-3 py-2.5 text-[13.5px] leading-5',
                         resizable ? 'overflow-hidden' : 'whitespace-normal',
                         cell.column.columnDef.meta?.className
                       )}
@@ -590,9 +587,9 @@ export function DataTable({
         </div>
       )}
 
-      {/* HRDashboard Numbered Pagination Footer (< 1 2 3 ... N >) */}
+      {/* ADS Compact Numbered Pagination Footer (< 1 2 3 ... N >) */}
       {!isInitialLoading && !error && totalFiltered > currentPageSize && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/80 px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
           <div className="flex items-center gap-1">
             <Button
               type="button"
@@ -601,9 +598,9 @@ export function DataTable({
               aria-label="Halaman sebelumnya"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
-              className="size-8 rounded-lg"
+              className="size-7 rounded-[6px]"
             >
-              <ChevronLeft className="size-4" />
+              <ChevronLeft className="size-3.5" />
             </Button>
 
             {pageNumbers.map((item) => {
@@ -611,7 +608,7 @@ export function DataTable({
                 return (
                   <span
                     key={item}
-                    className="flex size-8 items-center justify-center text-xs text-muted-foreground"
+                    className="flex size-7 items-center justify-center text-xs text-muted-foreground"
                   >
                     ...
                   </span>
@@ -625,10 +622,10 @@ export function DataTable({
                   onClick={() => table.setPageIndex(item)}
                   aria-current={isCurrent ? 'page' : undefined}
                   className={cn(
-                    'flex size-8 items-center justify-center rounded-lg text-xs tabular-nums transition-all duration-150',
+                    'flex size-7 items-center justify-center rounded-[6px] text-xs tabular-nums transition-colors duration-100',
                     isCurrent
-                      ? 'border border-hover-border bg-hover-surface font-semibold text-foreground'
-                      : 'text-muted-foreground hover:-translate-y-px hover:bg-hover-surface-strong hover:text-foreground'
+                      ? 'border border-[var(--ds-border-selected)]/40 bg-[var(--ds-background-selected)] font-semibold text-[var(--ds-text-selected)]'
+                      : 'text-muted-foreground hover:bg-hover-surface-strong hover:text-foreground'
                   )}
                 >
                   {item + 1}
@@ -643,16 +640,16 @@ export function DataTable({
               aria-label="Halaman berikutnya"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
-              className="size-8 rounded-lg"
+              className="size-7 rounded-[6px]"
             >
-              <ChevronRight className="size-4" />
+              <ChevronRight className="size-3.5" />
             </Button>
           </div>
 
           <span className="tabular-nums">
             Menampilkan{' '}
             <span className="font-semibold text-foreground">
-              {rangeStart}–{rangeEnd}
+              {rangeStart}-{rangeEnd}
             </span>{' '}
             dari{' '}
             <span className="font-semibold text-foreground">{totalFiltered}</span>

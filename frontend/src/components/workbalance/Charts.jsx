@@ -23,17 +23,17 @@ import { AnimatedNumber } from './AnimatedNumber';
 const DECENT_WORK_META = {
   good: {
     label: 'Baik',
-    color: 'var(--chart-2)',
+    color: 'var(--ds-chart-green-bold)',
     textClass: 'text-success',
   },
   needs_attention: {
     label: 'Perlu Perhatian',
-    color: 'var(--chart-3)',
+    color: 'var(--ds-chart-orange-bold)',
     textClass: 'text-warning',
   },
   action_priority: {
     label: 'Prioritas Tindakan',
-    color: 'var(--chart-5)',
+    color: 'var(--ds-chart-red-bold)',
     textClass: 'text-danger',
   },
 };
@@ -49,7 +49,11 @@ export function DecentWorkDonutChart({
 
   const chartData = [
     { name: 'Skor Tercapai', value: Number(clamped.toFixed(1)), fill: meta.color },
-    { name: 'Sisa Target', value: Number((100 - clamped).toFixed(1)), fill: 'var(--muted)' },
+    {
+      name: 'Sisa Target',
+      value: Number((100 - clamped).toFixed(1)),
+      fill: 'var(--ds-background-neutral)',
+    },
   ];
 
   const chartConfig = {
@@ -78,10 +82,10 @@ export function DecentWorkDonutChart({
             startAngle={90}
             endAngle={-270}
             paddingAngle={2}
-            cornerRadius={8}
+            cornerRadius={4}
             stroke="none"
             isAnimationActive={!prefersReducedMotion}
-            animationDuration={240}
+            animationDuration={220}
             animationEasing="ease-out"
           >
             {chartData.map((entry) => (
@@ -95,7 +99,7 @@ export function DecentWorkDonutChart({
         <AnimatedNumber
           value={clamped}
           decimals={1}
-          className="text-[32px] leading-none font-bold tracking-[-0.03em] text-foreground"
+          className="text-[32px] leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums"
         />
         <span className={cn('mt-1.5 text-xs font-semibold', meta.textClass)}>
           {meta.label}
@@ -116,8 +120,8 @@ export function WorkHoursBarChart({
 }) {
   const prefersReducedMotion = useReducedMotion();
   const chartConfig = {
-    [normalKey]: { label: 'Jam Normal', color: 'var(--chart-1)' },
-    [overtimeKey]: { label: 'Jam Lembur', color: 'var(--chart-3)' },
+    [normalKey]: { label: 'Jam Normal', color: 'var(--ds-chart-brand)' },
+    [overtimeKey]: { label: 'Jam Lembur', color: 'var(--ds-chart-orange-bold)' },
   };
 
   return (
@@ -126,7 +130,7 @@ export function WorkHoursBarChart({
       className={cn('w-full aspect-auto', heightClass, className)}
     >
       <BarChart data={data} margin={{ top: 12, right: 12, left: -12, bottom: 0 }}>
-        <CartesianGrid vertical={false} strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} stroke="var(--ds-border)" strokeDasharray="3 3" />
         <XAxis
           dataKey={xKey}
           tickLine={false}
@@ -143,7 +147,7 @@ export function WorkHoursBarChart({
         {typeof dailyLimit === 'number' && dailyLimit > 0 && (
           <ReferenceLine
             y={dailyLimit}
-            stroke="var(--chart-5)"
+            stroke="var(--ds-chart-red-bold)"
             strokeDasharray="4 4"
             strokeWidth={1.5}
           />
@@ -153,19 +157,19 @@ export function WorkHoursBarChart({
           stackId="hours"
           fill={`var(--color-${normalKey})`}
           radius={[0, 0, 0, 0]}
-          maxBarSize={32}
+          maxBarSize={28}
           isAnimationActive={!prefersReducedMotion}
-          animationDuration={220}
+          animationDuration={200}
           animationEasing="ease-out"
         />
         <Bar
           dataKey={overtimeKey}
           stackId="hours"
           fill={`var(--color-${overtimeKey})`}
-          radius={[8, 8, 0, 0]}
-          maxBarSize={32}
+          radius={[4, 4, 0, 0]}
+          maxBarSize={28}
           isAnimationActive={!prefersReducedMotion}
-          animationDuration={220}
+          animationDuration={200}
           animationEasing="ease-out"
         />
       </BarChart>
@@ -177,7 +181,7 @@ export function WorkloadTrendAreaChart({
   data = [],
   xKey = 'period',
   series = [
-    { key: 'risk_score', label: 'Workload Risk', color: 'var(--chart-1)' },
+    { key: 'risk_score', label: 'Workload Risk', color: 'var(--ds-chart-brand)' },
   ],
   referenceY,
   heightClass = 'h-64',
@@ -210,7 +214,7 @@ export function WorkloadTrendAreaChart({
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid vertical={false} strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} stroke="var(--ds-border)" strokeDasharray="3 3" />
         <XAxis
           dataKey={xKey}
           tickLine={false}
@@ -227,7 +231,7 @@ export function WorkloadTrendAreaChart({
         {typeof referenceY === 'number' && (
           <ReferenceLine
             y={referenceY}
-            stroke="var(--chart-5)"
+            stroke="var(--ds-chart-red-bold)"
             strokeDasharray="4 4"
             strokeWidth={1.5}
           />
@@ -238,12 +242,17 @@ export function WorkloadTrendAreaChart({
             type="monotone"
             dataKey={item.key}
             stroke={item.color}
-            strokeWidth={2.5}
+            strokeWidth={2}
             fill={`url(#wb-grad-${item.key})`}
             dot={false}
-            activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--card)', fill: item.color }}
+            activeDot={{
+              r: 4.5,
+              strokeWidth: 2,
+              stroke: 'var(--ds-surface-raised)',
+              fill: item.color,
+            }}
             isAnimationActive={!prefersReducedMotion}
-            animationDuration={220}
+            animationDuration={200}
             animationEasing="ease-out"
           />
         ))}
@@ -253,14 +262,22 @@ export function WorkloadTrendAreaChart({
 }
 
 /**
- * HRDashboard Team Performance smooth multi-series curve chart.
+ * Team Performance smooth multi-series curve chart calibrated to ADS chart series tokens.
  */
 export function PerformanceLineChart({
   data = [],
   xKey = 'code',
   series = [
-    { key: 'decent_work_score', label: 'Decent Work', color: 'var(--chart-2)' },
-    { key: 'avg_workload_risk_score', label: 'Workload Risk', color: 'var(--chart-3)' },
+    {
+      key: 'decent_work_score',
+      label: 'Decent Work',
+      color: 'var(--ds-chart-green-bold)',
+    },
+    {
+      key: 'avg_workload_risk_score',
+      label: 'Workload Risk',
+      color: 'var(--ds-chart-orange-bold)',
+    },
   ],
   yDomain = [0, 100],
   heightClass = 'h-60',
@@ -293,7 +310,7 @@ export function PerformanceLineChart({
             </linearGradient>
           ))}
         </defs>
-        <CartesianGrid vertical={true} horizontal={false} strokeDasharray="0" />
+        <CartesianGrid vertical={false} stroke="var(--ds-border)" strokeDasharray="3 3" />
         <XAxis
           dataKey={xKey}
           tickLine={false}
@@ -313,12 +330,22 @@ export function PerformanceLineChart({
             type="monotone"
             dataKey={item.key}
             stroke={item.color}
-            strokeWidth={2.5}
+            strokeWidth={2}
             fill={`url(#wb-perf-${item.key})`}
-            dot={{ r: 3.5, strokeWidth: 2, stroke: 'var(--card)', fill: item.color }}
-            activeDot={{ r: 5.5, strokeWidth: 2.5, stroke: 'var(--card)', fill: item.color }}
+            dot={{
+              r: 3,
+              strokeWidth: 2,
+              stroke: 'var(--ds-surface-raised)',
+              fill: item.color,
+            }}
+            activeDot={{
+              r: 5,
+              strokeWidth: 2,
+              stroke: 'var(--ds-surface-raised)',
+              fill: item.color,
+            }}
             isAnimationActive={!prefersReducedMotion}
-            animationDuration={220}
+            animationDuration={200}
             animationEasing="ease-out"
           />
         ))}
@@ -342,8 +369,8 @@ export function DepartmentComparisonBarChart({
 }) {
   const prefersReducedMotion = useReducedMotion();
   const chartConfig = {
-    [previousKey]: { label: previousLabel, color: 'var(--chart-4)' },
-    [latestKey]: { label: latestLabel, color: 'var(--chart-2)' },
+    [previousKey]: { label: previousLabel, color: 'var(--ds-chart-purple-bold)' },
+    [latestKey]: { label: latestLabel, color: 'var(--ds-chart-green-bold)' },
   };
 
   return (
@@ -352,7 +379,7 @@ export function DepartmentComparisonBarChart({
       className={cn('w-full aspect-auto', heightClass, className)}
     >
       <BarChart data={data} margin={{ top: 12, right: 12, left: -12, bottom: 0 }}>
-        <CartesianGrid vertical={false} strokeDasharray="3 3" />
+        <CartesianGrid vertical={false} stroke="var(--ds-border)" strokeDasharray="3 3" />
         <XAxis
           dataKey={xKey}
           tickLine={false}
@@ -369,19 +396,19 @@ export function DepartmentComparisonBarChart({
         <Bar
           dataKey={previousKey}
           fill={`var(--color-${previousKey})`}
-          radius={[6, 6, 0, 0]}
+          radius={[4, 4, 0, 0]}
           maxBarSize={24}
           isAnimationActive={!prefersReducedMotion}
-          animationDuration={220}
+          animationDuration={200}
           animationEasing="ease-out"
         />
         <Bar
           dataKey={latestKey}
           fill={`var(--color-${latestKey})`}
-          radius={[6, 6, 0, 0]}
+          radius={[4, 4, 0, 0]}
           maxBarSize={24}
           isAnimationActive={!prefersReducedMotion}
-          animationDuration={220}
+          animationDuration={200}
           animationEasing="ease-out"
         />
       </BarChart>
