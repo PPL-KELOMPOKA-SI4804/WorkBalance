@@ -44,4 +44,16 @@ return [
         ],
         'safety_severe_penalty' => (float) env('WB_DW_SAFETY_SEVERE_PENALTY', 50.0),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Rule-Based Recommendation Engine Thresholds (FR-20 & NFR-07)
+    |--------------------------------------------------------------------------
+    */
+    'recommendations' => [
+        'decent_work_critical_threshold' => (float) env('WB_REC_DW_CRITICAL', 50.0),
+        'decent_work_high_threshold' => (float) env('WB_REC_DW_HIGH', 65.0),
+        'decent_work_target_threshold' => (float) env('WB_REC_DW_TARGET', 75.0),
+        'competency_high_gap_threshold' => (int) env('WB_REC_COMP_HIGH_GAP', 2),
+    ],
 ];

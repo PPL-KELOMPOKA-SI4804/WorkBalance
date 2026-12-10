@@ -69,6 +69,11 @@ const STATUS_PRESETS = {
   improving: { label: 'Membaik', tone: 'success' },
   stable: { label: 'Stabil', tone: 'info' },
   declining: { label: 'Perlu Perhatian', tone: 'warning' },
+
+  // Recommendations & Action Monitoring
+  critical: { label: 'Kritis', tone: 'danger' },
+  adopted: { label: 'Diadopsi', tone: 'success' },
+  not_adopted: { label: 'Belum Diadopsi', tone: 'warning' },
 };
 
 export function StatusBadge({
