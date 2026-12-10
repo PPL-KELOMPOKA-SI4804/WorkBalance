@@ -7,6 +7,7 @@ export { KpiStatCard } from './KpiStatCard';
 export { StatusBadge } from './StatusBadge';
 export { IssueKeyChip } from './IssueKeyChip';
 export { DataTable } from './DataTable';
+export { KanbanBoard, KanbanIssueCard } from './KanbanBoard';
 export { RowActionsMenu } from './RowActionsMenu';
 export { DatePicker } from './DatePicker';
 export { MonthPicker } from './MonthPicker';

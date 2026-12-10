@@ -160,7 +160,7 @@ export default function LoginPage() {
             setIsCarouselPaused(false);
           }
         }}
-        className="relative hidden flex-col justify-between overflow-hidden bg-[oklch(0.15_0.020_262)] lg:col-span-6 lg:flex"
+        className="relative hidden flex-col justify-between overflow-hidden bg-black lg:col-span-6 lg:flex"
       >
         {/* Layered Preloaded Slides for Flicker-Free Crossfade */}
         {HERO_SLIDES.map((slide, index) => {
@@ -190,7 +190,7 @@ export default function LoginPage() {
 
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[oklch(0.135_0.022_262/96%)] via-[oklch(0.145_0.022_262/56%)] to-[oklch(0.145_0.022_262/22%)]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/20"
         />
 
         <div className="relative z-10 p-10 xl:p-14">
@@ -201,9 +201,9 @@ export default function LoginPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3.5 py-1.5 text-xs font-medium text-white/90 backdrop-blur-sm"
+              className="inline-flex items-center gap-2 rounded-[4px] border border-white/15 bg-black/45 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.03em] text-white/95 backdrop-blur-sm"
             >
-              <span className="size-1.5 rounded-full bg-[var(--chart-2)]" />
+              <span className="size-1.5 rounded-full bg-[var(--ds-chart-green-bold)]" />
               {currentSlide.badge}
             </motion.span>
           </AnimatePresence>
@@ -284,14 +284,14 @@ export default function LoginPage() {
         </div>
       </aside>
 
-      {/* Right Authentication Column */}
-      <main className="flex flex-col items-center justify-center px-6 py-12 sm:px-10 lg:col-span-6">
-        <div className="flex w-full max-w-[400px] flex-col gap-7">
+      {/* Right Authentication Column (Atlassian Design System Raised Card) */}
+      <main className="flex flex-col items-center justify-center px-5 py-10 sm:px-8 lg:col-span-6">
+        <div className="flex w-full max-w-[420px] flex-col gap-6 rounded-[8px] border border-border bg-[var(--ds-surface)] p-6 shadow-[var(--ds-shadow-raised)] sm:p-8">
           <div className="flex flex-col gap-1.5">
-            <div className="mb-3 self-start lg:hidden">
+            <div className="mb-2 self-start lg:hidden">
               <BrandLogo variant="horizontal" />
             </div>
-            <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground text-balance sm:text-[28px]">
+            <h1 className="font-heading text-[22px] leading-7 font-semibold tracking-[-0.02em] text-foreground text-balance sm:text-2xl">
               Masuk ke akun Anda
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -307,7 +307,7 @@ export default function LoginPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-3 text-xs text-danger"
+                className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span className="leading-relaxed">{errorMessage}</span>
@@ -323,7 +323,7 @@ export default function LoginPage() {
               <div className="relative">
                 <Mail
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--ds-icon-subtlest)]"
                 />
                 <Input
                   id="email"
@@ -334,7 +334,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@workbalance.id"
-                  className="h-11 rounded-xl bg-card pl-10 text-sm"
+                  className="h-9 rounded-[6px] pl-9 text-sm"
                 />
               </div>
             </div>
@@ -346,7 +346,7 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--ds-icon-subtlest)]"
                 />
                 <Input
                   id="password"
@@ -357,13 +357,13 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan kata sandi"
-                  className="h-11 rounded-xl bg-card pr-10 pl-10 text-sm"
+                  className="h-9 rounded-[6px] pr-9 pl-9 text-sm"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-hover-surface-strong hover:text-foreground"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-[4px] p-1 text-muted-foreground transition-colors hover:bg-hover-surface-strong hover:text-foreground"
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
@@ -372,10 +372,10 @@ export default function LoginPage() {
 
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               size="lg"
               disabled={submitting}
-              className="mt-1 h-11 w-full rounded-xl font-semibold transition-transform active:scale-[0.99]"
+              className="mt-1 h-9 w-full rounded-[6px] font-semibold"
             >
               {submitting ? (
                 <>
@@ -394,11 +394,13 @@ export default function LoginPage() {
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
               <Separator className="flex-1" />
-              <span className="text-xs text-muted-foreground">Akun Uji Cepat</span>
+              <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Akun Uji Cepat
+              </span>
               <Separator className="flex-1" />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {DEMO_ACCOUNTS.map((demo) => {
                 const selected = email === demo.email;
                 return (
@@ -407,10 +409,10 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => applyDemoAccount(demo)}
                     className={cn(
-                      'flex flex-col items-start gap-1.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-150',
+                      'flex flex-col items-start gap-1.5 rounded-[6px] border p-2.5 text-left transition-colors duration-150',
                       selected
-                        ? 'border-primary bg-primary/10 shadow-[inset_0_0_0_1px_var(--primary)]'
-                        : 'border-border bg-card hover:-translate-y-0.5 hover:border-hover-border hover:bg-hover-surface hover:shadow-xs dark:hover:shadow-none'
+                        ? 'border-[var(--ds-border-selected)] bg-[var(--ds-background-selected)] shadow-[inset_0_0_0_1px_var(--ds-border-selected)]'
+                        : 'border-border bg-[var(--ds-surface-raised)] shadow-[var(--ds-shadow-raised)] hover:border-hover-border hover:bg-[var(--ds-surface-raised-hovered)]'
                     )}
                   >
                     <StatusBadge tone={demo.tone} label={demo.label} />
