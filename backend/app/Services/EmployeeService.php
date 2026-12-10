@@ -11,6 +11,7 @@ use App\Models\TaskAssignment;
 use App\Models\UserAccount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class EmployeeService
@@ -81,7 +82,7 @@ class EmployeeService
             if (! empty($data['email'])) {
                 $userAccount = UserAccount::create([
                     'email' => $data['email'],
-                    'password_hash' => Hash::make($data['password'] ?? 'password123'),
+                    'password_hash' => Hash::make($data['password'] ?? Str::password(16)),
                     'role' => $data['role'] ?? 'employee',
                     'is_active' => $status === 'active',
                 ]);
@@ -161,7 +162,7 @@ class EmployeeService
             } elseif (! empty($data['email'])) {
                 $newAccount = UserAccount::create([
                     'email' => $data['email'],
-                    'password_hash' => Hash::make($data['password'] ?? 'password123'),
+                    'password_hash' => Hash::make($data['password'] ?? Str::password(16)),
                     'role' => $data['role'] ?? 'employee',
                     'is_active' => $isActive,
                 ]);

@@ -13,6 +13,14 @@ class UpdateEmploymentTypeRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('name') && is_string($this->input('name'))) {
+            $cleaned = preg_replace('/\s+/', ' ', trim($this->input('name')));
+            $this->merge(['name' => $cleaned ?? trim($this->input('name'))]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */

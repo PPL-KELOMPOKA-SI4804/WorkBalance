@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\ListEmployeesRequest;
 use App\Http\Requests\Api\V1\StoreEmployeeRequest;
 use App\Http\Requests\Api\V1\UpdateEmployeeRequest;
 use App\Models\Employee;
@@ -14,15 +15,9 @@ class EmployeeController extends Controller
 {
     public function __construct(private readonly EmployeeService $employeeService) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(ListEmployeesRequest $request): JsonResponse
     {
-        $data = $this->employeeService->list($request->only([
-            'search',
-            'department_id',
-            'position_id',
-            'employment_type_id',
-            'status',
-        ]));
+        $data = $this->employeeService->list($request->validated());
 
         return $this->successResponse($data, 'Daftar pegawai berhasil diambil.');
     }
