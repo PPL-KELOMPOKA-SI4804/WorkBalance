@@ -2,13 +2,25 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  Briefcase,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  HeartHandshake,
+  Layers,
+  ListChecks,
   LogOut,
   Menu,
+  MessageSquareWarning,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
   Scale,
   Search,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -18,6 +30,7 @@ import {
   getInitials,
   getNavGroupsForRole,
   ROLE_LABELS,
+  ROLE_TONES,
 } from '@/lib/navigation';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -43,9 +56,123 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { BrandLogo, CommandMenu, ThemeSwitch } from '@/components/workbalance';
+import {
+  BrandLogo,
+  CommandMenu,
+  PageHeader,
+  StatusBadge,
+  ThemeSwitch,
+} from '@/components/workbalance';
 
 const SIDEBAR_STORAGE_KEY = 'wb_sidebar_collapsed';
+
+const WORKSPACE_META_BY_ROLE = {
+  admin: {
+    title: 'Administrasi Sistem',
+    icon: ShieldCheck,
+  },
+  manager: {
+    title: 'Ruang Kerja Manajer',
+    icon: Layers,
+  },
+  employee: {
+    title: 'Ruang Kerja Pegawai',
+    icon: Briefcase,
+  },
+};
+
+const QUICK_CREATE_BY_ROLE = {
+  admin: [
+    {
+      label: 'Tugas Baru',
+      description: 'Tambah katalog tugas dan estimasi jam',
+      to: '/admin/tasks',
+      icon: ClipboardList,
+    },
+    {
+      label: 'Penugasan Baru',
+      description: 'Distribusikan beban tugas ke pegawai',
+      to: '/admin/task-assignments',
+      icon: ClipboardCheck,
+    },
+    {
+      label: 'Tindak Lanjut',
+      description: 'Catat rencana aksi dan tenggat PIC',
+      to: '/admin/improvement-actions',
+      icon: ListChecks,
+    },
+    {
+      label: 'Tambah Pegawai',
+      description: 'Kelola direktori dan profil pegawai',
+      to: '/admin/employees',
+      icon: Users,
+    },
+    {
+      label: 'Lapor Insiden K3',
+      description: 'Catat laporan keselamatan kerja',
+      to: '/admin/safety-incidents',
+      icon: ShieldAlert,
+    },
+  ],
+  manager: [
+    {
+      label: 'Tugas Baru',
+      description: 'Tambah katalog tugas dan estimasi jam',
+      to: '/manager/tasks',
+      icon: ClipboardList,
+    },
+    {
+      label: 'Penugasan Baru',
+      description: 'Distribusikan beban tugas ke tim',
+      to: '/manager/task-assignments',
+      icon: ClipboardCheck,
+    },
+    {
+      label: 'Tindak Lanjut',
+      description: 'Buat rencana tindak lanjut departemen',
+      to: '/manager/improvement-actions',
+      icon: ListChecks,
+    },
+    {
+      label: 'Lapor Masalah Kerja',
+      description: 'Sampaikan kendala kondisi kerja tim',
+      to: '/manager/workplace-issues',
+      icon: MessageSquareWarning,
+    },
+    {
+      label: 'Lapor Insiden K3',
+      description: 'Catat insiden keselamatan kerja',
+      to: '/manager/safety-incidents',
+      icon: ShieldAlert,
+    },
+  ],
+  employee: [
+    {
+      label: 'Catat Log Kerja',
+      description: 'Laporkan jam kerja harian dan lembur',
+      to: '/employee/work-logs',
+      icon: Clock,
+    },
+    {
+      label: 'Isi Survei Kondisi Kerja',
+      description: 'Survei kesejahteraan anonim (NFR-02)',
+      to: '/employee/surveys',
+      icon: HeartHandshake,
+    },
+    {
+      label: 'Lapor Masalah Kerja',
+      description: 'Sampaikan kendala beban atau fasilitas',
+      to: '/employee/workplace-issues',
+      icon: MessageSquareWarning,
+    },
+    {
+      label: 'Lapor Insiden K3',
+      description: 'Laporkan kejadian keselamatan kerja',
+      to: '/employee/safety-incidents',
+      icon: ShieldAlert,
+    },
+  ],
+};
 
 function readInitialCollapsed() {
   try {
@@ -53,6 +180,51 @@ function readInitialCollapsed() {
   } catch {
     return false;
   }
+}
+
+function WorkspaceContextHeader({ role, departmentName, collapsed }) {
+  const meta = WORKSPACE_META_BY_ROLE[role] || {
+    title: 'Ruang Kerja WorkBalance',
+    icon: Layers,
+  };
+  const ContextIcon = meta.icon;
+  const subtitle = departmentName || 'WorkBalance DSS';
+
+  if (collapsed) {
+    return (
+      <div className="flex justify-center border-b border-sidebar-border py-2.5">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="flex size-8 items-center justify-center rounded-[6px] bg-[var(--ds-background-selected)] text-[var(--ds-text-selected)]">
+              <ContextIcon className="size-4" aria-hidden="true" />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="right" sideOffset={8}>
+            <div className="flex flex-col">
+              <span className="font-semibold">{meta.title}</span>
+              <span className="text-xs opacity-85">{subtitle}</span>
+            </div>
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2.5 border-b border-sidebar-border px-3 py-2.5">
+      <div className="flex size-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--ds-background-selected)] text-[var(--ds-text-selected)]">
+        <ContextIcon className="size-4" aria-hidden="true" />
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-[13px] leading-4 font-semibold text-foreground">
+          {meta.title}
+        </span>
+        <span className="truncate text-[11px] leading-4 text-[var(--ds-text-subtlest)]">
+          {subtitle}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 function SidebarNav({
@@ -65,12 +237,10 @@ function SidebarNav({
 }) {
   const prefersReducedMotion = useReducedMotion();
 
-  // Keep active route's accordion group expanded by default
   const [openGroups, setOpenGroups] = useState(() => {
     const initial = {};
     for (const g of groups) {
-      const hasActive = g.items.some((item) => item.to === pathname);
-      initial[g.id] = hasActive || groups.length <= 2;
+      initial[g.id] = true;
     }
     return initial;
   });
@@ -97,10 +267,15 @@ function SidebarNav({
   const DashboardIcon = dashboardItem?.icon;
 
   return (
-    <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
-      {/* HRDashboard Home-V1 Hero Dashboard CTA Pill */}
+    <div
+      className={cn(
+        'flex flex-1 flex-col gap-3 overflow-y-auto',
+        collapsed ? 'items-center px-1.5 py-2.5' : 'px-2.5 py-3'
+      )}
+    >
+      {/* Top Workspace Overview Link */}
       {dashboardItem && (
-        <div>
+        <div className={cn(collapsed ? 'w-full flex justify-center' : 'w-full')}>
           {collapsed ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -110,14 +285,27 @@ function SidebarNav({
                   aria-current={isDashboardActive ? 'page' : undefined}
                   aria-label={dashboardItem.label}
                   className={cn(
-                    'flex size-10 mx-auto items-center justify-center rounded-xl transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                    'bg-[var(--hero-primary)] text-[var(--hero-primary-foreground)] hover:-translate-y-px hover:brightness-110 hover:shadow-[0_12px_24px_-8px_oklch(0.538_0.152_238_/_68%)] active:translate-y-0',
+                    'relative flex size-9 items-center justify-center rounded-[6px] transition-colors duration-150',
                     isDashboardActive
-                      ? 'shadow-[0_8px_20px_-6px_oklch(0.538_0.152_238_/_55%)] ring-2 ring-primary/25'
-                      : 'opacity-92 hover:opacity-100'
+                      ? 'bg-[var(--ds-background-selected)] text-[var(--ds-text-selected)]'
+                      : 'text-sidebar-foreground hover:bg-hover-surface hover:text-foreground'
                   )}
                 >
-                  {DashboardIcon && <DashboardIcon aria-hidden="true" className="size-4" />}
+                  {isDashboardActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-[2px] bg-[var(--ds-border-selected)]"
+                    />
+                  )}
+                  {DashboardIcon && (
+                    <DashboardIcon
+                      aria-hidden="true"
+                      className={cn(
+                        'size-4',
+                        isDashboardActive ? 'text-[var(--ds-icon-selected)]' : ''
+                      )}
+                    />
+                  )}
                 </Link>
               </TooltipTrigger>
               <TooltipContent side="right" sideOffset={8}>
@@ -130,31 +318,49 @@ function SidebarNav({
               onClick={onNavigate}
               aria-current={isDashboardActive ? 'page' : undefined}
               className={cn(
-                'flex h-11 w-full items-center justify-between rounded-xl px-4 text-sm font-semibold transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                'bg-[var(--hero-primary)] text-[var(--hero-primary-foreground)] hover:-translate-y-px hover:brightness-110 hover:shadow-[0_12px_26px_-8px_oklch(0.538_0.152_238_/_68%)] active:translate-y-0',
+                'relative flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13.5px] transition-colors duration-150',
                 isDashboardActive
-                  ? 'shadow-[0_10px_24px_-8px_oklch(0.538_0.152_238_/_60%)]'
-                  : 'opacity-92 hover:opacity-100'
+                  ? 'bg-[var(--ds-background-selected)] font-medium text-[var(--ds-text-selected)]'
+                  : 'text-sidebar-foreground hover:bg-hover-surface hover:text-foreground'
               )}
             >
+              {isDashboardActive && (
+                <motion.span
+                  layoutId={
+                    prefersReducedMotion
+                      ? undefined
+                      : `wb-nav-indicator-${layoutScope}`
+                  }
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  aria-hidden="true"
+                  className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-[2px] bg-[var(--ds-border-selected)]"
+                />
+              )}
+              {DashboardIcon && (
+                <DashboardIcon
+                  aria-hidden="true"
+                  className={cn(
+                    'size-4 shrink-0',
+                    isDashboardActive
+                      ? 'text-[var(--ds-icon-selected)]'
+                      : 'text-muted-foreground'
+                  )}
+                />
+              )}
               <span className="truncate leading-5">{dashboardItem.label}</span>
-              {DashboardIcon && <DashboardIcon aria-hidden="true" className="size-4 shrink-0" />}
             </Link>
           )}
         </div>
       )}
 
-      {/* Collapsible Accordion Navigation Groups */}
-      <div className="flex flex-col gap-1.5">
+      {/* Jira Collapsible Navigation Sections */}
+      <div className={cn('flex flex-col', collapsed ? 'w-full gap-2' : 'gap-2')}>
         {groups.map((group) => {
-          const GroupIcon = group.icon;
-          const groupHasActive = group.items.some((item) => item.to === pathname);
           const isOpen = Boolean(openGroups[group.id]);
 
-          // Collapsed Icon Rail: render flat icons with tooltips
           if (collapsed) {
             return (
-              <div key={group.id} className="flex flex-col items-center gap-1 py-1">
+              <div key={group.id} className="flex flex-col items-center gap-1 border-t border-border pt-2">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = pathname === item.to;
@@ -167,13 +373,25 @@ function SidebarNav({
                           aria-current={isActive ? 'page' : undefined}
                           aria-label={item.label}
                           className={cn(
-                            'relative flex size-10 items-center justify-center rounded-xl transition-all duration-150',
+                            'relative flex size-9 items-center justify-center rounded-[6px] transition-colors duration-150',
                             isActive
-                              ? 'bg-hover-surface text-primary'
-                              : 'text-sidebar-foreground hover:scale-105 hover:bg-hover-surface hover:text-primary'
+                              ? 'bg-[var(--ds-background-selected)] text-[var(--ds-text-selected)]'
+                              : 'text-sidebar-foreground hover:bg-hover-surface hover:text-foreground'
                           )}
                         >
-                          <Icon aria-hidden="true" className="size-4" />
+                          {isActive && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-[2px] bg-[var(--ds-border-selected)]"
+                            />
+                          )}
+                          <Icon
+                            aria-hidden="true"
+                            className={cn(
+                              'size-4',
+                              isActive ? 'text-[var(--ds-icon-selected)]' : ''
+                            )}
+                          />
                         </Link>
                       </TooltipTrigger>
                       <TooltipContent side="right" sideOffset={8}>
@@ -187,37 +405,19 @@ function SidebarNav({
           }
 
           return (
-            <div key={group.id} className="flex flex-col">
+            <div key={group.id} className="flex flex-col gap-0.5">
               <button
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={isOpen}
-                className={cn(
-                  'group flex h-10 w-full items-center justify-between gap-2.5 rounded-xl px-3 text-sm font-medium transition-all duration-150 hover:bg-hover-surface hover:text-foreground',
-                  groupHasActive
-                    ? 'text-foreground'
-                    : 'text-sidebar-foreground'
-                )}
+                className="group flex h-7 w-full items-center justify-between gap-2 rounded-[6px] px-2 text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)] transition-colors hover:bg-hover-surface hover:text-foreground"
               >
-                <span className="flex min-w-0 items-center gap-3">
-                  {GroupIcon && (
-                    <GroupIcon
-                      aria-hidden="true"
-                      className={cn(
-                        'size-4 shrink-0 transition-all duration-150 group-hover:scale-105 group-hover:text-primary',
-                        groupHasActive
-                          ? 'text-primary'
-                          : 'text-muted-foreground'
-                      )}
-                    />
-                  )}
-                  <span className="truncate leading-5">{group.label}</span>
-                </span>
+                <span className="truncate">{group.label}</span>
                 <ChevronDown
                   aria-hidden="true"
                   className={cn(
-                    'size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:text-foreground',
-                    isOpen && 'rotate-180'
+                    'size-3.5 shrink-0 text-[var(--ds-text-subtlest)] transition-transform duration-150 group-hover:text-foreground',
+                    !isOpen && '-rotate-90'
                   )}
                 />
               </button>
@@ -229,11 +429,12 @@ function SidebarNav({
                     initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
                     animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                     className="overflow-hidden"
                   >
-                    <div className="mt-0.5 flex flex-col gap-0.5 pb-1.5 pl-4">
+                    <div className="flex flex-col gap-0.5 pt-0.5">
                       {group.items.map((item) => {
+                        const Icon = item.icon;
                         const isActive = pathname === item.to;
                         return (
                           <Link
@@ -242,10 +443,10 @@ function SidebarNav({
                             onClick={onNavigate}
                             aria-current={isActive ? 'page' : undefined}
                             className={cn(
-                              'group relative flex items-center rounded-xl px-4 py-2 text-sm transition-all duration-150',
+                              'relative flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13.5px] transition-colors duration-150',
                               isActive
-                                ? 'font-semibold text-foreground'
-                                : 'text-sidebar-foreground hover:bg-hover-surface hover:text-foreground hover:shadow-[inset_3px_0_0_var(--primary)]'
+                                ? 'bg-[var(--ds-background-selected)] font-medium text-[var(--ds-text-selected)]'
+                                : 'text-sidebar-foreground hover:bg-hover-surface hover:text-foreground'
                             )}
                           >
                             {isActive && (
@@ -253,16 +454,23 @@ function SidebarNav({
                                 layoutId={
                                   prefersReducedMotion
                                     ? undefined
-                                    : `wb-nav-active-${layoutScope}`
+                                    : `wb-nav-indicator-${layoutScope}`
                                 }
-                                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                                 aria-hidden="true"
-                                className="absolute inset-0 rounded-xl bg-hover-surface shadow-[inset_3px_0_0_var(--primary)]"
+                                className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-[2px] bg-[var(--ds-border-selected)]"
                               />
                             )}
-                            <span className="relative z-10 truncate leading-5 transition-transform duration-150 group-hover:translate-x-0.5">
-                              {item.label}
-                            </span>
+                            <Icon
+                              aria-hidden="true"
+                              className={cn(
+                                'size-4 shrink-0',
+                                isActive
+                                  ? 'text-[var(--ds-icon-selected)]'
+                                  : 'text-muted-foreground'
+                              )}
+                            />
+                            <span className="truncate leading-5">{item.label}</span>
                           </Link>
                         );
                       })}
@@ -281,11 +489,11 @@ function SidebarNav({
 function RegulatoryFooter({ collapsed }) {
   if (collapsed) {
     return (
-      <div className="flex justify-center border-t border-sidebar-border p-3">
+      <div className="flex justify-center border-t border-sidebar-border py-2.5">
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="flex size-9 items-center justify-center rounded-xl text-muted-foreground">
-              <Scale className="size-4" />
+            <div className="flex size-8 items-center justify-center rounded-[6px] text-muted-foreground">
+              <Scale className="size-4" aria-hidden="true" />
             </div>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
@@ -297,10 +505,15 @@ function RegulatoryFooter({ collapsed }) {
   }
 
   return (
-    <div className="border-t border-sidebar-border px-4 py-3.5">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-        <Scale aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
-        <span className="truncate">PP 35/2021 · 40j + maks 18j</span>
+    <div className="border-t border-sidebar-border px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          <Scale aria-hidden="true" className="size-3.5 shrink-0 text-[var(--ds-icon-brand)]" />
+          <span className="truncate">PP 35/2021 · 40j + maks 18j</span>
+        </span>
+        <kbd className="hidden shrink-0 rounded-[4px] border border-border bg-secondary px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground lg:inline">
+          Ctrl [
+        </kbd>
       </div>
     </div>
   );
@@ -309,7 +522,10 @@ function RegulatoryFooter({ collapsed }) {
 export default function AppShell({
   title,
   breadcrumb,
+  description,
   actions,
+  headerExtra,
+  hidePageHeader = false,
   children,
 }) {
   const { user, logout } = useAuth();
@@ -325,8 +541,10 @@ export default function AppShell({
 
   const dashboardItem = getDashboardItemForRole(user?.role);
   const navGroups = getNavGroupsForRole(user?.role);
+  const quickCreateItems = QUICK_CREATE_BY_ROLE[user?.role] || [];
   const fullName = user?.employee?.full_name || user?.email || 'Pengguna';
   const roleLabel = ROLE_LABELS[user?.role] || user?.role || 'Pengguna';
+  const roleTone = ROLE_TONES[user?.role] || 'neutral';
   const initials = getInitials(user?.employee?.full_name, user?.email);
   const employeeCode = user?.employee?.employee_code;
   const departmentName = user?.employee?.department?.name;
@@ -337,6 +555,10 @@ export default function AppShell({
   const showBreadcrumb =
     Boolean(normalizedParent) &&
     normalizedParent.toLowerCase() !== String(title || '').trim().toLowerCase();
+
+  const breadcrumbItems = showBreadcrumb
+    ? ['WorkBalance', normalizedParent]
+    : ['WorkBalance'];
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -350,6 +572,17 @@ export default function AppShell({
     });
   };
 
+  useEffect(() => {
+    const handleSidebarShortcut = (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === '[') {
+        event.preventDefault();
+        toggleCollapsed();
+      }
+    };
+    window.addEventListener('keydown', handleSidebarShortcut);
+    return () => window.removeEventListener('keydown', handleSidebarShortcut);
+  }, []);
+
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -362,245 +595,299 @@ export default function AppShell({
   };
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      {/* Desktop Collapsible Sidebar (HRDashboard Home-V1) */}
-      <aside
-        className={cn(
-          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out lg:flex',
-          collapsed ? 'w-[72px]' : 'w-64'
-        )}
-      >
-        <div
-          className={cn(
-            'flex h-[68px] shrink-0 items-center border-b border-sidebar-border',
-            collapsed ? 'justify-center px-2' : 'justify-between px-4'
-          )}
-        >
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      {/* Jira Cloud Global Sticky Top Bar (56px / h-14) */}
+      <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-border bg-[var(--ds-surface)] px-3 sm:px-4">
+        {/* Left Zone: Mobile Trigger + Desktop Collapse Toggle + Brand */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="lg:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Buka navigasi"
+          >
+            <Menu className="size-4" />
+          </Button>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={toggleCollapsed}
+                aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+                className="hidden text-muted-foreground hover:text-foreground lg:inline-flex"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="size-4" />
+                ) : (
+                  <PanelLeftClose className="size-4" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              <span className="inline-flex items-center gap-2">
+                <span>{collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}</span>
+                <kbd className="rounded-[3px] border border-border bg-secondary px-1 py-0.5 font-mono text-[10px] leading-none text-foreground">
+                  Ctrl [
+                </kbd>
+              </span>
+            </TooltipContent>
+          </Tooltip>
+
           <Link
             to="/"
-            className="flex min-w-0 items-center focus-visible:outline-none"
+            className="flex min-w-0 items-center rounded-[6px] px-1.5 py-1 transition-colors hover:bg-hover-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-focused)]"
             aria-label="Beranda WorkBalance"
           >
-            <BrandLogo variant={collapsed ? 'mark' : 'horizontal'} />
+            <BrandLogo variant="compact" className="hidden min-[400px]:inline-flex" />
+            <BrandLogo variant="mark" className="min-[400px]:hidden" />
           </Link>
+        </div>
 
-          {!collapsed && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={toggleCollapsed}
-                  aria-label="Ciutkan sidebar"
-                  className="shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
-                >
-                  <ChevronsLeft className="size-4" />
+        {/* Center Zone: Wide Jira Command Search + Primary + Buat */}
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 max-w-[680px]">
+          <button
+            type="button"
+            onClick={() => setCommandOpen(true)}
+            aria-label="Cari modul, halaman, atau tindakan"
+            className="hidden h-8 flex-1 max-w-[480px] items-center justify-between gap-2 rounded-[6px] border border-[var(--ds-border-input-search)] bg-[var(--ds-background-input)] px-2.5 text-sm text-muted-foreground transition-colors hover:border-hover-border hover:bg-[var(--ds-background-input-hovered)] hover:text-foreground focus-visible:border-[var(--ds-border-focused)] focus-visible:ring-2 focus-visible:ring-[var(--ds-border-focused)]/30 focus-visible:outline-none md:flex"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2 truncate">
+              <Search
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-[var(--ds-icon-subtlest)]"
+              />
+              <span className="truncate text-[13px]">
+                Cari modul, halaman, atau tindakan...
+              </span>
+            </span>
+            <kbd className="shrink-0 rounded-[4px] border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] leading-none font-normal text-foreground">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {quickCreateItems.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" className="h-8 gap-1.5 px-3 font-semibold">
+                  <Plus className="size-4" />
+                  <span>Buat</span>
                 </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">Ciutkan sidebar</TooltipContent>
-            </Tooltip>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="center" className="w-64">
+                <DropdownMenuLabel className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                  Tindakan Cepat ({roleLabel})
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  {quickCreateItems.map((item) => {
+                    const ItemIcon = item.icon;
+                    return (
+                      <DropdownMenuItem
+                        key={item.to}
+                        onSelect={() => {
+                          if (location.pathname !== item.to) {
+                            navigate(item.to);
+                          }
+                        }}
+                        className="items-start gap-2.5 py-2"
+                      >
+                        <ItemIcon className="mt-0.5 size-4 shrink-0 text-[var(--ds-icon-brand)]" />
+                        <div className="flex min-w-0 flex-col">
+                          <span className="text-[13px] font-medium text-foreground">
+                            {item.label}
+                          </span>
+                          <span className="line-clamp-1 text-[11px] text-muted-foreground">
+                            {item.description}
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
 
-        {collapsed && (
-          <div className="flex justify-center pt-3">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={toggleCollapsed}
-                  aria-label="Perluas sidebar"
-                  className="rounded-lg text-muted-foreground hover:text-foreground"
+        {/* Right Zone: Mobile Search + Compliance Badge + ThemeSwitch + User Profile */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setCommandOpen(true)}
+            aria-label="Cari modul"
+            className="text-muted-foreground hover:text-foreground md:hidden"
+          >
+            <Search className="size-4" />
+          </Button>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Info Kepatuhan PP No. 35/2021"
+                className="hidden text-muted-foreground hover:text-foreground sm:inline-flex"
+              >
+                <Scale className="size-4 text-[var(--ds-icon-brand)]" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              PP No. 35/2021: 40j normal/minggu, maks 4j lembur/hari & 18j/minggu
+            </TooltipContent>
+          </Tooltip>
+
+          <ThemeSwitch />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Menu akun ${fullName}`}
+                className="flex items-center gap-2 rounded-[6px] px-1.5 py-1 text-left transition-colors hover:bg-hover-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-focused)]"
+              >
+                <Avatar className="size-8 border border-border">
+                  <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="hidden max-w-[136px] flex-col md:flex">
+                  <span className="truncate text-xs leading-tight font-semibold text-foreground">
+                    {fullName}
+                  </span>
+                  <span className="truncate text-[11px] leading-tight text-muted-foreground">
+                    {roleLabel}
+                  </span>
+                </div>
+                <ChevronDown className="hidden size-3.5 text-muted-foreground md:block" />
+              </button>
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel className="flex flex-col gap-1.5 font-normal">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-semibold text-foreground">
+                    {fullName}
+                  </span>
+                  <StatusBadge tone={roleTone} label={roleLabel} />
+                </div>
+                <span className="truncate text-xs text-muted-foreground">
+                  {user?.email}
+                </span>
+                {(employeeCode || departmentName) && (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {employeeCode && <span className="font-mono">{employeeCode}</span>}
+                    {employeeCode && departmentName ? ' · ' : ''}
+                    {departmentName}
+                  </span>
+                )}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={loggingOut}
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    handleLogout();
+                  }}
                 >
-                  <ChevronsRight className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">Perluas sidebar</TooltipContent>
-            </Tooltip>
-          </div>
-        )}
+                  {loggingOut ? (
+                    <Spinner className="size-4" />
+                  ) : (
+                    <LogOut className="size-4" />
+                  )}
+                  <span>{loggingOut ? 'Keluar...' : 'Keluar'}</span>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
 
-        <SidebarNav
-          dashboardItem={dashboardItem}
-          groups={navGroups}
-          pathname={location.pathname}
-          collapsed={collapsed}
-          layoutScope="desktop"
-        />
-
-        <RegulatoryFooter collapsed={collapsed} />
-      </aside>
-
-      {/* Mobile / Tablet Accessible Sheet Navigation */}
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent
-          side="left"
-          className="flex w-72 flex-col gap-0 bg-sidebar p-0"
+      {/* Workspace Body: Fixed Left Sidebar + Scrollable Canvas */}
+      <div className="flex min-h-[calc(100vh-3.5rem)] flex-1">
+        {/* Desktop Collapsible Left Sidebar (240px / 56px below 56px top bar) */}
+        <aside
+          className={cn(
+            'fixed top-14 bottom-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out lg:flex',
+            collapsed ? 'w-14' : 'w-60'
+          )}
         >
-          <SheetHeader className="flex h-[68px] flex-row items-center border-b border-sidebar-border px-4 py-0">
-            <BrandLogo variant="horizontal" />
-            <SheetTitle className="sr-only">Navigasi WorkBalance</SheetTitle>
-            <SheetDescription className="sr-only">
-              Menu navigasi utama berdasarkan peran pengguna.
-            </SheetDescription>
-          </SheetHeader>
+          <WorkspaceContextHeader
+            role={user?.role}
+            departmentName={departmentName}
+            collapsed={collapsed}
+          />
 
           <SidebarNav
             dashboardItem={dashboardItem}
             groups={navGroups}
             pathname={location.pathname}
-            collapsed={false}
-            layoutScope="mobile"
-            onNavigate={() => setMobileOpen(false)}
+            collapsed={collapsed}
+            layoutScope="desktop"
           />
 
-          <RegulatoryFooter collapsed={false} />
-        </SheetContent>
-      </Sheet>
+          <RegulatoryFooter collapsed={collapsed} />
+        </aside>
 
-      {/* Main Content Shell */}
-      <div
-        className={cn(
-          'flex min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out',
-          collapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
-        )}
-      >
-        {/* Sticky Top Header Bar (HRDashboard h-[68px] with wide search trigger & ThemeSwitch) */}
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between gap-4 border-b border-border bg-sidebar/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="-ml-1.5 lg:hidden"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Buka navigasi"
-            >
-              <Menu className="size-4" />
-            </Button>
+        {/* Mobile / Tablet Accessible Sheet Navigation */}
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetContent
+            side="left"
+            className="flex w-72 flex-col gap-0 bg-sidebar p-0"
+          >
+            <SheetHeader className="flex h-14 flex-row items-center border-b border-sidebar-border px-4 py-0">
+              <BrandLogo variant="compact" />
+              <SheetTitle className="sr-only">Navigasi WorkBalance</SheetTitle>
+              <SheetDescription className="sr-only">
+                Menu navigasi utama berdasarkan peran pengguna.
+              </SheetDescription>
+            </SheetHeader>
 
-            {/* Wide Command Search Trigger (Figma HRDashboard Topbar Signature) */}
-            <button
-              type="button"
-              onClick={() => setCommandOpen(true)}
-              aria-label="Cari modul atau halaman"
-              className="hidden h-10 w-60 items-center justify-between gap-2 rounded-xl border border-border bg-muted/65 px-3.5 text-sm text-muted-foreground transition-all duration-150 hover:border-hover-border hover:bg-hover-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-flex xl:w-72"
-            >
-              <span className="inline-flex min-w-0 items-center gap-2.5 truncate">
-                <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate text-xs">Cari modul...</span>
-              </span>
-              <kbd className="shrink-0 rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-xs leading-none font-normal text-foreground">
-                Ctrl K
-              </kbd>
-            </button>
+            <WorkspaceContextHeader
+              role={user?.role}
+              departmentName={departmentName}
+              collapsed={false}
+            />
 
-            <div className="flex min-w-0 items-baseline gap-2 md:pl-1">
-              {showBreadcrumb && (
-                <>
-                  <span className="hidden shrink-0 text-xs text-muted-foreground xl:inline">
-                    {normalizedParent}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="hidden text-xs text-border xl:inline"
-                  >
-                    /
-                  </span>
-                </>
-              )}
-              <h1 className="truncate text-sm leading-tight font-semibold tracking-[-0.015em] text-foreground sm:text-[15px]">
-                {title}
-              </h1>
-            </div>
-          </div>
+            <SidebarNav
+              dashboardItem={dashboardItem}
+              groups={navGroups}
+              pathname={location.pathname}
+              collapsed={false}
+              layoutScope="mobile"
+              onNavigate={() => setMobileOpen(false)}
+            />
 
-          <div className="flex shrink-0 items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setCommandOpen(true)}
-              aria-label="Cari modul"
-              className="rounded-lg text-muted-foreground hover:text-foreground md:hidden"
-            >
-              <Search className="size-4" />
-            </Button>
-
-            {actions}
-
-            <ThemeSwitch />
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="-mr-1.5 flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-all duration-150 hover:bg-hover-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Avatar className="size-8 border border-border">
-                    <AvatarFallback className="bg-primary/12 text-xs font-semibold text-primary">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="hidden max-w-[140px] flex-col sm:flex">
-                    <span className="truncate text-xs leading-tight font-semibold text-foreground">
-                      {fullName}
-                    </span>
-                    <span className="truncate text-xs leading-tight text-muted-foreground">
-                      {roleLabel}
-                    </span>
-                  </div>
-                  <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
-                </button>
-              </DropdownMenuTrigger>
-
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel className="flex flex-col gap-1 font-normal">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-foreground">
-                      {fullName}
-                    </span>
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {roleLabel}
-                    </span>
-                  </div>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {user?.email}
-                  </span>
-                  {(employeeCode || departmentName) && (
-                    <span className="truncate text-xs text-muted-foreground">
-                      {employeeCode && <span className="font-mono">{employeeCode}</span>}
-                      {employeeCode && departmentName ? ' · ' : ''}
-                      {departmentName}
-                    </span>
-                  )}
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={loggingOut}
-                    onSelect={(event) => {
-                      event.preventDefault();
-                      handleLogout();
-                    }}
-                  >
-                    {loggingOut ? (
-                      <Spinner className="size-4" />
-                    ) : (
-                      <LogOut className="size-4" />
-                    )}
-                    <span>{loggingOut ? 'Keluar...' : 'Keluar'}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
+            <RegulatoryFooter collapsed={false} />
+          </SheetContent>
+        </Sheet>
 
         {/* Main Workspace Canvas */}
-        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
-        </main>
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out',
+            collapsed ? 'lg:pl-14' : 'lg:pl-60'
+          )}
+        >
+          <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
+            {!hidePageHeader && title && (
+              <PageHeader
+                className="mb-5"
+                breadcrumbs={breadcrumbItems}
+                title={title}
+                badge={headerExtra}
+                description={description}
+                actions={actions}
+              />
+            )}
+            {children}
+          </main>
+        </div>
       </div>
 
       {/* Global Ctrl+K Command Palette */}
