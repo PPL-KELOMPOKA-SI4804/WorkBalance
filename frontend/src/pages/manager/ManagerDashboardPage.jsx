@@ -51,7 +51,9 @@ import {
   DecentWorkDonutChart,
   FormSheet,
   HeroBentoCard,
+  IssueKeyChip,
   MonthPicker,
+  PageHeader,
   PerformanceLineChart,
   StatusBadge,
   TruncatedText,
@@ -67,8 +69,8 @@ const SEVERITY_TONES = {
 };
 
 const DEPT_CHART_CONFIG = {
-  decent_work_score: { label: 'Decent Work', color: 'var(--chart-2)' },
-  avg_workload_risk_score: { label: 'Workload Risk', color: 'var(--chart-3)' },
+  decent_work_score: { label: 'Decent Work', color: 'var(--ds-chart-green-bold)' },
+  avg_workload_risk_score: { label: 'Workload Risk', color: 'var(--ds-chart-orange-bold)' },
 };
 
 function formatScore(val, digits = 1) {
@@ -239,21 +241,20 @@ export default function ManagerDashboardPage() {
           return (
             <div className="flex min-w-0 items-center gap-2.5">
               <Avatar className="size-7 shrink-0 border border-border">
-                <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                   {getInitials(emp.full_name)}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate font-medium text-foreground" title={emp.full_name}>
+              <div className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="max-w-full truncate font-medium text-foreground" title={emp.full_name}>
                   {emp.full_name}
                 </span>
                 {emp.employee_code && (
-                  <span
-                    className="truncate font-mono text-xs text-muted-foreground"
+                  <IssueKeyChip
+                    code={emp.employee_code}
+                    size="sm"
                     title={emp.employee_code}
-                  >
-                    {emp.employee_code}
-                  </span>
+                  />
                 )}
               </div>
             </div>
@@ -275,11 +276,7 @@ export default function ManagerDashboardPage() {
           const deptTitle = dept ? [dept.code, dept.name].filter(Boolean).join(' · ') : '-';
           return (
             <div className="flex min-w-0 items-center gap-1.5" title={deptTitle}>
-              {dept?.code && (
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                  {dept.code}
-                </span>
-              )}
+              {dept?.code && <IssueKeyChip code={dept.code} size="sm" />}
               <span className="truncate text-xs font-medium text-foreground">
                 {dept?.name || '-'}
               </span>
@@ -364,6 +361,7 @@ export default function ManagerDashboardPage() {
           return (
             <StatusBadge
               status={emp.is_overridden ? 'override' : emp.risk_category}
+              appearance={emp.is_overridden ? 'bold' : 'subtle'}
             />
           );
         },
@@ -373,86 +371,84 @@ export default function ManagerDashboardPage() {
   );
 
   return (
-    <AppShell title="Kondisi Kerja Tim" breadcrumb="Analitik">
+    <AppShell title="Kondisi Kerja Tim" breadcrumb="Analitik" hidePageHeader>
       <div className="flex flex-col gap-6">
-        {/* Top Greeting & Compact Filter Row (HRDashboard Home - V1) */}
-        <section className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-2xl font-bold tracking-[-0.025em] text-foreground">
-              Halo, {greetingName}
-            </h2>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                <Clock className="size-3.5 text-primary" />
-                <span>
-                  {formatDate(activeFiltersMeta.week_start)} s.d.{' '}
-                  {formatDate(activeFiltersMeta.week_end)}
-                </span>
+        {/* Top Greeting & Compact Jira Filter Row */}
+        <PageHeader
+          breadcrumbs={['WorkBalance', 'Analitik']}
+          title={`Halo, ${greetingName}`}
+          badge={
+            <span className="inline-flex h-6 items-center gap-1.5 rounded-[4px] border border-border bg-[var(--ds-surface-raised)] px-2 text-xs font-medium text-muted-foreground tabular-nums">
+              <Clock className="size-3.5 text-[var(--ds-icon-brand)]" aria-hidden="true" />
+              <span>
+                {formatDate(activeFiltersMeta.week_start)} s.d.{' '}
+                {formatDate(activeFiltersMeta.week_end)}
               </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={departmentFilter || ALL_VALUE}
-              onValueChange={(val) => setDepartmentFilter(val === ALL_VALUE ? '' : val)}
-            >
-              <SelectTrigger
-                id="mgr-dept-filter"
-                size="sm"
-                className="h-9 w-48 rounded-xl bg-card text-xs"
+            </span>
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={departmentFilter || ALL_VALUE}
+                onValueChange={(val) => setDepartmentFilter(val === ALL_VALUE ? '' : val)}
               >
-                <SelectValue placeholder="Semua Departemen" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value={ALL_VALUE}>Semua Departemen</SelectItem>
-                  {departments.map((dept) => (
-                    <SelectItem key={dept.id} value={String(dept.id)}>
-                      <span className="inline-flex items-center gap-2">
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {dept.code}
-                        </span>
-                        <span>{dept.name}</span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <MonthPicker
-              id="mgr-period-month"
-              size="sm"
-              value={periodMonth || activeFiltersMeta.period_month || ''}
-              onChange={setPeriodMonth}
-              clearable={Boolean(periodMonth)}
-              placeholder="Pilih bulan"
-              ariaLabel="Filter periode bulan"
-              className="w-44"
-            />
-
-            <AnimatePresence initial={false}>
-              {hasActiveFilters && (
-                <motion.div
-                  initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                  transition={{ duration: 0.14 }}
+                <SelectTrigger
+                  id="mgr-dept-filter"
+                  size="sm"
+                  className="h-8 w-48 rounded-[6px] text-xs"
                 >
-                  <Button variant="ghost" size="sm" onClick={resetFilters}>
-                    <RotateCcw data-icon="inline-start" />
-                    Reset
-                  </Button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </section>
+                  <SelectValue placeholder="Semua Departemen" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value={ALL_VALUE}>Semua Departemen</SelectItem>
+                    {departments.map((dept) => (
+                      <SelectItem key={dept.id} value={String(dept.id)}>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {dept.code}
+                          </span>
+                          <span>{dept.name}</span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
+              <MonthPicker
+                id="mgr-period-month"
+                size="sm"
+                value={periodMonth || activeFiltersMeta.period_month || ''}
+                onChange={setPeriodMonth}
+                clearable={Boolean(periodMonth)}
+                placeholder="Pilih bulan"
+                ariaLabel="Filter periode bulan"
+                className="w-44"
+              />
+
+              <AnimatePresence initial={false}>
+                {hasActiveFilters && (
+                  <motion.div
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                    transition={{ duration: 0.14 }}
+                  >
+                    <Button variant="ghost" size="sm" onClick={resetFilters}>
+                      <RotateCcw data-icon="inline-start" />
+                      Reset
+                    </Button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          }
+        />
 
         {/* Error State */}
         {errorMsg && (
-          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-danger-border bg-card p-5 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-4 rounded-[8px] border border-danger-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)] sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-danger" />
               <div className="flex flex-col gap-0.5">
@@ -471,10 +467,10 @@ export default function ManagerDashboardPage() {
         {/* Initial Loading Skeleton matching HeroBentoCard + 8/4 Split */}
         {loading && !dashboard && !errorMsg && (
           <div className="flex flex-col gap-6">
-            <Skeleton className="h-[340px] w-full rounded-2xl" />
+            <Skeleton className="h-[340px] w-full rounded-[8px]" />
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-              <Skeleton className="h-96 rounded-2xl xl:col-span-8" />
-              <Skeleton className="h-96 rounded-2xl xl:col-span-4" />
+              <Skeleton className="h-96 rounded-[8px] xl:col-span-8" />
+              <Skeleton className="h-96 rounded-[8px] xl:col-span-4" />
             </div>
           </div>
         )}
@@ -493,11 +489,11 @@ export default function ManagerDashboardPage() {
                 deptView === 'chart' && deptChartData.length > 0 ? (
                   <>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="size-2 rounded-full bg-[var(--chart-2)]" />
+                      <span className="size-2 rounded-full bg-[var(--ds-chart-green-bold)]" />
                       Decent Work
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="size-2 rounded-full bg-[var(--chart-3)]" />
+                      <span className="size-2 rounded-full bg-[var(--ds-chart-orange-bold)]" />
                       Workload Risk
                     </span>
                   </>
@@ -505,11 +501,11 @@ export default function ManagerDashboardPage() {
               }
               chartActions={
                 <Tabs value={deptView} onValueChange={setDeptView}>
-                  <TabsList className="h-8 rounded-xl">
-                    <TabsTrigger value="chart" className="rounded-lg px-2.5 text-xs">
+                  <TabsList className="h-8">
+                    <TabsTrigger value="chart" className="px-2.5 text-xs">
                       Grafik
                     </TabsTrigger>
-                    <TabsTrigger value="breakdown" className="rounded-lg px-2.5 text-xs">
+                    <TabsTrigger value="breakdown" className="px-2.5 text-xs">
                       Rincian ({departmentComparison.length})
                     </TabsTrigger>
                   </TabsList>
@@ -536,7 +532,7 @@ export default function ManagerDashboardPage() {
                       data={deptChartData}
                       margin={{ top: 10, right: 12, left: -14, bottom: 0 }}
                     >
-                      <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                      <CartesianGrid vertical={false} stroke="var(--ds-border)" strokeDasharray="3 3" />
                       <XAxis
                         dataKey="code"
                         tickLine={false}
@@ -553,18 +549,18 @@ export default function ManagerDashboardPage() {
                       <Bar
                         dataKey="decent_work_score"
                         fill="var(--color-decent_work_score)"
-                        radius={[8, 8, 0, 0]}
-                        maxBarSize={44}
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={40}
                         isAnimationActive={!prefersReducedMotion}
-                        animationDuration={220}
+                        animationDuration={200}
                       />
                       <Bar
                         dataKey="avg_workload_risk_score"
                         fill="var(--color-avg_workload_risk_score)"
-                        radius={[8, 8, 0, 0]}
-                        maxBarSize={44}
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={40}
                         isAnimationActive={!prefersReducedMotion}
-                        animationDuration={220}
+                        animationDuration={200}
                       />
                     </BarChart>
                   </ChartContainer>
@@ -574,7 +570,7 @@ export default function ManagerDashboardPage() {
                   Belum ada data departemen pada filter ini.
                 </p>
               ) : (
-                <div className="max-h-60 divide-y divide-border overflow-y-auto rounded-xl border border-border">
+                <div className="max-h-60 divide-y divide-border overflow-y-auto rounded-[6px] border border-border">
                   {departmentComparison.map((dept) => (
                     <div
                       key={dept.department_id}
@@ -582,9 +578,7 @@ export default function ManagerDashboardPage() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                            {dept.code}
-                          </span>
+                          <IssueKeyChip code={dept.code} size="sm" />
                           <TruncatedText
                             text={dept.name}
                             className="text-sm font-medium text-foreground"
@@ -623,7 +617,7 @@ export default function ManagerDashboardPage() {
                   emptyTitle="Tidak ada pegawai sesuai filter"
                   emptyDescription="Ubah pilihan risiko atau kata kunci pencarian."
                   actionsSlot={
-                    <Button variant="outline" size="sm" className="rounded-xl" asChild>
+                    <Button variant="outline" size="sm" className="h-8 rounded-[6px]" asChild>
                       <Link to={`${routePrefix}/workload-risk`}>
                         Matriks Risiko
                         <ArrowRight data-icon="inline-end" />
@@ -635,7 +629,7 @@ export default function ManagerDashboardPage() {
                       <SelectTrigger
                         id="mgr-risk-filter"
                         size="sm"
-                        className="h-9 w-40 rounded-xl bg-background text-xs"
+                        className="h-8 w-40 rounded-[6px] text-xs"
                       >
                         <SelectValue placeholder="Semua Risiko" />
                       </SelectTrigger>
@@ -654,9 +648,9 @@ export default function ManagerDashboardPage() {
 
               <div className="flex flex-col gap-6 xl:col-span-4">
                 {/* Decent Work Donut + 6 Dimensions Card */}
-                <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-6">
+                <div className="flex flex-col gap-5 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)]">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                    <h3 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                       Decent Work Score
                     </h3>
                     <span className="text-xs font-medium text-muted-foreground tabular-nums">
@@ -710,9 +704,9 @@ export default function ManagerDashboardPage() {
                 </div>
 
                 {/* Aggregated Survey Card (Strict NFR-02 Privacy: AVG & COUNT only) */}
-                <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6">
+                <div className="flex flex-col gap-4 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)]">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                    <h3 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                       Survei Agregat
                     </h3>
                     <Tooltip>
@@ -761,9 +755,9 @@ export default function ManagerDashboardPage() {
 
             {/* Band 3: Compact Actionable Row (Prioritas Tim & Masalah Kerja) */}
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card lg:col-span-7">
-                <div className="border-b border-border px-6 py-4">
-                  <h3 className="text-base font-bold tracking-[-0.02em] text-foreground">
+              <div className="flex flex-col overflow-hidden rounded-[8px] border border-border bg-[var(--ds-surface-raised)] shadow-[var(--ds-shadow-raised)] lg:col-span-7">
+                <div className="border-b border-border px-5 py-3.5">
+                  <h3 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                     Prioritas Tim
                   </h3>
                 </div>
@@ -775,12 +769,12 @@ export default function ManagerDashboardPage() {
                       <Link
                         key={item.id}
                         to={resolveContextualRoute(item.action_route)}
-                        className="group flex flex-col gap-1.5 px-6 py-4 transition-all duration-150 hover:bg-hover-surface hover:shadow-[inset_3px_0_0_var(--primary)]"
+                        className="group flex flex-col gap-1.5 px-5 py-3.5 transition-colors duration-150 hover:bg-hover-surface hover:shadow-[inset_3px_0_0_var(--ds-border-selected)]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <TruncatedText
                             text={item.title}
-                            className="text-sm font-semibold text-foreground group-hover:text-primary"
+                            className="text-sm font-semibold text-foreground group-hover:text-[var(--ds-link)]"
                           />
                           <StatusBadge tone={sev.tone} label={sev.label} />
                         </div>
@@ -790,7 +784,7 @@ export default function ManagerDashboardPage() {
                             text={item.description}
                             className="text-xs text-muted-foreground"
                           />
-                          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ds-link)]" />
                         </div>
                       </Link>
                     );
@@ -798,9 +792,9 @@ export default function ManagerDashboardPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card lg:col-span-5">
-                <div className="flex items-center justify-between gap-2 border-b border-border px-6 py-4">
-                  <h3 className="text-base font-bold tracking-[-0.02em] text-foreground">
+              <div className="flex flex-col overflow-hidden rounded-[8px] border border-border bg-[var(--ds-surface-raised)] shadow-[var(--ds-shadow-raised)] lg:col-span-5">
+                <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+                  <h3 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                     Masalah Kerja
                   </h3>
                   <span className="text-xs font-semibold text-success tabular-nums">
@@ -808,7 +802,7 @@ export default function ManagerDashboardPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 divide-x divide-border border-b border-border py-3.5 text-center">
+                <div className="grid grid-cols-3 divide-x divide-border border-b border-border py-3 text-center">
                   <div>
                     <p className="text-xs text-muted-foreground">Menunggu</p>
                     <p className="mt-0.5 text-base font-bold text-foreground tabular-nums">
@@ -841,7 +835,7 @@ export default function ManagerDashboardPage() {
                     issuesSummary.active_issues.map((issue) => (
                       <div
                         key={issue.id}
-                        className="flex flex-col gap-1 px-6 py-3.5 transition-colors hover:bg-hover-surface/70"
+                        className="flex flex-col gap-1 px-5 py-3 transition-colors hover:bg-hover-surface/70"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <TruncatedText
@@ -850,21 +844,22 @@ export default function ManagerDashboardPage() {
                           />
                           <StatusBadge status={issue.status} />
                         </div>
-                        <TruncatedText
-                          as="p"
-                          text={`${issue.reporter?.full_name || '-'} · ${issue.department?.code || '-'}`}
-                          className="text-xs text-muted-foreground"
-                        >
-                          {issue.reporter?.full_name || '-'} ·{' '}
-                          <span className="font-mono">{issue.department?.code || '-'}</span>
-                        </TruncatedText>
+                        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                          <TruncatedText
+                            text={issue.reporter?.full_name || '-'}
+                            className="truncate"
+                          />
+                          {issue.department?.code && (
+                            <IssueKeyChip code={issue.department.code} size="sm" />
+                          )}
+                        </div>
                       </div>
                     ))
                   )}
                 </div>
 
-                <div className="border-t border-border p-4">
-                  <Button variant="outline" size="sm" className="w-full rounded-xl" asChild>
+                <div className="border-t border-border p-3.5">
+                  <Button variant="outline" size="sm" className="w-full" asChild>
                     <Link to={`${routePrefix}/workplace-issues`}>
                       Kelola Masalah
                       <ArrowRight data-icon="inline-end" />
@@ -877,29 +872,98 @@ export default function ManagerDashboardPage() {
         )}
       </div>
 
-      {/* Employee 360 Workload Sub-Indicators Slide-Over Sheet */}
+      {/* Employee 360 Workload Sub-Indicators 2-Column Jira Issue Detail Drawer */}
       <FormSheet
         open={Boolean(selectedEmployee)}
         onOpenChange={(open) => !open && setSelectedEmployee(null)}
-        title="Rincian Sub-Indikator"
+        title="Rincian Sub-Indikator Beban Kerja"
         description={
           selectedEmployee
-            ? `${selectedEmployee.full_name} (${selectedEmployee.employee_code}) · ${
-                selectedEmployee.department?.name || '-'
-              }`
+            ? `${selectedEmployee.full_name} · ${selectedEmployee.department?.name || '-'}`
             : undefined
         }
-        size="md"
+        headerBadge={
+          selectedEmployee && (
+            <>
+              {selectedEmployee.employee_code && (
+                <IssueKeyChip code={selectedEmployee.employee_code} />
+              )}
+              <StatusBadge status={selectedEmployee.risk_category} />
+              {selectedEmployee.is_overridden && (
+                <StatusBadge status="override" appearance="bold" />
+              )}
+            </>
+          )
+        }
+        metaTitle="Detail Pegawai"
+        metaPanel={
+          selectedEmployee && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Pegawai</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedEmployee.full_name}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Departemen</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedEmployee.department?.name || '-'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jabatan</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedEmployee.position_title || '-'}
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Skor Akhir</dt>
+                <dd className="font-mono font-semibold text-foreground tabular-nums">
+                  {formatScore(selectedEmployee.final_score, 1)} / 100
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jam Mingguan</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatScore(selectedEmployee.weekly_hours_total, 1)} /{' '}
+                  {formatScore(selectedEmployee.normal_weekly_hours, 0)}j
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Total Lembur</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatScore(selectedEmployee.overtime_hours_total, 1)}j
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Tugas Aktif</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {selectedEmployee.active_assignments_count} tugas
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Tenggat Lewat</dt>
+                <dd
+                  className={
+                    selectedEmployee.overdue_assignments_count > 0
+                      ? 'font-semibold text-danger tabular-nums'
+                      : 'font-medium text-foreground tabular-nums'
+                  }
+                >
+                  {selectedEmployee.overdue_assignments_count} tugas
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         footer={
           <>
-            <Button
-              variant="outline"
-              className="rounded-xl"
-              onClick={() => setSelectedEmployee(null)}
-            >
+            <Button variant="outline" onClick={() => setSelectedEmployee(null)}>
               Tutup
             </Button>
-            <Button variant="cta" className="rounded-xl" asChild>
+            <Button variant="default" asChild>
               <Link to={`${routePrefix}/task-assignments`}>
                 Kelola Penugasan
                 <ArrowRight data-icon="inline-end" />
@@ -909,51 +973,31 @@ export default function ManagerDashboardPage() {
         }
       >
         {selectedEmployee && (
-          <div className="flex flex-col gap-6">
-            <div className="flex items-end justify-between gap-4">
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center justify-between gap-4 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-muted-foreground">Skor Workload Risk</span>
                 <div className="flex items-baseline gap-1.5">
                   <AnimatedNumber
                     value={Number(selectedEmployee.final_score || 0)}
                     decimals={1}
-                    className="text-3xl leading-none font-bold tracking-[-0.03em] text-foreground"
+                    className="text-3xl leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums"
                   />
                   <span className="text-xs text-muted-foreground">/ 100</span>
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-1.5">
-                <StatusBadge status={selectedEmployee.risk_category} />
-                {selectedEmployee.is_overridden && (
-                  <StatusBadge status="override" showDot={false} />
-                )}
-              </div>
+              <StatusBadge
+                status={selectedEmployee.is_overridden ? 'override' : selectedEmployee.risk_category}
+                appearance={selectedEmployee.is_overridden ? 'bold' : 'subtle'}
+              />
             </div>
-
-            <dl className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <dt className="text-muted-foreground">Jabatan</dt>
-                <dd className="mt-0.5 font-medium text-foreground">
-                  {selectedEmployee.position_title || '-'}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Tugas Aktif</dt>
-                <dd className="mt-0.5 font-medium text-foreground tabular-nums">
-                  {selectedEmployee.active_assignments_count} tugas (lewat{' '}
-                  {selectedEmployee.overdue_assignments_count})
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
 
             <div className="flex flex-col gap-4">
               {[
                 {
                   label: 'Waktu Kerja Mingguan',
                   score: selectedEmployee.weekly_hours_score,
-                  note: `${formatScore(selectedEmployee.weekly_hours_total, 1)}j aktual (sehat ≤ 40j · kritis ≥ 55j)`,
+                  note: `${formatScore(selectedEmployee.weekly_hours_total, 1)}j aktual (sehat <= 40j · kritis >= 55j)`,
                 },
                 {
                   label: 'Lembur',
@@ -977,7 +1021,7 @@ export default function ManagerDashboardPage() {
                 {
                   label: 'Tekanan Tenggat',
                   score: selectedEmployee.deadline_pressure_score,
-                  note: `${selectedEmployee.urgent_assignments_count} dari ${selectedEmployee.active_assignments_count} tugas aktif tenggat ≤ 7h`,
+                  note: `${selectedEmployee.urgent_assignments_count} dari ${selectedEmployee.active_assignments_count} tugas aktif tenggat <= 7h`,
                 },
               ].map((sub) => (
                 <div key={sub.label} className="flex flex-col gap-1.5">
@@ -996,12 +1040,12 @@ export default function ManagerDashboardPage() {
               ))}
             </div>
 
-            <Separator />
-
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              <strong className="font-medium text-foreground">Catatan: </strong>
-              {selectedEmployee.priority_reason}
-            </p>
+            {selectedEmployee.priority_reason && (
+              <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3 text-xs leading-relaxed text-muted-foreground">
+                <strong className="font-semibold text-foreground">Catatan: </strong>
+                {selectedEmployee.priority_reason}
+              </div>
+            )}
           </div>
         )}
       </FormSheet>

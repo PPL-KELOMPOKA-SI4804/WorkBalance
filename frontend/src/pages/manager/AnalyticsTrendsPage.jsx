@@ -32,6 +32,7 @@ import {
   DataTable,
   DepartmentComparisonBarChart,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   MonthPicker,
   PerformanceLineChart,
@@ -161,11 +162,7 @@ export default function AnalyticsTrendsPage() {
           const label = item.code ? `${item.code} · ${item.name}` : item.name;
           return (
             <div className="flex min-w-0 items-center gap-2" title={label}>
-              {item.code && (
-                <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-                  {item.code}
-                </Badge>
-              )}
+              {item.code && <IssueKeyChip code={item.code} size="sm" />}
               <span className="min-w-0 truncate text-xs font-medium text-foreground">
                 {item.name || '-'}
               </span>
@@ -305,8 +302,8 @@ export default function AnalyticsTrendsPage() {
     >
       <div className="flex flex-col gap-6">
         {/* Filter Toolbar */}
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-3.5 shadow-[var(--ds-shadow-raised)]">
+          <div className="flex flex-wrap items-center gap-2">
             <Select
               name="filter_department_id"
               value={departmentFilter || ALL_VALUE}
@@ -316,7 +313,7 @@ export default function AnalyticsTrendsPage() {
                 id="trends-filter-department"
                 size="sm"
                 aria-label="Filter Departemen"
-                className="h-9 w-48 rounded-xl bg-background text-xs"
+                className="h-8 w-48 rounded-[6px] text-xs"
               >
                 <SelectValue placeholder="Semua Departemen" />
               </SelectTrigger>
@@ -350,7 +347,7 @@ export default function AnalyticsTrendsPage() {
                 id="trends-filter-months"
                 size="sm"
                 aria-label="Rentang Bulan"
-                className="h-9 w-40 rounded-xl bg-background text-xs"
+                className="h-8 w-40 rounded-[6px] text-xs"
               >
                 <SelectValue placeholder="Rentang Bulan" />
               </SelectTrigger>
@@ -400,7 +397,6 @@ export default function AnalyticsTrendsPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="rounded-xl"
                     onClick={resetFilters}
                   >
                     <RotateCcw className="size-4" data-icon="inline-start" />
@@ -427,7 +423,7 @@ export default function AnalyticsTrendsPage() {
         {errorMsg && !loading && (
           <div
             role="alert"
-            className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-danger-border bg-danger-subtle p-5 sm:flex-row sm:items-center"
+            className="flex flex-col items-start justify-between gap-4 rounded-[8px] border border-danger-border bg-danger-subtle p-5 sm:flex-row sm:items-center"
           >
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-danger" />
@@ -438,7 +434,7 @@ export default function AnalyticsTrendsPage() {
                 <p className="mt-0.5 text-xs text-muted-foreground">{errorMsg}</p>
               </div>
             </div>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={loadTrends}>
+            <Button variant="outline" size="sm" onClick={loadTrends}>
               <RotateCcw className="size-4" data-icon="inline-start" />
               Coba Lagi
             </Button>
@@ -449,7 +445,7 @@ export default function AnalyticsTrendsPage() {
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -497,16 +493,16 @@ export default function AnalyticsTrendsPage() {
         {/* Row 2: Multi-Period Trend Chart + Department Comparison Bar Chart */}
         {loading ? (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <Skeleton className="h-80 rounded-2xl xl:col-span-7" />
-            <Skeleton className="h-80 rounded-2xl xl:col-span-5" />
+            <Skeleton className="h-80 rounded-[8px] xl:col-span-7" />
+            <Skeleton className="h-80 rounded-[8px] xl:col-span-5" />
           </div>
         ) : (
           <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             {/* Left 7 Cols: Time-Series Line/Area Chart */}
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 xl:col-span-7">
+            <div className="flex flex-col gap-4 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)] xl:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                  <h2 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                     {granularity === 'weekly'
                       ? 'Tren Mingguan Workload Risk & Sub-Indikator'
                       : 'Tren Bulanan Decent Work vs Workload Risk'}
@@ -524,22 +520,22 @@ export default function AnalyticsTrendsPage() {
                   {granularity === 'weekly' ? (
                     <>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="size-2 rounded-full bg-info-solid" />
+                        <span className="size-2 rounded-full bg-[var(--ds-chart-brand)]" />
                         Workload Risk
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="size-2 rounded-full bg-warning-solid" />
+                        <span className="size-2 rounded-full bg-[var(--ds-chart-orange-bold)]" />
                         Jam Kerja &amp; Lembur
                       </span>
                     </>
                   ) : (
                     <>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="size-2 rounded-full bg-success-solid" />
+                        <span className="size-2 rounded-full bg-[var(--ds-chart-green-bold)]" />
                         Decent Work Score
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="size-2 rounded-full bg-warning-solid" />
+                        <span className="size-2 rounded-full bg-[var(--ds-chart-orange-bold)]" />
                         Workload Risk
                       </span>
                     </>
@@ -558,22 +554,22 @@ export default function AnalyticsTrendsPage() {
                       {
                         key: 'avg_workload_risk_score',
                         label: 'Workload Risk',
-                        color: 'var(--chart-1)',
+                        color: 'var(--ds-chart-brand)',
                       },
                       {
                         key: 'avg_weekly_hours_score',
                         label: 'Skor Jam Kerja',
-                        color: 'var(--chart-3)',
+                        color: 'var(--ds-chart-orange-bold)',
                       },
                       {
                         key: 'avg_overtime_score',
                         label: 'Skor Lembur',
-                        color: 'var(--chart-5)',
+                        color: 'var(--ds-chart-red-bold)',
                       },
                     ]}
                   />
                 ) : (
-                  <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/30 p-6 text-center">
+                  <div className="flex h-64 flex-col items-center justify-center rounded-[6px] border border-dashed border-border bg-[var(--ds-surface-sunken)] p-6 text-center">
                     <Activity className="size-6 text-muted-foreground" />
                     <p className="mt-2 text-sm font-medium text-foreground">
                       Belum ada snapshot mingguan pada rentang periode ini
@@ -593,27 +589,27 @@ export default function AnalyticsTrendsPage() {
                     {
                       key: 'decent_work_score',
                       label: 'Decent Work Score',
-                      color: 'var(--chart-2)',
+                      color: 'var(--ds-chart-green-bold)',
                     },
                     {
                       key: 'avg_workload_risk_score',
                       label: 'Workload Risk',
-                      color: 'var(--chart-3)',
+                      color: 'var(--ds-chart-orange-bold)',
                     },
                   ]}
                 />
               ) : (
-                <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-muted/30 text-xs text-muted-foreground">
+                <div className="flex h-64 items-center justify-center rounded-[6px] border border-dashed border-border bg-[var(--ds-surface-sunken)] text-xs text-muted-foreground">
                   Tidak ada data tren bulanan untuk ditampilkan.
                 </div>
               )}
             </div>
 
             {/* Right 5 Cols: Department Previous vs Latest Comparison */}
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 xl:col-span-5">
+            <div className="flex flex-col gap-4 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)] xl:col-span-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                  <h2 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                     Perbandingan Antar-Departemen
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
@@ -624,11 +620,11 @@ export default function AnalyticsTrendsPage() {
 
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-muted-foreground" />
+                    <span className="size-2 rounded-full bg-[var(--ds-chart-purple-bold)]" />
                     Sebelumnya
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-success-solid" />
+                    <span className="size-2 rounded-full bg-[var(--ds-chart-green-bold)]" />
                     Terbaru
                   </span>
                 </div>
@@ -653,7 +649,7 @@ export default function AnalyticsTrendsPage() {
                   heightClass="h-64"
                 />
               ) : (
-                <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-muted/30 text-xs text-muted-foreground">
+                <div className="flex h-64 items-center justify-center rounded-[6px] border border-dashed border-border bg-[var(--ds-surface-sunken)] text-xs text-muted-foreground">
                   Belum ada departemen aktif untuk dibandingkan.
                 </div>
               )}
@@ -676,7 +672,7 @@ export default function AnalyticsTrendsPage() {
           emptyDescription="Pilih rentang periode lain atau reset filter untuk melihat perbandingan departemen."
           emptyAction={
             hasActiveFilters ? (
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={resetFilters}>
+              <Button variant="outline" size="sm" onClick={resetFilters}>
                 <RotateCcw className="size-4" data-icon="inline-start" />
                 Reset Filter
               </Button>
@@ -685,78 +681,97 @@ export default function AnalyticsTrendsPage() {
         />
       </div>
 
-      {/* Detail Slide-Over Sheet: 6 Dimensions Breakdown */}
+      {/* 2-Column Jira Issue Detail Drawer: 6 Dimensions Breakdown */}
       <FormSheet
         open={Boolean(selectedDeptRow)}
         onOpenChange={(open) => {
           if (!open) setSelectedDeptRow(null);
         }}
-        title={
-          selectedDeptRow
-            ? `${selectedDeptRow.code} · ${selectedDeptRow.name}`
-            : 'Rincian Dimensi Departemen'
-        }
+        title={selectedDeptRow ? selectedDeptRow.name : 'Rincian Dimensi Departemen'}
         description={
           summary.latest_period
             ? `Rincian 6 dimensi Decent Work pada ${formatMonth(summary.latest_period)}`
             : undefined
         }
-        size="md"
-        footer={
-          <Button
-            variant="outline"
-            className="rounded-xl"
-            onClick={() => setSelectedDeptRow(null)}
-          >
-            Tutup
-          </Button>
-        }
-      >
-        {selectedDeptRow && (
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-wrap items-center gap-2">
+        headerBadge={
+          selectedDeptRow && (
+            <>
+              {selectedDeptRow.code && <IssueKeyChip code={selectedDeptRow.code} />}
               <StatusBadge status={selectedDeptRow.status_category} />
               <StatusBadge status={selectedDeptRow.trend_direction} />
-              <StatusBadge status={selectedDeptRow.risk_category} />
-            </div>
-
-            <dl className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/40 p-4">
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Decent Work Score</dt>
-                <dd className="flex items-center gap-2 text-lg font-bold text-foreground tabular-nums">
+            </>
+          )
+        }
+        metaTitle="Ringkasan Unit"
+        metaPanel={
+          selectedDeptRow && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Departemen</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedDeptRow.name}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Pegawai Aktif</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {selectedDeptRow.active_employees_count ?? 0} aktif
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Decent Work</dt>
+                <dd className="flex items-center gap-1.5 font-semibold text-foreground tabular-nums">
                   <span>{Number(selectedDeptRow.latest_decent_work_score || 0).toFixed(1)}</span>
                   <span
-                    className={`inline-flex items-center gap-0.5 text-xs font-semibold ${
+                    className={`inline-flex items-center gap-0.5 text-[11px] font-semibold ${
                       Number(selectedDeptRow.decent_work_delta || 0) >= 0
                         ? 'text-success'
                         : 'text-danger'
                     }`}
                   >
                     {Number(selectedDeptRow.decent_work_delta || 0) >= 0 ? (
-                      <TrendingUp className="size-3.5" />
+                      <TrendingUp className="size-3" />
                     ) : (
-                      <TrendingDown className="size-3.5" />
+                      <TrendingDown className="size-3" />
                     )}
                     {formatDelta(selectedDeptRow.decent_work_delta)}
                   </span>
                 </dd>
               </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Workload Risk Rata-Rata</dt>
-                <dd className="flex items-center gap-2 text-lg font-bold text-foreground tabular-nums">
-                  <span>{Number(selectedDeptRow.latest_workload_risk || 0).toFixed(1)}</span>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    ({formatDelta(selectedDeptRow.workload_risk_delta)})
-                  </span>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Workload Risk</dt>
+                <dd className="font-semibold text-foreground tabular-nums">
+                  {Number(selectedDeptRow.latest_workload_risk || 0).toFixed(1)} (
+                  {formatDelta(selectedDeptRow.workload_risk_delta)})
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Risiko Tinggi / Override</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {selectedDeptRow.high_risk_employees_count ?? 0} tinggi ·{' '}
+                  {selectedDeptRow.overridden_employees_count ?? 0} PP 35
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kategori Risiko</dt>
+                <dd>
+                  <StatusBadge status={selectedDeptRow.risk_category} />
                 </dd>
               </div>
             </dl>
-
-            <Separator />
-
+          )
+        }
+        footer={
+          <Button variant="outline" onClick={() => setSelectedDeptRow(null)}>
+            Tutup
+          </Button>
+        }
+      >
+        {selectedDeptRow && (
+          <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-4">
-              <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <h4 className="text-[11px] font-bold tracking-[0.04em] text-[var(--ds-text-subtlest)] uppercase">
                 Komposisi 6 Dimensi Decent Work
               </h4>
 
@@ -776,9 +791,7 @@ export default function AnalyticsTrendsPage() {
               })}
             </div>
 
-            <Separator />
-
-            <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+            <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-foreground">
                   Ringkasan Kategori Periode Terbaru
