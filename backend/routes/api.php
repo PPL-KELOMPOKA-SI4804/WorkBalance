@@ -7,8 +7,10 @@ use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmployeeCompetencyController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmploymentTypeController;
+use App\Http\Controllers\Api\V1\ImprovementActionController;
 use App\Http\Controllers\Api\V1\ManagerDashboardController;
 use App\Http\Controllers\Api\V1\PositionController;
+use App\Http\Controllers\Api\V1\RecommendationController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SafetyIncidentController;
 use App\Http\Controllers\Api\V1\SurveyController;
@@ -184,6 +186,20 @@ Route::prefix('v1')->group(function () {
         Route::middleware(['survey.privacy', 'role:admin,manager'])->group(function () {
             Route::get('/reports/work-condition', [ReportController::class, 'index']);
             Route::post('/reports/work-condition', [ReportController::class, 'generate']);
+        });
+
+        // Rule-Based Recommendations & Improvement Action Audit Monitoring (PBI-18: FR-20 & FR-21)
+        Route::middleware(['survey.privacy', 'role:admin,manager'])->group(function () {
+            Route::get('/recommendations', [RecommendationController::class, 'index']);
+            Route::post('/recommendations', [RecommendationController::class, 'generate']);
+        });
+
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('/improvement-actions', [ImprovementActionController::class, 'index']);
+            Route::post('/improvement-actions', [ImprovementActionController::class, 'store']);
+            Route::get('/improvement-actions/{improvementAction}', [ImprovementActionController::class, 'show']);
+            Route::put('/improvement-actions/{improvementAction}', [ImprovementActionController::class, 'update']);
+            Route::delete('/improvement-actions/{improvementAction}', [ImprovementActionController::class, 'destroy']);
         });
     });
 });
