@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Employee;
 use App\Models\EmploymentType;
 use App\Models\UserAccount;
+use App\Services\Concerns\FiltersSearchableColumns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -12,6 +13,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class EmployeeService
 {
+    use FiltersSearchableColumns;
+
     /**
      * Load complete profile details for a single employee without N+1 queries.
      */
@@ -31,14 +34,12 @@ class EmployeeService
         $query = Employee::query()
             ->with(['userAccount', 'department', 'position', 'employmentType']);
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('full_name', 'like', "%{$search}%")
-                    ->orWhere('employee_code', 'like', "%{$search}%")
-                    ->orWhereHas('userAccount', fn ($uq) => $uq->where('email', 'like', "%{$search}%"));
-            });
-        }
+        $this->applySearchFilter(
+            $query,
+            $filters['search'] ?? null,
+            ['full_name', 'employee_code'],
+            ['userAccount' => ['email']]
+        );
 
         if (! empty($filters['department_id'])) {
             $query->where('department_id', (int) $filters['department_id']);

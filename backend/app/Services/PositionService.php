@@ -3,12 +3,15 @@
 namespace App\Services;
 
 use App\Models\Position;
+use App\Services\Concerns\FiltersSearchableColumns;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class PositionService
 {
+    use FiltersSearchableColumns;
+
     /**
      * Retrieve positions with linked employee counts and optional filtering.
      *
@@ -19,14 +22,11 @@ class PositionService
     {
         $query = Position::query()->withCount($this->positionCounts());
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('level', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
+        $this->applySearchFilter(
+            $query,
+            $filters['search'] ?? null,
+            ['title', 'level', 'description']
+        );
 
         if (! empty($filters['level'])) {
             $query->where('level', trim((string) $filters['level']));

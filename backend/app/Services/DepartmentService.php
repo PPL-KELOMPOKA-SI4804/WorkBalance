@@ -3,12 +3,15 @@
 namespace App\Services;
 
 use App\Models\Department;
+use App\Services\Concerns\FiltersSearchableColumns;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class DepartmentService
 {
+    use FiltersSearchableColumns;
+
     /**
      * Retrieve departments with manager details and related entity counts.
      *
@@ -21,18 +24,12 @@ class DepartmentService
             ->with(['manager.position'])
             ->withCount($this->departmentCounts());
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhereHas('manager', function ($mq) use ($search) {
-                        $mq->where('full_name', 'like', "%{$search}%")
-                            ->orWhere('employee_code', 'like', "%{$search}%");
-                    });
-            });
-        }
+        $this->applySearchFilter(
+            $query,
+            $filters['search'] ?? null,
+            ['name', 'code', 'description'],
+            ['manager' => ['full_name', 'employee_code']]
+        );
 
         if (! empty($filters['has_manager'])) {
             if ($filters['has_manager'] === 'with_manager') {

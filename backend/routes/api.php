@@ -11,8 +11,8 @@ use App\Http\Controllers\Api\V1\TaskAssignmentController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\TrainingController;
 use App\Http\Controllers\Api\V1\TrainingParticipationController;
-use App\Http\Controllers\Api\V1\WorkLogController;
 use App\Http\Controllers\Api\V1\WorkloadRiskController;
+use App\Http\Controllers\Api\V1\WorkLogController;
 use App\Http\Controllers\Api\V1\WorkplaceIssueController;
 use Illuminate\Support\Facades\Route;
 
