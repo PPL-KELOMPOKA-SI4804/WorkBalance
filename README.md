@@ -162,11 +162,9 @@ ERD terdiri atas 24 entitas dalam lima kelompok.
 
 Prasyarat: PHP dan Composer, Node.js dan npm, MySQL, Git.
 
-<!-- Sesuaikan nama folder dengan struktur repo yang sebenarnya. -->
-
 ```bash
 git clone <url-repo>
-cd workbalance
+cd WorkBalance
 
 # backend
 cd backend
@@ -174,19 +172,26 @@ composer install
 cp .env.example .env
 php artisan key:generate
 # isi koneksi MySQL di .env (variabel DB_*)
+# APP_TIMEZONE bawaan Asia/Jakarta agar "hari ini" sesuai WIB
 php artisan migrate --seed
 php artisan serve
 
-# frontend (terminal lain)
-cd frontend
+# frontend (terminal lain, dari root repo)
+cd ../frontend
 npm install
 npm run dev
 ```
 
-Menjalankan pengujian backend:
+Menjalankan pengujian backend (dari folder `backend`, memakai SQLite in-memory sehingga tidak menyentuh database MySQL):
 
 ```bash
 php artisan test
+```
+
+Memeriksa build frontend (dari folder `frontend`):
+
+```bash
+npm run build
 ```
 
 ## Product backlog
