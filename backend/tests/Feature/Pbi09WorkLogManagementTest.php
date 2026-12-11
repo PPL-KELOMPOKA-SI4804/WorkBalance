@@ -349,4 +349,32 @@ class Pbi09WorkLogManagementTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_work_log_cannot_be_recorded_or_moved_to_a_future_date(): void
+    {
+        $token = $this->issueJwt($this->employee1);
+        $tomorrow = now()->addDay()->toDateString();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/work-logs', [
+                'work_date' => $tomorrow,
+                'hours_spent' => 2,
+                'activity_description' => 'Mencatat pekerjaan untuk hari esok harus ditolak.',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('status', 'error')
+            ->assertJsonPath('data.errors.work_date.0', 'Tanggal kerja tidak boleh melebihi hari ini.');
+
+        $ownLog = WorkLog::where('employee_id', $this->employee1->employee->id)->firstOrFail();
+
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$ownLog->id}", [
+                'work_date' => $tomorrow,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['data' => ['errors' => ['work_date']]]);
+
+        $this->assertNotSame($tomorrow, $ownLog->fresh()->work_date->format('Y-m-d'));
+    }
+
 }
