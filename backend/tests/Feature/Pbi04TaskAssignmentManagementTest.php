@@ -364,4 +364,63 @@ class Pbi04TaskAssignmentManagementTest extends TestCase
         $this->getJson('/api/v1/task-assignments')->assertUnauthorized();
         $this->postJson('/api/v1/task-assignments', [])->assertUnauthorized();
     }
+
+    public function test_deadline_before_assignment_date_is_rejected_but_same_day_is_allowed(): void
+    {
+        $token = $this->issueJwt($this->manager);
+        $managerEmployee = Employee::where('employee_code', 'EMP-002')->firstOrFail();
+        $emp5 = Employee::where('employee_code', 'EMP-005')->firstOrFail();
+        $hrdDept = Department::where('code', 'HRD')->firstOrFail();
+
+        $task = Task::create([
+            'department_id' => $hrdDept->id,
+            'created_by' => $managerEmployee->id,
+            'title' => 'Rekap Evaluasi Program Mentoring',
+            'estimated_hours' => 5,
+            'priority' => 'medium',
+            'due_date' => now()->addDays(7)->toDateString(),
+            'status' => 'open',
+        ]);
+
+        // Deadline earlier than the assignment date must be rejected
+        $this->withToken($token)
+            ->postJson('/api/v1/task-assignments', [
+                'task_id' => $task->id,
+                'employee_id' => $emp5->id,
+                'assigned_at' => now()->toDateTimeString(),
+                'deadline' => now()->subDay()->toDateString(),
+            ])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->assertDatabaseMissing('task_assignments', [
+            'task_id' => $task->id,
+            'employee_id' => $emp5->id,
+        ]);
+
+        // A deadline on the same day as a timestamped assignment is still valid
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/task-assignments', [
+                'task_id' => $task->id,
+                'employee_id' => $emp5->id,
+                'assigned_at' => now()->setTime(15, 30)->toDateTimeString(),
+                'deadline' => now()->toDateString(),
+            ])
+            ->assertCreated()
+            ->json('data');
+
+        // Moving the deadline before the assignment date on update must be rejected too
+        $this->withToken($token)
+            ->putJson("/api/v1/task-assignments/{$created['id']}", [
+                'deadline' => now()->subDays(2)->toDateString(),
+            ])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->assertSame(
+            now()->toDateString(),
+            TaskAssignment::findOrFail($created['id'])->deadline->format('Y-m-d')
+        );
+    }
+
 }
