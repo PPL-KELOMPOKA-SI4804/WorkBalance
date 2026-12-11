@@ -14,10 +14,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials, ROLE_LABELS, ROLE_TONES } from '@/lib/navigation';
 import { extractApiError } from '@/services/api';
+import { departmentService } from '@/services/departmentService';
 import { employeeService } from '@/services/employeeService';
+import { positionService } from '@/services/positionService';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -97,9 +100,11 @@ export default function EmployeesPage({ readOnly = false }) {
 
   // Filters
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [statusFilter, setStatusFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [typeSearch, setTypeSearch] = useState('');
 
   // Detail FormSheet State
   const [detailEmployee, setDetailEmployee] = useState(null);
@@ -110,6 +115,7 @@ export default function EmployeesPage({ readOnly = false }) {
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [employeeForm, setEmployeeForm] = useState(emptyEmployeeForm([], [], []));
   const [employeeFormError, setEmployeeFormError] = useState('');
+  const [employeeFieldErrors, setEmployeeFieldErrors] = useState({});
   const [employeeSubmitting, setEmployeeSubmitting] = useState(false);
 
   // Delete Employee ConfirmDialog State
@@ -121,6 +127,7 @@ export default function EmployeesPage({ readOnly = false }) {
   const [editingType, setEditingType] = useState(null);
   const [typeForm, setTypeForm] = useState(emptyTypeForm());
   const [typeFormError, setTypeFormError] = useState('');
+  const [typeFieldErrors, setTypeFieldErrors] = useState({});
   const [typeSubmitting, setTypeSubmitting] = useState(false);
 
   // Delete Employment Type ConfirmDialog State
@@ -134,14 +141,14 @@ export default function EmployeesPage({ readOnly = false }) {
     try {
       const [empRes, typesRes, deptRes, posRes] = await Promise.all([
         employeeService.getEmployees({
-          search,
+          search: debouncedSearch,
           status: statusFilter,
           department_id: departmentFilter,
           employment_type_id: typeFilter,
         }),
         employeeService.getEmploymentTypes(),
-        employeeService.getDepartments(),
-        employeeService.getPositions(),
+        departmentService.getDepartments(),
+        positionService.getPositions(),
       ]);
 
       setEmployees(empRes.employees || []);
@@ -162,7 +169,7 @@ export default function EmployeesPage({ readOnly = false }) {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, departmentFilter, typeFilter]);
+  }, [debouncedSearch, statusFilter, departmentFilter, typeFilter]);
 
   useEffect(() => {
     loadAllData();
@@ -187,6 +194,7 @@ export default function EmployeesPage({ readOnly = false }) {
     setEditingEmployee(null);
     setEmployeeForm(emptyEmployeeForm(departments, positions, employmentTypes));
     setEmployeeFormError('');
+    setEmployeeFieldErrors({});
     setEmployeeSheetOpen(true);
   }, [departments, positions, employmentTypes]);
 
@@ -205,33 +213,72 @@ export default function EmployeesPage({ readOnly = false }) {
       status: emp.status || 'active',
     });
     setEmployeeFormError('');
+    setEmployeeFieldErrors({});
     setEmployeeSheetOpen(true);
   }, []);
+
+  const updateEmployeeField = (field, value) => {
+    setEmployeeForm((prev) => ({ ...prev, [field]: value }));
+    setEmployeeFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleEmployeeSubmit = async (e) => {
     e.preventDefault();
     setEmployeeFormError('');
 
-    if (
-      !employeeForm.department_id ||
-      !employeeForm.position_id ||
-      !employeeForm.employment_type_id
-    ) {
-      setEmployeeFormError('Departemen, jabatan, dan jenis kepegawaian wajib dipilih.');
-      return;
+    const nextFieldErrors = {};
+    const trimmedCode = employeeForm.employee_code.trim();
+    const trimmedName = employeeForm.full_name.trim();
+    const trimmedEmail = employeeForm.email.trim();
+    const trimmedPassword = employeeForm.password.trim();
+    const requiresPassword =
+      Boolean(trimmedEmail) && (!editingEmployee || !editingEmployee.user_account?.id);
+
+    if (!trimmedCode) {
+      nextFieldErrors.employee_code = 'Kode pegawai wajib diisi.';
+    }
+    if (!trimmedName) {
+      nextFieldErrors.full_name = 'Nama lengkap wajib diisi.';
+    }
+    if (!employeeForm.department_id) {
+      nextFieldErrors.department_id = 'Departemen wajib dipilih.';
+    }
+    if (!employeeForm.position_id) {
+      nextFieldErrors.position_id = 'Jabatan / posisi wajib dipilih.';
+    }
+    if (!employeeForm.employment_type_id) {
+      nextFieldErrors.employment_type_id = 'Jenis kepegawaian wajib dipilih.';
     }
 
     const joinDate = toApiDate(employeeForm.join_date);
     if (!joinDate) {
-      setEmployeeFormError('Tanggal bergabung wajib dipilih.');
+      nextFieldErrors.join_date = 'Tanggal bergabung wajib dipilih.';
+    }
+
+    if (requiresPassword && !trimmedPassword) {
+      nextFieldErrors.password =
+        'Kata sandi minimal 8 karakter wajib diisi saat membuat akun login baru.';
+    } else if (trimmedPassword && trimmedPassword.length < 8) {
+      nextFieldErrors.password = 'Kata sandi minimal 8 karakter.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setEmployeeFieldErrors(nextFieldErrors);
+      setEmployeeFormError('Periksa kembali isian formulir yang ditandai.');
       return;
     }
 
+    setEmployeeFieldErrors({});
     setEmployeeSubmitting(true);
 
     const payload = {
-      employee_code: employeeForm.employee_code.trim(),
-      full_name: employeeForm.full_name.trim(),
+      employee_code: trimmedCode,
+      full_name: trimmedName,
       department_id: Number(employeeForm.department_id),
       position_id: Number(employeeForm.position_id),
       employment_type_id: Number(employeeForm.employment_type_id),
@@ -240,12 +287,12 @@ export default function EmployeesPage({ readOnly = false }) {
       role: employeeForm.role,
     };
 
-    if (employeeForm.email.trim()) {
-      payload.email = employeeForm.email.trim();
+    if (trimmedEmail) {
+      payload.email = trimmedEmail;
     }
 
-    if (employeeForm.password.trim()) {
-      payload.password = employeeForm.password.trim();
+    if (trimmedPassword) {
+      payload.password = trimmedPassword;
     }
 
     try {
@@ -259,7 +306,9 @@ export default function EmployeesPage({ readOnly = false }) {
       setEmployeeSheetOpen(false);
       await loadAllData();
     } catch (err) {
-      setEmployeeFormError(extractApiError(err, 'Gagal menyimpan data pegawai.').message);
+      const apiErr = extractApiError(err, 'Gagal menyimpan data pegawai.');
+      setEmployeeFormError(apiErr.message);
+      setEmployeeFieldErrors(apiErr.errors || {});
     } finally {
       setEmployeeSubmitting(false);
     }
@@ -289,6 +338,7 @@ export default function EmployeesPage({ readOnly = false }) {
     setEditingType(null);
     setTypeForm(emptyTypeForm());
     setTypeFormError('');
+    setTypeFieldErrors({});
     setTypeSheetOpen(true);
   }, []);
 
@@ -300,18 +350,48 @@ export default function EmployeesPage({ readOnly = false }) {
       normal_weekly_hours: String(typeItem.normal_weekly_hours || 40),
     });
     setTypeFormError('');
+    setTypeFieldErrors({});
     setTypeSheetOpen(true);
   }, []);
 
+  const updateTypeField = (field, value) => {
+    setTypeForm((prev) => ({ ...prev, [field]: value }));
+    setTypeFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleTypeSubmit = async (e) => {
     e.preventDefault();
-    setTypeSubmitting(true);
     setTypeFormError('');
 
+    const nextFieldErrors = {};
+    const trimmedName = typeForm.name.trim();
+    const weeklyHours = Number(typeForm.normal_weekly_hours);
+
+    if (!trimmedName) {
+      nextFieldErrors.name = 'Nama jenis kepegawaian wajib diisi.';
+    }
+    if (!Number.isFinite(weeklyHours) || weeklyHours < 1 || weeklyHours > 80) {
+      nextFieldErrors.normal_weekly_hours = 'Jam normal mingguan harus antara 1 hingga 80 jam.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setTypeFieldErrors(nextFieldErrors);
+      setTypeFormError('Periksa kembali isian formulir yang ditandai.');
+      return;
+    }
+
+    setTypeFieldErrors({});
+    setTypeSubmitting(true);
+
     const payload = {
-      name: typeForm.name.trim(),
+      name: trimmedName,
       work_days_per_week: Number(typeForm.work_days_per_week),
-      normal_weekly_hours: Number(typeForm.normal_weekly_hours),
+      normal_weekly_hours: weeklyHours,
     };
 
     try {
@@ -325,7 +405,9 @@ export default function EmployeesPage({ readOnly = false }) {
       setTypeSheetOpen(false);
       await loadAllData();
     } catch (err) {
-      setTypeFormError(extractApiError(err, 'Gagal menyimpan jenis kepegawaian.').message);
+      const apiErr = extractApiError(err, 'Gagal menyimpan jenis kepegawaian.');
+      setTypeFormError(apiErr.message);
+      setTypeFieldErrors(apiErr.errors || {});
     } finally {
       setTypeSubmitting(false);
     }
@@ -970,23 +1052,46 @@ export default function EmployeesPage({ readOnly = false }) {
               error={errorMsg}
               onRetry={loadAllData}
               searchable
+              searchValue={typeSearch}
+              onSearchChange={setTypeSearch}
               searchPlaceholder="Cari jenis kepegawaian..."
               pageSize={10}
               onRowClick={(typeItem) => setDetailType(typeItem)}
-              emptyTitle="Belum ada jenis kepegawaian"
-              emptyDescription="Tambahkan kategori hubungan kerja untuk menetapkan standar hari dan jam kerja normal."
+              emptyTitle={
+                typeSearch.trim()
+                  ? 'Tidak ada jenis kepegawaian yang sesuai pencarian'
+                  : 'Belum ada jenis kepegawaian'
+              }
+              emptyDescription={
+                typeSearch.trim()
+                  ? 'Coba ubah kata kunci pencarian atau setel ulang pencarian.'
+                  : 'Tambahkan kategori hubungan kerja untuk menetapkan standar hari dan jam kerja normal.'
+              }
               emptyAction={
-                !readOnly ? (
-                  <Button
-                    variant="cta"
-                    size="sm"
-                    onClick={openCreateTypeSheet}
-                    className="h-9 rounded-xl px-3.5"
-                  >
-                    <Plus data-icon="inline-start" className="size-4" />
-                    Tambah Jenis Kepegawaian
-                  </Button>
-                ) : undefined
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {typeSearch.trim() && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setTypeSearch('')}
+                      className="h-9 rounded-xl"
+                    >
+                      <RotateCcw data-icon="inline-start" className="size-4" />
+                      Setel Ulang Pencarian
+                    </Button>
+                  )}
+                  {!readOnly && (
+                    <Button
+                      variant="cta"
+                      size="sm"
+                      onClick={openCreateTypeSheet}
+                      className="h-9 rounded-xl px-3.5"
+                    >
+                      <Plus data-icon="inline-start" className="size-4" />
+                      Tambah Jenis Kepegawaian
+                    </Button>
+                  )}
+                </div>
               }
               actionsSlot={
                 !readOnly ? (
@@ -1281,12 +1386,19 @@ export default function EmployeesPage({ readOnly = false }) {
                   type="text"
                   required
                   value={employeeForm.employee_code}
-                  onChange={(e) =>
-                    setEmployeeForm({ ...employeeForm, employee_code: e.target.value })
-                  }
+                  onChange={(e) => updateEmployeeField('employee_code', e.target.value)}
                   placeholder="EMP-006"
+                  aria-invalid={Boolean(employeeFieldErrors.employee_code)}
+                  aria-describedby={
+                    employeeFieldErrors.employee_code ? 'emp-code-error' : undefined
+                  }
                   className="h-10 rounded-xl bg-background tabular-nums"
                 />
+                {employeeFieldErrors.employee_code && (
+                  <p id="emp-code-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.employee_code}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -1299,12 +1411,19 @@ export default function EmployeesPage({ readOnly = false }) {
                   type="text"
                   required
                   value={employeeForm.full_name}
-                  onChange={(e) =>
-                    setEmployeeForm({ ...employeeForm, full_name: e.target.value })
-                  }
+                  onChange={(e) => updateEmployeeField('full_name', e.target.value)}
                   placeholder="Nama lengkap pegawai"
+                  aria-invalid={Boolean(employeeFieldErrors.full_name)}
+                  aria-describedby={
+                    employeeFieldErrors.full_name ? 'emp-full-name-error' : undefined
+                  }
                   className="h-10 rounded-xl bg-background"
                 />
+                {employeeFieldErrors.full_name && (
+                  <p id="emp-full-name-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.full_name}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -1314,12 +1433,14 @@ export default function EmployeesPage({ readOnly = false }) {
                 <Select
                   name="department_id"
                   value={employeeForm.department_id || undefined}
-                  onValueChange={(val) =>
-                    setEmployeeForm({ ...employeeForm, department_id: val })
-                  }
+                  onValueChange={(val) => updateEmployeeField('department_id', val)}
                 >
                   <SelectTrigger
                     id="emp-department"
+                    aria-invalid={Boolean(employeeFieldErrors.department_id)}
+                    aria-describedby={
+                      employeeFieldErrors.department_id ? 'emp-department-error' : undefined
+                    }
                     className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
                   >
                     <SelectValue placeholder="Pilih Departemen" />
@@ -1334,6 +1455,11 @@ export default function EmployeesPage({ readOnly = false }) {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                {employeeFieldErrors.department_id && (
+                  <p id="emp-department-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.department_id}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -1343,10 +1469,14 @@ export default function EmployeesPage({ readOnly = false }) {
                 <Select
                   name="position_id"
                   value={employeeForm.position_id || undefined}
-                  onValueChange={(val) => setEmployeeForm({ ...employeeForm, position_id: val })}
+                  onValueChange={(val) => updateEmployeeField('position_id', val)}
                 >
                   <SelectTrigger
                     id="emp-position"
+                    aria-invalid={Boolean(employeeFieldErrors.position_id)}
+                    aria-describedby={
+                      employeeFieldErrors.position_id ? 'emp-position-error' : undefined
+                    }
                     className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
                   >
                     <SelectValue placeholder="Pilih Jabatan" />
@@ -1361,6 +1491,11 @@ export default function EmployeesPage({ readOnly = false }) {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                {employeeFieldErrors.position_id && (
+                  <p id="emp-position-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.position_id}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -1370,12 +1505,14 @@ export default function EmployeesPage({ readOnly = false }) {
                 <Select
                   name="employment_type_id"
                   value={employeeForm.employment_type_id || undefined}
-                  onValueChange={(val) =>
-                    setEmployeeForm({ ...employeeForm, employment_type_id: val })
-                  }
+                  onValueChange={(val) => updateEmployeeField('employment_type_id', val)}
                 >
                   <SelectTrigger
                     id="emp-type"
+                    aria-invalid={Boolean(employeeFieldErrors.employment_type_id)}
+                    aria-describedby={
+                      employeeFieldErrors.employment_type_id ? 'emp-type-error' : undefined
+                    }
                     className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
                   >
                     <SelectValue placeholder="Pilih Jenis Kepegawaian" />
@@ -1390,6 +1527,11 @@ export default function EmployeesPage({ readOnly = false }) {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                {employeeFieldErrors.employment_type_id && (
+                  <p id="emp-type-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.employment_type_id}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -1399,12 +1541,15 @@ export default function EmployeesPage({ readOnly = false }) {
                 <DatePicker
                   id="emp-join-date"
                   value={employeeForm.join_date}
-                  onChange={(val) =>
-                    setEmployeeForm({ ...employeeForm, join_date: val })
-                  }
+                  onChange={(val) => updateEmployeeField('join_date', val)}
                   ariaLabel="Tanggal Bergabung"
                   className="h-10 rounded-xl"
                 />
+                {employeeFieldErrors.join_date && (
+                  <p id="emp-join-date-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.join_date}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1424,15 +1569,26 @@ export default function EmployeesPage({ readOnly = false }) {
                   type="email"
                   autoComplete="off"
                   value={employeeForm.email}
-                  onChange={(e) => setEmployeeForm({ ...employeeForm, email: e.target.value })}
+                  onChange={(e) => updateEmployeeField('email', e.target.value)}
                   placeholder="pegawai@workbalance.id"
+                  aria-invalid={Boolean(employeeFieldErrors.email)}
+                  aria-describedby={employeeFieldErrors.email ? 'emp-email-error' : undefined}
                   className="h-10 rounded-xl bg-background"
                 />
+                {employeeFieldErrors.email && (
+                  <p id="emp-email-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.email}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="emp-password" className="text-xs font-semibold">
-                  {editingEmployee ? 'Kata Sandi Baru (Opsional)' : 'Kata Sandi Awal'}
+                  {editingEmployee?.user_account?.id
+                    ? 'Kata Sandi Baru (Opsional)'
+                    : 'Kata Sandi Awal'}
+                  {(!editingEmployee || !editingEmployee.user_account?.id) &&
+                    employeeForm.email.trim() && <span className="ml-1 text-danger">*</span>}
                 </Label>
                 <Input
                   id="emp-password"
@@ -1440,15 +1596,29 @@ export default function EmployeesPage({ readOnly = false }) {
                   type="password"
                   autoComplete="new-password"
                   minLength={8}
+                  maxLength={72}
+                  required={
+                    Boolean(employeeForm.email.trim()) &&
+                    (!editingEmployee || !editingEmployee.user_account?.id)
+                  }
                   value={employeeForm.password}
-                  onChange={(e) => setEmployeeForm({ ...employeeForm, password: e.target.value })}
+                  onChange={(e) => updateEmployeeField('password', e.target.value)}
                   placeholder={
-                    editingEmployee
-                      ? 'Kosongkan jika tetap'
-                      : 'Min. 8 karakter (default password123)'
+                    editingEmployee?.user_account?.id
+                      ? 'Kosongkan jika tidak mengubah sandi'
+                      : 'Minimal 8 karakter (wajib jika email diisi)'
+                  }
+                  aria-invalid={Boolean(employeeFieldErrors.password)}
+                  aria-describedby={
+                    employeeFieldErrors.password ? 'emp-password-error' : undefined
                   }
                   className="h-10 rounded-xl bg-background"
                 />
+                {employeeFieldErrors.password && (
+                  <p id="emp-password-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.password}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -1458,10 +1628,12 @@ export default function EmployeesPage({ readOnly = false }) {
                 <Select
                   name="role"
                   value={employeeForm.role}
-                  onValueChange={(val) => setEmployeeForm({ ...employeeForm, role: val })}
+                  onValueChange={(val) => updateEmployeeField('role', val)}
                 >
                   <SelectTrigger
                     id="emp-role"
+                    aria-invalid={Boolean(employeeFieldErrors.role)}
+                    aria-describedby={employeeFieldErrors.role ? 'emp-role-error' : undefined}
                     className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
                   >
                     <SelectValue placeholder="Pilih Peran" />
@@ -1474,6 +1646,11 @@ export default function EmployeesPage({ readOnly = false }) {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                {employeeFieldErrors.role && (
+                  <p id="emp-role-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.role}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -1483,10 +1660,12 @@ export default function EmployeesPage({ readOnly = false }) {
                 <Select
                   name="status"
                   value={employeeForm.status}
-                  onValueChange={(val) => setEmployeeForm({ ...employeeForm, status: val })}
+                  onValueChange={(val) => updateEmployeeField('status', val)}
                 >
                   <SelectTrigger
                     id="emp-status"
+                    aria-invalid={Boolean(employeeFieldErrors.status)}
+                    aria-describedby={employeeFieldErrors.status ? 'emp-status-error' : undefined}
                     className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
                   >
                     <SelectValue placeholder="Pilih Status" />
@@ -1498,6 +1677,11 @@ export default function EmployeesPage({ readOnly = false }) {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
+                {employeeFieldErrors.status && (
+                  <p id="emp-status-error" role="alert" className="text-xs text-danger">
+                    {employeeFieldErrors.status}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1520,6 +1704,11 @@ export default function EmployeesPage({ readOnly = false }) {
                 {deletingEmployee.employee_code}
               </span>
               ) beserta akun login terkait akan dihapus secara permanen.
+              <span className="mt-2.5 block rounded-xl border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning">
+                Catatan: Pegawai yang sudah memiliki riwayat kerja, lembur, survei, atau audit akan
+                otomatis ditolak penghapusannya. Gunakan status Nonaktif apabila hanya menonaktifkan
+                akses.
+              </span>
             </>
           ) : undefined
         }
@@ -1590,10 +1779,17 @@ export default function EmployeesPage({ readOnly = false }) {
               type="text"
               required
               value={typeForm.name}
-              onChange={(e) => setTypeForm({ ...typeForm, name: e.target.value })}
+              onChange={(e) => updateTypeField('name', e.target.value)}
               placeholder="Misal: Tetap (PKWTT)"
+              aria-invalid={Boolean(typeFieldErrors.name)}
+              aria-describedby={typeFieldErrors.name ? 'type-name-error' : undefined}
               className="h-10 rounded-xl bg-background"
             />
+            {typeFieldErrors.name && (
+              <p id="type-name-error" role="alert" className="text-xs text-danger">
+                {typeFieldErrors.name}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1604,10 +1800,14 @@ export default function EmployeesPage({ readOnly = false }) {
               <Select
                 name="work_days_per_week"
                 value={typeForm.work_days_per_week}
-                onValueChange={(val) => setTypeForm({ ...typeForm, work_days_per_week: val })}
+                onValueChange={(val) => updateTypeField('work_days_per_week', val)}
               >
                 <SelectTrigger
                   id="type-work-days"
+                  aria-invalid={Boolean(typeFieldErrors.work_days_per_week)}
+                  aria-describedby={
+                    typeFieldErrors.work_days_per_week ? 'type-work-days-error' : undefined
+                  }
                   className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
                 >
                   <SelectValue placeholder="Pilih Hari Kerja" />
@@ -1619,6 +1819,11 @@ export default function EmployeesPage({ readOnly = false }) {
                   </SelectGroup>
                 </SelectContent>
               </Select>
+              {typeFieldErrors.work_days_per_week && (
+                <p id="type-work-days-error" role="alert" className="text-xs text-danger">
+                  {typeFieldErrors.work_days_per_week}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -1633,11 +1838,18 @@ export default function EmployeesPage({ readOnly = false }) {
                 max={80}
                 required
                 value={typeForm.normal_weekly_hours}
-                onChange={(e) =>
-                  setTypeForm({ ...typeForm, normal_weekly_hours: e.target.value })
+                onChange={(e) => updateTypeField('normal_weekly_hours', e.target.value)}
+                aria-invalid={Boolean(typeFieldErrors.normal_weekly_hours)}
+                aria-describedby={
+                  typeFieldErrors.normal_weekly_hours ? 'type-weekly-hours-error' : undefined
                 }
                 className="h-10 rounded-xl bg-background tabular-nums"
               />
+              {typeFieldErrors.normal_weekly_hours && (
+                <p id="type-weekly-hours-error" role="alert" className="text-xs text-danger">
+                  {typeFieldErrors.normal_weekly_hours}
+                </p>
+              )}
             </div>
           </div>
         </form>
