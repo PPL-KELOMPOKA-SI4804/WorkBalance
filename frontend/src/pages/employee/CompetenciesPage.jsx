@@ -43,6 +43,7 @@ import {
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -107,17 +108,19 @@ function EmployeeIdentity({ employee }) {
   return (
     <div className="flex items-center gap-2.5">
       <Avatar className="size-8 border border-border">
-        <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+        <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
           {getInitials(emp.full_name)}
         </AvatarFallback>
       </Avatar>
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-sm font-medium text-foreground">
           {emp.full_name || '-'}
         </span>
-        <span className="truncate font-mono text-xs text-muted-foreground">
-          {emp.employee_code || '-'}
-        </span>
+        {emp.employee_code ? (
+          <IssueKeyChip code={emp.employee_code} size="sm" />
+        ) : (
+          <span className="truncate font-mono text-xs text-muted-foreground">-</span>
+        )}
       </div>
     </div>
   );
@@ -537,21 +540,20 @@ export default function CompetenciesPage({ readOnly = false }) {
           cell: ({ row }) => {
             const emp = row.original.employee || {};
             const name = emp.full_name || '-';
-            const code = emp.employee_code || '-';
+            const code = emp.employee_code || '';
+            const tooltip = code ? `${name} (${code})` : name;
             return (
-              <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5" title={tooltip}>
                 <Avatar className="size-7 shrink-0 border border-border">
-                  <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                  <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                     {getInitials(name)}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-xs font-medium text-foreground" title={name}>
+                <div className="flex min-w-0 flex-col items-start gap-0.5">
+                  <span className="max-w-full truncate text-xs font-medium text-foreground">
                     {name}
                   </span>
-                  <span className="truncate font-mono text-xs text-muted-foreground" title={code}>
-                    {code}
-                  </span>
+                  {code && <IssueKeyChip code={code} size="sm" />}
                 </div>
               </div>
             );
@@ -561,8 +563,8 @@ export default function CompetenciesPage({ readOnly = false }) {
           accessorFn: (row) => row.employee?.department?.name || '-',
           id: 'department',
           header: 'Departemen',
-          size: 170,
-          minSize: 115,
+          size: 180,
+          minSize: 120,
           maxSize: 300,
           cell: ({ row }) => {
             const dept = row.original.employee?.department;
@@ -572,11 +574,7 @@ export default function CompetenciesPage({ readOnly = false }) {
             const label = dept.code ? `${dept.code} · ${dept.name}` : dept.name || '-';
             return (
               <div className="flex min-w-0 items-center gap-1.5" title={label}>
-                {dept.code && (
-                  <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-                    {dept.code}
-                  </Badge>
-                )}
+                {dept.code && <IssueKeyChip code={dept.code} size="sm" />}
                 <span className="min-w-0 truncate text-xs text-foreground">
                   {dept.name || '-'}
                 </span>
@@ -592,15 +590,19 @@ export default function CompetenciesPage({ readOnly = false }) {
         accessorFn: (row) => row.competency?.name || '-',
         id: 'competency',
         header: 'Kompetensi',
-        size: 245,
-        minSize: 155,
-        maxSize: 420,
+        size: 275,
+        minSize: 175,
+        maxSize: 440,
         cell: ({ row }) => {
           const name = row.original.competency?.name || '-';
+          const compId = row.original.competency?.id || row.original.id;
           return (
-            <span className="block truncate text-xs font-medium text-foreground" title={name}>
-              {name}
-            </span>
+            <div className="flex min-w-0 items-center gap-2" title={name}>
+              <IssueKeyChip prefix="CMP" id={compId} size="sm" />
+              <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                {name}
+              </span>
+            </div>
           );
         },
       },
@@ -754,17 +756,20 @@ export default function CompetenciesPage({ readOnly = false }) {
       {
         accessorKey: 'name',
         header: 'Nama Kompetensi',
-        size: 255,
-        minSize: 160,
-        maxSize: 420,
-        cell: ({ row }) => (
-          <span
-            className="block truncate text-xs font-medium text-foreground"
-            title={row.original.name || '-'}
-          >
-            {row.original.name || '-'}
-          </span>
-        ),
+        size: 285,
+        minSize: 180,
+        maxSize: 440,
+        cell: ({ row }) => {
+          const name = row.original.name || '-';
+          return (
+            <div className="flex min-w-0 items-center gap-2" title={name}>
+              <IssueKeyChip prefix="CMP" id={row.original.id} size="sm" />
+              <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                {name}
+              </span>
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'category',
@@ -891,12 +896,12 @@ export default function CompetenciesPage({ readOnly = false }) {
       emptyAction={
         <div className="flex flex-wrap items-center justify-center gap-2">
           {hasAssessmentFilters && (
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={resetAssessmentFilters}>
+            <Button variant="outline" size="sm" onClick={resetAssessmentFilters}>
               <RotateCcw className="size-4" data-icon="inline-start" />
               Reset Filter
             </Button>
           )}
-          <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateAssessmentSheet}>
+          <Button variant="default" size="sm" onClick={openCreateAssessmentSheet}>
             <Plus className="size-4" data-icon="inline-start" />
             Catat Kompetensi
           </Button>
@@ -913,7 +918,7 @@ export default function CompetenciesPage({ readOnly = false }) {
               id="comp-filter-gap"
               size="sm"
               aria-label="Filter Status Kesenjangan"
-              className="h-9 w-44 rounded-xl bg-background text-xs"
+              className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
             >
               <SelectValue placeholder="Semua Status" />
             </SelectTrigger>
@@ -936,7 +941,7 @@ export default function CompetenciesPage({ readOnly = false }) {
               id="comp-filter-category"
               size="sm"
               aria-label="Filter Kategori Kompetensi"
-              className="h-9 w-40 rounded-xl bg-background text-xs"
+              className="h-8 w-40 rounded-[6px] text-xs data-[size=default]:h-8"
             >
               <SelectValue placeholder="Semua Kategori" />
             </SelectTrigger>
@@ -961,7 +966,7 @@ export default function CompetenciesPage({ readOnly = false }) {
               id="comp-filter-competency"
               size="sm"
               aria-label="Filter Kompetensi"
-              className="h-9 w-48 rounded-xl bg-background text-xs"
+              className="h-8 w-48 rounded-[6px] text-xs data-[size=default]:h-8"
             >
               <SelectValue placeholder="Semua Kompetensi" />
             </SelectTrigger>
@@ -987,7 +992,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 id="comp-filter-department"
                 size="sm"
                 aria-label="Filter Departemen"
-                className="h-9 w-44 rounded-xl bg-background text-xs"
+                className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
               >
                 <SelectValue placeholder="Semua Departemen" />
               </SelectTrigger>
@@ -1016,7 +1021,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="rounded-xl"
+                  className="h-8 rounded-[6px] text-xs"
                   onClick={resetAssessmentFilters}
                 >
                   <RotateCcw className="size-4" data-icon="inline-start" />
@@ -1029,9 +1034,9 @@ export default function CompetenciesPage({ readOnly = false }) {
       }
       actionsSlot={
         <Button
-          variant="cta"
+          variant="default"
           size="sm"
-          className="rounded-xl"
+          className="h-8 rounded-[6px] text-xs"
           onClick={openCreateAssessmentSheet}
         >
           <Plus className="size-4" data-icon="inline-start" />
@@ -1051,7 +1056,7 @@ export default function CompetenciesPage({ readOnly = false }) {
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -1096,7 +1101,7 @@ export default function CompetenciesPage({ readOnly = false }) {
         {isEmployeeMode ? (
           assessmentsPanel
         ) : (
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-5">
             <TabsList>
               <TabsTrigger value="assessments" className="gap-1.5">
                 <Target className="size-4" />
@@ -1140,7 +1145,6 @@ export default function CompetenciesPage({ readOnly = false }) {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="rounded-xl"
                         onClick={resetCatalogFilters}
                       >
                         <RotateCcw className="size-4" data-icon="inline-start" />
@@ -1148,9 +1152,8 @@ export default function CompetenciesPage({ readOnly = false }) {
                       </Button>
                     )}
                     <Button
-                      variant="cta"
+                      variant="default"
                       size="sm"
-                      className="rounded-xl"
                       onClick={openCreateCatalogSheet}
                     >
                       <Plus className="size-4" data-icon="inline-start" />
@@ -1171,7 +1174,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                         id="catalog-filter-category"
                         size="sm"
                         aria-label="Filter Kategori Katalog"
-                        className="h-9 w-44 rounded-xl bg-background text-xs"
+                        className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                       >
                         <SelectValue placeholder="Semua Kategori" />
                       </SelectTrigger>
@@ -1191,7 +1194,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="rounded-xl"
+                        className="h-8 rounded-[6px] text-xs"
                         onClick={resetCatalogFilters}
                       >
                         <RotateCcw className="size-4" data-icon="inline-start" />
@@ -1202,9 +1205,9 @@ export default function CompetenciesPage({ readOnly = false }) {
                 }
                 actionsSlot={
                   <Button
-                    variant="cta"
+                    variant="default"
                     size="sm"
-                    className="rounded-xl"
+                    className="h-8 rounded-[6px] text-xs"
                     onClick={openCreateCatalogSheet}
                   >
                     <Plus className="size-4" data-icon="inline-start" />
@@ -1223,21 +1226,112 @@ export default function CompetenciesPage({ readOnly = false }) {
         onOpenChange={setDetailSheetOpen}
         title="Detail Kesenjangan Kompetensi"
         description={selectedAssessment?.competency?.name || undefined}
-        size="md"
+        headerBadge={
+          selectedAssessment && (
+            <>
+              <IssueKeyChip
+                prefix="CMP"
+                id={selectedAssessment.competency?.id || selectedAssessment.id}
+              />
+              <StatusBadge
+                status={
+                  selectedAssessment.gap_status ||
+                  computeGapMetrics(
+                    selectedAssessment.current_level,
+                    selectedAssessment.target_level
+                  ).gapStatus
+                }
+              />
+            </>
+          )
+        }
+        metaTitle="Detail Penilaian"
+        metaPanel={
+          selectedAssessment && (
+            <div className="flex flex-col gap-4 text-xs">
+              {!isEmployeeMode && (
+                <>
+                  <div>
+                    <span className="mb-2 block text-[11px] text-muted-foreground">
+                      Pegawai
+                    </span>
+                    <EmployeeIdentity employee={selectedAssessment.employee} />
+                  </div>
+
+                  <Separator />
+                </>
+              )}
+
+              <dl className="flex flex-col gap-3">
+                {!isEmployeeMode && (
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">Departemen</dt>
+                    <dd className="flex flex-col items-end gap-0.5 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 font-medium text-foreground">
+                        {selectedAssessment.employee?.department?.code && (
+                          <IssueKeyChip
+                            code={selectedAssessment.employee.department.code}
+                            size="sm"
+                          />
+                        )}
+                        <span>{selectedAssessment.employee?.department?.name || '-'}</span>
+                      </div>
+                      {selectedAssessment.employee?.position?.title && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {selectedAssessment.employee.position.title}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Kategori</dt>
+                  <dd>
+                    <Badge variant="secondary" className="text-xs font-normal">
+                      {selectedAssessment.competency?.category || '-'}
+                    </Badge>
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Status</dt>
+                  <dd>
+                    <StatusBadge
+                      status={
+                        selectedAssessment.gap_status ||
+                        computeGapMetrics(
+                          selectedAssessment.current_level,
+                          selectedAssessment.target_level
+                        ).gapStatus
+                      }
+                    />
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Terakhir Dinilai</dt>
+                  <dd className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
+                    <Calendar className="size-3.5 text-muted-foreground" />
+                    {formatDate(selectedAssessment.last_assessed_at)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )
+        }
         loading={detailLoading}
         footer={
           <>
             <Button
               variant="outline"
-              className="rounded-xl"
               onClick={() => setDetailSheetOpen(false)}
             >
               Tutup
             </Button>
             {selectedAssessment && (
               <Button
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = selectedAssessment;
                   setDetailSheetOpen(false);
@@ -1251,100 +1345,78 @@ export default function CompetenciesPage({ readOnly = false }) {
           </>
         }
       >
-        {selectedAssessment && (
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge
-                  status={
-                    selectedAssessment.gap_status ||
-                    computeGapMetrics(
-                      selectedAssessment.current_level,
-                      selectedAssessment.target_level
-                    ).gapStatus
-                  }
-                />
-                <Badge variant="secondary" className="text-xs font-normal">
-                  {selectedAssessment.competency?.category || '-'}
-                </Badge>
+        {selectedAssessment && (() => {
+          const detailMetrics = computeGapMetrics(
+            selectedAssessment.current_level,
+            selectedAssessment.target_level
+          );
+          const detailGapStatus = selectedAssessment.gap_status || detailMetrics.gapStatus;
+          const detailGap = selectedAssessment.gap ?? detailMetrics.gap;
+          const detailAttainment = Number(
+            selectedAssessment.attainment_rate ?? detailMetrics.attainmentRate
+          );
+          const needsTraining =
+            selectedAssessment.needs_training ?? detailMetrics.needsTraining;
+
+          return (
+            <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
+                <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                  {selectedAssessment.competency?.name || '-'}
+                </h4>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {selectedAssessment.competency?.description ||
+                    'Belum ada deskripsi kompetensi.'}
+                </p>
               </div>
-              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
-                {selectedAssessment.competency?.name || '-'}
-              </h4>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {selectedAssessment.competency?.description ||
-                  'Belum ada deskripsi kompetensi.'}
-              </p>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                <Calendar className="size-3.5 shrink-0" />
-                <span>
-                  Terakhir dinilai: {formatDate(selectedAssessment.last_assessed_at)}
-                </span>
+
+              <div className="flex flex-col gap-3 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground">
+                    Level Saat Ini vs Target
+                  </span>
+                  <span className="text-xs font-semibold text-foreground tabular-nums">
+                    Level {selectedAssessment.current_level} dari{' '}
+                    {selectedAssessment.target_level}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full rounded-full transition-all duration-200 ${getProgressBarClass(
+                      detailGapStatus
+                    )}`}
+                    style={{ width: `${Math.max(8, Math.min(100, detailAttainment))}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                  <span>
+                    Kesenjangan:{' '}
+                    <strong className="font-semibold text-foreground">
+                      {detailGap === 0 ? '0 level (Tercapai)' : `-${detailGap} level`}
+                    </strong>
+                  </span>
+                  <span>
+                    Capaian:{' '}
+                    <strong className="font-semibold text-foreground">
+                      {detailAttainment.toFixed(1)}%
+                    </strong>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+                <p className="text-xs font-semibold text-foreground">
+                  Arah Tindak Lanjut Pengembangan
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {needsTraining
+                    ? 'Kompetensi berada di bawah level target. Pertimbangkan penjadwalan program pelatihan terkait atau pendampingan teknis secara suportif.'
+                    : 'Kompetensi telah memenuhi level target yang ditetapkan. Pertahankan praktik kerja dan pemutakhiran berkala.'}
+                </p>
               </div>
             </div>
-
-            <Separator />
-
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              {!isEmployeeMode && (
-                <>
-                  <div className="flex flex-col gap-2">
-                    <dt className="text-xs text-muted-foreground">Pegawai</dt>
-                    <dd>
-                      <EmployeeIdentity employee={selectedAssessment.employee} />
-                    </dd>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <dt className="text-xs text-muted-foreground">Departemen &amp; Jabatan</dt>
-                    <dd className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
-                      {selectedAssessment.employee?.department?.code && (
-                        <Badge variant="outline" className="font-mono text-xs font-normal">
-                          {selectedAssessment.employee.department.code}
-                        </Badge>
-                      )}
-                      <span>{selectedAssessment.employee?.department?.name || '-'}</span>
-                    </dd>
-                    <dd className="text-xs text-muted-foreground">
-                      {selectedAssessment.employee?.position?.title || '-'}
-                    </dd>
-                  </div>
-                </>
-              )}
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Level Saat Ini vs Target</dt>
-                <dd className="text-sm font-semibold text-foreground tabular-nums">
-                  Level {selectedAssessment.current_level} dari {selectedAssessment.target_level}
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Kesenjangan &amp; Capaian</dt>
-                <dd className="text-sm font-semibold text-foreground tabular-nums">
-                  {selectedAssessment.gap === 0
-                    ? '0 level (100% tercapai)'
-                    : `-${selectedAssessment.gap} level (${Number(
-                        selectedAssessment.attainment_rate || 0
-                      ).toFixed(1)}%)`}
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
-
-            <div className="rounded-xl border border-border bg-muted/40 p-3.5">
-              <p className="text-xs font-semibold text-foreground">
-                Arah Tindak Lanjut Pengembangan
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {selectedAssessment.needs_training
-                  ? 'Kompetensi berada di bawah level target. Pertimbangkan penjadwalan program pelatihan terkait atau pendampingan teknis secara suportif.'
-                  : 'Kompetensi telah memenuhi level target yang ditetapkan. Pertahankan praktik kerja dan pemutakhiran berkala.'}
-              </p>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </FormSheet>
 
       {/* Sheet 2: Tambah / Ubah Penilaian Kompetensi */}
@@ -1357,13 +1429,31 @@ export default function CompetenciesPage({ readOnly = false }) {
             : 'Catat Penilaian Kompetensi'
         }
         description="Catat level kompetensi saat ini (skala 1-5) dan level target pengembangan."
+        headerBadge={
+          editingAssessment && (
+            <>
+              <IssueKeyChip
+                prefix="CMP"
+                id={editingAssessment.competency?.id || editingAssessment.id}
+              />
+              <StatusBadge
+                status={
+                  editingAssessment.gap_status ||
+                  computeGapMetrics(
+                    editingAssessment.current_level,
+                    editingAssessment.target_level
+                  ).gapStatus
+                }
+              />
+            </>
+          )
+        }
         size="md"
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setAssessmentSheetOpen(false)}
               disabled={assessmentSubmitting}
             >
@@ -1371,9 +1461,8 @@ export default function CompetenciesPage({ readOnly = false }) {
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="employee-competency-form"
-              className="rounded-xl"
               disabled={assessmentSubmitting}
             >
               {assessmentSubmitting && <Spinner data-icon="inline-start" />}
@@ -1400,7 +1489,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{assessmentFormError}</span>
@@ -1420,7 +1509,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                   setAssessmentForm((prev) => ({ ...prev, employee_id: val }))
                 }
               >
-                <SelectTrigger id="ec-employee-id" className="h-10 w-full rounded-xl bg-background">
+                <SelectTrigger id="ec-employee-id" className="h-9 w-full rounded-[6px]">
                   <SelectValue placeholder="Pilih Pegawai Aktif" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1455,7 +1544,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 setAssessmentForm((prev) => ({ ...prev, competency_id: val }))
               }
             >
-              <SelectTrigger id="ec-competency-id" className="h-10 w-full rounded-xl bg-background">
+              <SelectTrigger id="ec-competency-id" className="h-9 w-full rounded-[6px]">
                 <SelectValue placeholder="Pilih Kompetensi" />
               </SelectTrigger>
               <SelectContent>
@@ -1482,7 +1571,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                   setAssessmentForm((prev) => ({ ...prev, current_level: val }))
                 }
               >
-                <SelectTrigger id="ec-current-level" className="h-10 w-full rounded-xl bg-background">
+                <SelectTrigger id="ec-current-level" className="h-9 w-full rounded-[6px]">
                   <SelectValue placeholder="Pilih Level" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1508,7 +1597,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                   setAssessmentForm((prev) => ({ ...prev, target_level: val }))
                 }
               >
-                <SelectTrigger id="ec-target-level" className="h-10 w-full rounded-xl bg-background">
+                <SelectTrigger id="ec-target-level" className="h-9 w-full rounded-[6px]">
                   <SelectValue placeholder="Pilih Target" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1535,12 +1624,12 @@ export default function CompetenciesPage({ readOnly = false }) {
               onChange={(val) =>
                 setAssessmentForm((prev) => ({ ...prev, last_assessed_at: val }))
               }
-              className="h-10 rounded-xl"
+              className="h-9 rounded-[6px]"
             />
           </div>
 
           {/* Live Gap Preview */}
-          <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-3.5">
+          <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted-foreground">
                 Pratinjau Kesenjangan
@@ -1571,13 +1660,22 @@ export default function CompetenciesPage({ readOnly = false }) {
         onOpenChange={setCatalogSheetOpen}
         title={editingCatalog ? 'Ubah Katalog Kompetensi' : 'Tambah Kompetensi Baru'}
         description="Kelola daftar kompetensi standar yang digunakan untuk pemetaan kesenjangan tim."
+        headerBadge={
+          editingCatalog && (
+            <>
+              <IssueKeyChip prefix="CMP" id={editingCatalog.id} />
+              <Badge variant="secondary" className="text-xs font-normal">
+                {editingCatalog.category || '-'}
+              </Badge>
+            </>
+          )
+        }
         size="md"
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setCatalogSheetOpen(false)}
               disabled={catalogSubmitting}
             >
@@ -1585,9 +1683,8 @@ export default function CompetenciesPage({ readOnly = false }) {
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="competency-catalog-form"
-              className="rounded-xl"
               disabled={catalogSubmitting}
             >
               {catalogSubmitting && <Spinner data-icon="inline-start" />}
@@ -1614,7 +1711,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{catalogFormError}</span>
@@ -1633,7 +1730,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 setCatalogForm((prev) => ({ ...prev, name: e.target.value }))
               }
               placeholder="Contoh: Arsitektur Cloud & Keamanan API"
-              className="h-10 rounded-xl bg-background"
+              className="h-9 rounded-[6px]"
               required
             />
           </div>
@@ -1649,7 +1746,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 setCatalogForm((prev) => ({ ...prev, category: e.target.value }))
               }
               placeholder="Contoh: Teknis, Kepemimpinan, Operasional"
-              className="h-10 rounded-xl bg-background"
+              className="h-9 rounded-[6px]"
               required
             />
             <div className="flex flex-wrap gap-1.5 pt-1">
@@ -1658,7 +1755,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                   key={cat}
                   type="button"
                   onClick={() => setCatalogForm((prev) => ({ ...prev, category: cat }))}
-                  className="rounded-lg border border-border bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-hover-surface hover:text-foreground"
+                  className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-hover-surface hover:text-foreground"
                 >
                   {cat}
                 </button>
@@ -1678,7 +1775,7 @@ export default function CompetenciesPage({ readOnly = false }) {
                 setCatalogForm((prev) => ({ ...prev, description: e.target.value }))
               }
               placeholder="Jelaskan ruang lingkup keterampilan dan indikator penguasaannya..."
-              className="rounded-xl bg-background"
+              className="rounded-[6px]"
             />
           </div>
         </form>
