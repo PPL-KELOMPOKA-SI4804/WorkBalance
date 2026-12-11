@@ -1249,6 +1249,7 @@ export default function WorkLogsPage({ readOnly = false }) {
               <DatePicker
                 id="wl-work-date"
                 value={form.work_date}
+                maxDate={toISODateLocal()}
                 onChange={(val) => setForm((prev) => ({ ...prev, work_date: val }))}
                 placeholder="Pilih tanggal"
                 ariaLabel="Tanggal Kerja"
