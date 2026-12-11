@@ -17,7 +17,6 @@ import { getInitials } from '@/lib/navigation';
 import { extractApiError } from '@/services/api';
 import { workplaceIssueService } from '@/services/workplaceIssueService';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -36,6 +35,7 @@ import {
   ConfirmDialog,
   DataTable,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -89,18 +89,24 @@ function ReporterDetailIdentity({ reporter }) {
   return (
     <div className="flex items-center gap-2.5">
       <Avatar className="size-8 border border-border">
-        <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+        <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
           {getInitials(rep.full_name)}
         </AvatarFallback>
       </Avatar>
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-sm font-medium text-foreground">
           {rep.full_name || '-'}
         </span>
-        <span className="truncate text-xs text-muted-foreground">
-          <span className="font-mono font-normal">{rep.employee_code || '-'}</span>
-          {rep.position?.title ? ` · ${rep.position.title}` : ''}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          {rep.employee_code ? (
+            <IssueKeyChip code={rep.employee_code} size="sm" />
+          ) : (
+            <span className="font-mono font-normal">-</span>
+          )}
+          {rep.position?.title ? (
+            <span className="truncate">· {rep.position.title}</span>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -112,10 +118,8 @@ function DepartmentDetailIdentity({ department }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Badge variant="outline" className="font-mono text-xs font-normal">
-        {department.code}
-      </Badge>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {department.code && <IssueKeyChip code={department.code} size="sm" />}
       <span className="text-sm font-medium text-foreground">{department.name}</span>
     </div>
   );
@@ -382,18 +386,18 @@ export default function WorkplaceIssuesPage() {
       {
         accessorKey: 'category',
         header: 'Kategori',
-        size: 175,
-        minSize: 120,
-        maxSize: 300,
+        size: 225,
+        minSize: 155,
+        maxSize: 340,
         cell: ({ row }) => {
           const category = row.original.category || '-';
           return (
-            <span
-              className="block truncate text-xs font-medium text-foreground"
-              title={category}
-            >
-              {category}
-            </span>
+            <div className="flex min-w-0 items-center gap-2" title={category}>
+              <IssueKeyChip prefix="ISS" id={row.original.id} size="sm" />
+              <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                {category}
+              </span>
+            </div>
           );
         },
       },
@@ -419,25 +423,27 @@ export default function WorkplaceIssuesPage() {
         accessorFn: (row) => row.reporter?.full_name || '-',
         id: 'reporter',
         header: 'Pelapor',
-        size: 200,
-        minSize: 135,
+        size: 215,
+        minSize: 145,
         maxSize: 340,
         cell: ({ row }) => {
           const rep = row.original.reporter || {};
           const name = rep.full_name || '-';
+          const code = rep.employee_code || '';
+          const tooltip = code ? `${name} (${code})` : name;
           return (
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5" title={tooltip}>
               <Avatar className="size-7 shrink-0 border border-border">
-                <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                   {getInitials(name)}
                 </AvatarFallback>
               </Avatar>
-              <span
-                className="min-w-0 truncate text-xs font-medium text-foreground"
-                title={name}
-              >
-                {name}
-              </span>
+              <div className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="max-w-full truncate text-xs font-medium text-foreground">
+                  {name}
+                </span>
+                {code && <IssueKeyChip code={code} size="sm" />}
+              </div>
             </div>
           );
         },
@@ -446,8 +452,8 @@ export default function WorkplaceIssuesPage() {
         accessorFn: (row) => row.department?.name || '-',
         id: 'department',
         header: 'Departemen',
-        size: 175,
-        minSize: 115,
+        size: 185,
+        minSize: 125,
         maxSize: 300,
         cell: ({ row }) => {
           const dept = row.original.department;
@@ -457,11 +463,7 @@ export default function WorkplaceIssuesPage() {
           const label = dept.code ? `${dept.code} · ${dept.name}` : dept.name || '-';
           return (
             <div className="flex min-w-0 items-center gap-1.5" title={label}>
-              {dept.code && (
-                <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-                  {dept.code}
-                </Badge>
-              )}
+              {dept.code && <IssueKeyChip code={dept.code} size="sm" />}
               <span className="min-w-0 truncate text-xs text-foreground">
                 {dept.name || '-'}
               </span>
@@ -602,7 +604,7 @@ export default function WorkplaceIssuesPage() {
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -670,12 +672,12 @@ export default function WorkplaceIssuesPage() {
           emptyAction={
             <div className="flex flex-wrap items-center justify-center gap-2">
               {hasActiveFilters && (
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={resetFilters}>
+                <Button variant="outline" size="sm" onClick={resetFilters}>
                   <RotateCcw className="size-4" data-icon="inline-start" />
                   Reset Filter
                 </Button>
               )}
-              <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSheet}>
+              <Button variant="default" size="sm" onClick={openCreateSheet}>
                 <Plus className="size-4" data-icon="inline-start" />
                 Laporkan Masalah
               </Button>
@@ -692,7 +694,7 @@ export default function WorkplaceIssuesPage() {
                   id="wi-filter-status"
                   size="sm"
                   aria-label="Filter status penanganan"
-                  className="h-9 w-36 rounded-xl bg-background text-xs"
+                  className="h-8 w-36 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Status" />
                 </SelectTrigger>
@@ -717,7 +719,7 @@ export default function WorkplaceIssuesPage() {
                   id="wi-filter-category"
                   size="sm"
                   aria-label="Filter kategori permasalahan"
-                  className="h-9 w-44 rounded-xl bg-background text-xs"
+                  className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Kategori" />
                 </SelectTrigger>
@@ -744,7 +746,7 @@ export default function WorkplaceIssuesPage() {
                   id="wi-filter-department"
                   size="sm"
                   aria-label="Filter departemen"
-                  className="h-9 w-44 rounded-xl bg-background text-xs"
+                  className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Departemen" />
                 </SelectTrigger>
@@ -777,7 +779,7 @@ export default function WorkplaceIssuesPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                       onClick={resetFilters}
                     >
                       <RotateCcw className="size-4" data-icon="inline-start" />
@@ -789,7 +791,12 @@ export default function WorkplaceIssuesPage() {
             </div>
           }
           actionsSlot={
-            <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSheet}>
+            <Button
+              variant="default"
+              size="sm"
+              className="h-8 rounded-[6px] text-xs"
+              onClick={openCreateSheet}
+            >
               <Plus className="size-4" data-icon="inline-start" />
               Laporkan Masalah
             </Button>
@@ -804,24 +811,79 @@ export default function WorkplaceIssuesPage() {
         title="Detail Laporan"
         description={
           detailIssue
-            ? `ID #${detailIssue.id} · Dikirim ${formatDateTime(detailIssue.created_at)}`
+            ? `Dikirim ${formatDateTime(detailIssue.created_at)}`
             : undefined
         }
-        size="lg"
+        headerBadge={
+          detailIssue && (
+            <>
+              <IssueKeyChip prefix="ISS" id={detailIssue.id} />
+              {detailStatusMeta && (
+                <StatusBadge
+                  status={detailStatusMeta.status}
+                  label={detailStatusMeta.label}
+                />
+              )}
+            </>
+          )
+        }
+        metaTitle="Detail Laporan"
+        metaPanel={
+          detailIssue && (
+            <div className="flex flex-col gap-4 text-xs">
+              <div>
+                <span className="mb-2 block text-[11px] text-muted-foreground">Pelapor</span>
+                <ReporterDetailIdentity reporter={detailIssue.reporter} />
+              </div>
+
+              <Separator />
+
+              <dl className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="shrink-0 text-muted-foreground">Departemen</dt>
+                  <dd className="flex flex-wrap items-center justify-end gap-1.5 text-right font-medium text-foreground">
+                    <DepartmentDetailIdentity department={detailIssue.department} />
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Kategori</dt>
+                  <dd className="text-right font-semibold text-foreground">
+                    {detailIssue.category}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Tanggal Dilaporkan</dt>
+                  <dd className="text-right font-medium text-foreground tabular-nums">
+                    {formatDateTime(detailIssue.created_at)}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Tanggal Selesai</dt>
+                  <dd className="text-right font-medium text-foreground tabular-nums">
+                    {detailIssue.resolved_at
+                      ? formatDateTime(detailIssue.resolved_at)
+                      : 'Belum selesai'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )
+        }
         loading={detailLoading}
         footer={
           <>
             <Button
               variant="outline"
-              className="rounded-xl"
               onClick={() => setDetailSheetOpen(false)}
             >
               Tutup
             </Button>
             {canHandle && detailIssue && (
               <Button
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = detailIssue;
                   setDetailSheetOpen(false);
@@ -834,8 +896,7 @@ export default function WorkplaceIssuesPage() {
             )}
             {isEmployee && detailIssue?.status === 'open' && (
               <Button
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = detailIssue;
                   setDetailSheetOpen(false);
@@ -850,67 +911,15 @@ export default function WorkplaceIssuesPage() {
         }
       >
         {detailIssue && (
-          <div className="flex flex-col gap-6">
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <dt className="text-xs text-muted-foreground">Kategori</dt>
-                <dd className="text-sm font-semibold text-foreground">
-                  {detailIssue.category}
-                </dd>
-              </div>
+          <div className="flex flex-col gap-5">
+            {detailStatusMeta && (
+              <p className="text-xs text-muted-foreground">
+                {detailStatusMeta.detailText}
+              </p>
+            )}
 
-              <div className="flex flex-col gap-1.5">
-                <dt className="text-xs text-muted-foreground">Status Penanganan</dt>
-                <dd>
-                  {detailStatusMeta && (
-                    <div className="flex flex-col items-start gap-1">
-                      <StatusBadge
-                        status={detailStatusMeta.status}
-                        label={detailStatusMeta.label}
-                      />
-                      <span className="text-xs text-muted-foreground">
-                        {detailStatusMeta.detailText}
-                      </span>
-                    </div>
-                  )}
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <dt className="text-xs text-muted-foreground">Pelapor</dt>
-                <dd>
-                  <ReporterDetailIdentity reporter={detailIssue.reporter} />
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <dt className="text-xs text-muted-foreground">Departemen Terkait</dt>
-                <dd>
-                  <DepartmentDetailIdentity department={detailIssue.department} />
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Waktu Pelaporan</dt>
-                <dd className="text-sm font-medium text-foreground tabular-nums">
-                  {formatDateTime(detailIssue.created_at)}
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Waktu Penyelesaian</dt>
-                <dd className="text-sm font-medium text-foreground tabular-nums">
-                  {detailIssue.resolved_at
-                    ? formatDateTime(detailIssue.resolved_at)
-                    : 'Belum selesai'}
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
-
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
+            <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+              <span className="text-xs font-semibold text-foreground">
                 Deskripsi Permasalahan
               </span>
               <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
@@ -918,10 +927,8 @@ export default function WorkplaceIssuesPage() {
               </p>
             </div>
 
-            <Separator />
-
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
+            <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+              <span className="text-xs font-semibold text-foreground">
                 Catatan &amp; Tindak Lanjut Manajer / HR
               </span>
               <p
@@ -945,13 +952,23 @@ export default function WorkplaceIssuesPage() {
         onOpenChange={setFormSheetOpen}
         title={editingIssue ? 'Ubah Laporan Masalah' : 'Laporkan Masalah Baru'}
         description="Sampaikan kendala secara jelas dan konstruktif untuk ditindaklanjuti."
+        headerBadge={
+          editingIssue && (
+            <>
+              <IssueKeyChip prefix="ISS" id={editingIssue.id} />
+              <StatusBadge
+                status={getIssueStatusMeta(editingIssue.status).status}
+                label={getIssueStatusMeta(editingIssue.status).label}
+              />
+            </>
+          )
+        }
         size="md"
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setFormSheetOpen(false)}
               disabled={formSubmitting}
             >
@@ -959,9 +976,8 @@ export default function WorkplaceIssuesPage() {
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="workplace-issue-form"
-              className="rounded-xl"
               disabled={formSubmitting}
             >
               {formSubmitting && <Spinner data-icon="inline-start" />}
@@ -988,7 +1004,7 @@ export default function WorkplaceIssuesPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -1007,7 +1023,7 @@ export default function WorkplaceIssuesPage() {
                 setIssueForm((prev) => ({ ...prev, category: val }))
               }
             >
-              <SelectTrigger id="wi-category" className="h-10 w-full rounded-xl bg-background">
+              <SelectTrigger id="wi-category" className="h-9 w-full rounded-[6px]">
                 <SelectValue placeholder="Pilih Kategori" />
               </SelectTrigger>
               <SelectContent>
@@ -1036,7 +1052,7 @@ export default function WorkplaceIssuesPage() {
                 }))
               }
             >
-              <SelectTrigger id="wi-department" className="h-10 w-full rounded-xl bg-background">
+              <SelectTrigger id="wi-department" className="h-9 w-full rounded-[6px]">
                 <SelectValue placeholder="Otomatis sesuai departemen saya" />
               </SelectTrigger>
               <SelectContent>
@@ -1073,7 +1089,7 @@ export default function WorkplaceIssuesPage() {
                 setIssueForm((prev) => ({ ...prev, description: e.target.value }))
               }
               placeholder="Jelaskan situasi, dampak terhadap kenyamanan atau beban kerja, serta konteks lokasi/waktu bila relevan..."
-              className="rounded-xl bg-background"
+              className="rounded-[6px]"
             />
             <p className="text-xs text-muted-foreground tabular-nums">
               Minimal 10 karakter ({issueForm.description.trim().length} karakter tertulis).
@@ -1093,13 +1109,23 @@ export default function WorkplaceIssuesPage() {
               ? `Pelapor: ${followUpIssue.reporter?.full_name || '-'} · Kategori: ${followUpIssue.category}`
               : undefined
           }
+          headerBadge={
+            followUpIssue && (
+              <>
+                <IssueKeyChip prefix="ISS" id={followUpIssue.id} />
+                <StatusBadge
+                  status={getIssueStatusMeta(followUpIssue.status).status}
+                  label={getIssueStatusMeta(followUpIssue.status).label}
+                />
+              </>
+            )
+          }
           size="md"
           footer={
             <>
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-xl"
                 onClick={() => setFollowUpSheetOpen(false)}
                 disabled={followUpSubmitting}
               >
@@ -1107,9 +1133,8 @@ export default function WorkplaceIssuesPage() {
               </Button>
               <Button
                 type="submit"
-                variant="cta"
+                variant="default"
                 form="workplace-followup-form"
-                className="rounded-xl"
                 disabled={followUpSubmitting}
               >
                 {followUpSubmitting && <Spinner data-icon="inline-start" />}
@@ -1133,7 +1158,7 @@ export default function WorkplaceIssuesPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                    className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                    className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
                   >
                     <AlertCircle className="mt-0.5 size-4 shrink-0" />
                     <span>{followUpError}</span>
@@ -1141,7 +1166,7 @@ export default function WorkplaceIssuesPage() {
                 )}
               </AnimatePresence>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5">
                 <span className="text-xs font-medium text-muted-foreground">
                   Ringkasan Laporan
                 </span>
@@ -1163,7 +1188,7 @@ export default function WorkplaceIssuesPage() {
                     setFollowUpForm((prev) => ({ ...prev, status: val }))
                   }
                 >
-                  <SelectTrigger id="wi-followup-status" className="h-10 w-full rounded-xl bg-background">
+                  <SelectTrigger id="wi-followup-status" className="h-9 w-full rounded-[6px]">
                     <SelectValue placeholder="Pilih Status Penanganan" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1199,7 +1224,7 @@ export default function WorkplaceIssuesPage() {
                     }))
                   }
                   placeholder="Tuliskan langkah penanganan, penjadwalan ulang, atau solusi yang telah diterapkan..."
-                  className="rounded-xl bg-background"
+                  className="rounded-[6px]"
                 />
                 {followUpForm.status === 'resolved' && (
                   <p className="text-xs text-muted-foreground">

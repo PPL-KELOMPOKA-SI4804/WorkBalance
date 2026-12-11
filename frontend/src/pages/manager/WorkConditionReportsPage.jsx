@@ -34,6 +34,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
   DataTable,
+  IssueKeyChip,
   KpiStatCard,
   MonthPicker,
   StatusBadge,
@@ -181,11 +182,7 @@ export default function WorkConditionReportsPage() {
           const label = item.code ? `${item.code} · ${item.name}` : item.name;
           return (
             <div className="flex min-w-0 items-center gap-2" title={label}>
-              {item.code && (
-                <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-                  {item.code}
-                </Badge>
-              )}
+              {item.code && <IssueKeyChip code={item.code} size="sm" />}
               <span className="min-w-0 truncate text-xs font-medium text-foreground">
                 {item.name || '-'}
               </span>
@@ -322,13 +319,13 @@ export default function WorkConditionReportsPage() {
         minSize: 150,
         maxSize: 320,
         cell: ({ row }) => (
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-xs font-medium text-foreground">
+          <div className="flex min-w-0 flex-col items-start gap-0.5">
+            <span className="max-w-full truncate text-xs font-medium text-foreground">
               {row.original.full_name}
             </span>
-            <span className="truncate font-mono text-xs text-muted-foreground">
-              {row.original.employee_code}
-            </span>
+            {row.original.employee_code && (
+              <IssueKeyChip code={row.original.employee_code} size="sm" />
+            )}
           </div>
         ),
       },
@@ -340,9 +337,9 @@ export default function WorkConditionReportsPage() {
         maxSize: 280,
         cell: ({ row }) => (
           <div className="flex min-w-0 items-center gap-1.5">
-            <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-              {row.original.department_code}
-            </Badge>
+            {row.original.department_code && (
+              <IssueKeyChip code={row.original.department_code} size="sm" />
+            )}
             <span className="truncate text-xs text-foreground">
               {row.original.department_name}
             </span>
@@ -371,7 +368,7 @@ export default function WorkConditionReportsPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={row.original.risk_category} />
             {row.original.is_overridden && (
-              <StatusBadge status="override" label="PP 35" />
+              <StatusBadge status="override" label="PP 35" appearance="bold" />
             )}
           </div>
         ),
@@ -414,11 +411,11 @@ export default function WorkConditionReportsPage() {
         {/* Report Builder Controls */}
         <form
           onSubmit={handleGenerateReport}
-          className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 print:hidden"
+          className="flex flex-col gap-4 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)] print:hidden"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold tracking-[-0.02em] text-foreground">
+              <h2 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                 Penyusunan &amp; Ekspor Laporan Periodik
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -432,7 +429,6 @@ export default function WorkConditionReportsPage() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="rounded-xl"
                 onClick={resetBuilder}
               >
                 <RotateCcw className="size-4" data-icon="inline-start" />
@@ -443,7 +439,6 @@ export default function WorkConditionReportsPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-xl"
                 onClick={handlePrintPdf}
                 disabled={loading || !report}
               >
@@ -455,7 +450,6 @@ export default function WorkConditionReportsPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="rounded-xl"
                 onClick={handleDownloadCsv}
                 disabled={loading || downloadingCsv}
               >
@@ -469,9 +463,8 @@ export default function WorkConditionReportsPage() {
 
               <Button
                 type="submit"
-                variant="cta"
+                variant="default"
                 size="sm"
-                className="rounded-xl"
                 disabled={loading || generating}
               >
                 {generating ? (
@@ -510,7 +503,7 @@ export default function WorkConditionReportsPage() {
                 <SelectTrigger
                   id="rpt-department"
                   size="sm"
-                  className="h-9 w-full rounded-xl bg-background text-xs"
+                  className="h-8 w-full rounded-[6px] text-xs"
                 >
                   <SelectValue placeholder="Seluruh Departemen" />
                 </SelectTrigger>
@@ -542,12 +535,12 @@ export default function WorkConditionReportsPage() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Catatan fokus evaluasi atau arahan tindak lanjut..."
-                className="min-h-9 rounded-xl bg-background text-xs"
+                className="min-h-8 rounded-[6px] text-xs"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center gap-6 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] px-4 py-2.5">
             <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-foreground">
               <Switch
                 checked={includeEmployeeRisks}
@@ -578,7 +571,7 @@ export default function WorkConditionReportsPage() {
         {errorMsg && !loading && (
           <div
             role="alert"
-            className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-danger-border bg-danger-subtle p-5 sm:flex-row sm:items-center"
+            className="flex flex-col items-start justify-between gap-4 rounded-[8px] border border-danger-border bg-danger-subtle p-5 sm:flex-row sm:items-center"
           >
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-danger" />
@@ -589,7 +582,7 @@ export default function WorkConditionReportsPage() {
                 <p className="mt-0.5 text-xs text-muted-foreground">{errorMsg}</p>
               </div>
             </div>
-            <Button variant="outline" size="sm" className="rounded-xl" onClick={loadPreview}>
+            <Button variant="outline" size="sm" onClick={loadPreview}>
               <RotateCcw className="size-4" data-icon="inline-start" />
               Coba Lagi
             </Button>
@@ -599,29 +592,29 @@ export default function WorkConditionReportsPage() {
         {/* Loading Skeleton */}
         {loading ? (
           <div className="flex flex-col gap-6">
-            <Skeleton className="h-28 rounded-2xl" />
+            <Skeleton className="h-28 rounded-[8px]" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {[1, 2, 3, 4].map((n) => (
-                <Skeleton key={n} className="h-32 rounded-2xl" />
+                <Skeleton key={n} className="h-32 rounded-[8px]" />
               ))}
             </div>
-            <Skeleton className="h-72 rounded-2xl" />
+            <Skeleton className="h-72 rounded-[8px]" />
           </div>
         ) : report ? (
           <>
             {/* Report Header Card */}
-            <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+            <section className="flex flex-col gap-3 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)]">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className="font-mono text-xs font-normal">
-                      {meta.report_code}
-                    </Badge>
+                    {meta.report_code && (
+                      <IssueKeyChip code={meta.report_code} tone="info" />
+                    )}
                     <Badge variant="secondary" className="text-xs font-normal">
                       {meta.scope_label}
                     </Badge>
                   </div>
-                  <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-foreground">
+                  <h2 className="mt-1 font-heading text-lg font-semibold tracking-[-0.02em] text-foreground">
                     {meta.title}
                   </h2>
                   <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
@@ -640,7 +633,7 @@ export default function WorkConditionReportsPage() {
               </div>
 
               {meta.notes && (
-                <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-xs text-foreground">
+                <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-xs text-foreground">
                   <span className="font-semibold">Catatan Eksekutif: </span>
                   <span>{meta.notes}</span>
                 </div>
@@ -718,11 +711,11 @@ export default function WorkConditionReportsPage() {
             {(safetySummary || competencySummary) && (
               <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {safetySummary && (
-                  <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
+                  <div className="flex flex-col gap-4 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)]">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <ShieldCheck className="size-4 text-primary" />
-                        <h3 className="text-sm font-bold text-foreground">
+                        <ShieldCheck className="size-4 text-[var(--ds-icon-brand)]" />
+                        <h3 className="font-heading text-sm font-semibold text-foreground">
                           Ringkasan Keselamatan Kerja (K3)
                         </h3>
                       </div>
@@ -766,11 +759,11 @@ export default function WorkConditionReportsPage() {
                 )}
 
                 {competencySummary && (
-                  <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
+                  <div className="flex flex-col gap-4 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)]">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Target className="size-4 text-primary" />
-                        <h3 className="text-sm font-bold text-foreground">
+                        <Target className="size-4 text-[var(--ds-icon-brand)]" />
+                        <h3 className="font-heading text-sm font-semibold text-foreground">
                           Ringkasan Kompetensi &amp; Pelatihan
                         </h3>
                       </div>
@@ -819,7 +812,7 @@ export default function WorkConditionReportsPage() {
             )}
 
             {/* Governance & NFR-02 Privacy Notice */}
-            <footer className="flex flex-col gap-1.5 rounded-2xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground">
+            <footer className="flex flex-col gap-1.5 rounded-[8px] border border-border bg-[var(--ds-surface-sunken)] p-4 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">{meta.privacy_notice}</p>
               <p>{meta.disclaimer}</p>
             </footer>

@@ -19,7 +19,6 @@ import { getInitials } from '@/lib/navigation';
 import { extractApiError } from '@/services/api';
 import { safetyIncidentService } from '@/services/safetyIncidentService';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,6 +39,7 @@ import {
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -108,18 +108,24 @@ function ReporterDetailIdentity({ reporter }) {
   return (
     <div className="flex items-center gap-2.5">
       <Avatar className="size-8 border border-border">
-        <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+        <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
           {getInitials(rep.full_name)}
         </AvatarFallback>
       </Avatar>
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-sm font-medium text-foreground">
           {rep.full_name || '-'}
         </span>
-        <span className="truncate text-xs text-muted-foreground">
-          <span className="font-mono font-normal">{rep.employee_code || '-'}</span>
-          {rep.position?.title ? ` · ${rep.position.title}` : ''}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          {rep.employee_code ? (
+            <IssueKeyChip code={rep.employee_code} size="sm" />
+          ) : (
+            <span className="font-mono font-normal">-</span>
+          )}
+          {rep.position?.title ? (
+            <span className="truncate">· {rep.position.title}</span>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -131,10 +137,8 @@ function DepartmentDetailIdentity({ department }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Badge variant="outline" className="font-mono text-xs font-normal">
-        {department.code}
-      </Badge>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {department.code && <IssueKeyChip code={department.code} size="sm" />}
       <span className="text-sm font-medium text-foreground">{department.name}</span>
     </div>
   );
@@ -428,21 +432,20 @@ export default function SafetyIncidentsPage() {
         cell: ({ row }) => {
           const rep = row.original.reporter || {};
           const name = rep.full_name || '-';
-          const code = rep.employee_code || '-';
+          const code = rep.employee_code || '';
+          const tooltip = code ? `${name} (${code})` : name;
           return (
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5" title={tooltip}>
               <Avatar className="size-7 shrink-0 border border-border">
-                <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                   {getInitials(name)}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate text-xs font-medium text-foreground" title={name}>
+              <div className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="max-w-full truncate text-xs font-medium text-foreground">
                   {name}
                 </span>
-                <span className="truncate font-mono text-xs text-muted-foreground" title={code}>
-                  {code}
-                </span>
+                {code && <IssueKeyChip code={code} size="sm" />}
               </div>
             </div>
           );
@@ -466,11 +469,7 @@ export default function SafetyIncidentsPage() {
           const label = dept.code ? `${dept.code} · ${dept.name}` : dept.name || '-';
           return (
             <div className="flex min-w-0 items-center gap-1.5" title={label}>
-              {dept.code && (
-                <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-                  {dept.code}
-                </Badge>
-              )}
+              {dept.code && <IssueKeyChip code={dept.code} size="sm" />}
               <span className="min-w-0 truncate text-xs text-foreground">
                 {dept.name || '-'}
               </span>
@@ -500,17 +499,25 @@ export default function SafetyIncidentsPage() {
       {
         accessorKey: 'location',
         header: 'Lokasi',
-        size: 205,
-        minSize: 140,
-        maxSize: 340,
-        cell: ({ row }) => (
-          <span
-            className="block truncate text-xs font-medium text-foreground"
-            title={row.original.location || '-'}
-          >
-            {row.original.location || '-'}
-          </span>
-        ),
+        size: 245,
+        minSize: 165,
+        maxSize: 380,
+        cell: ({ row }) => {
+          const location = row.original.location || '-';
+          return (
+            <div className="flex min-w-0 items-center gap-2" title={location}>
+              <IssueKeyChip
+                prefix="INC"
+                id={row.original.id}
+                tone={row.original.severity === 'severe' ? 'danger' : 'neutral'}
+                size="sm"
+              />
+              <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                {location}
+              </span>
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'severity',
@@ -522,7 +529,11 @@ export default function SafetyIncidentsPage() {
           const meta = getSeverityMeta(row.original.severity);
           return (
             <div className="whitespace-nowrap">
-              <StatusBadge status={meta.status} label={meta.label} />
+              <StatusBadge
+                status={meta.status}
+                label={meta.label}
+                appearance={row.original.severity === 'severe' ? 'bold' : 'subtle'}
+              />
             </div>
           );
         },
@@ -630,7 +641,7 @@ export default function SafetyIncidentsPage() {
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -702,12 +713,12 @@ export default function SafetyIncidentsPage() {
           emptyAction={
             <div className="flex flex-wrap items-center justify-center gap-2">
               {hasActiveFilters && (
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={resetFilters}>
+                <Button variant="outline" size="sm" onClick={resetFilters}>
                   <RotateCcw className="size-4" data-icon="inline-start" />
                   Reset Filter
                 </Button>
               )}
-              <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSheet}>
+              <Button variant="default" size="sm" onClick={openCreateSheet}>
                 <Plus className="size-4" data-icon="inline-start" />
                 Laporkan Insiden K3
               </Button>
@@ -724,7 +735,7 @@ export default function SafetyIncidentsPage() {
                   id="si-filter-status"
                   size="sm"
                   aria-label="Filter status insiden K3"
-                  className="h-9 w-40 rounded-xl bg-background text-xs"
+                  className="h-8 w-40 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Status" />
                 </SelectTrigger>
@@ -747,7 +758,7 @@ export default function SafetyIncidentsPage() {
                   id="si-filter-severity"
                   size="sm"
                   aria-label="Filter tingkat keparahan K3"
-                  className="h-9 w-40 rounded-xl bg-background text-xs"
+                  className="h-8 w-40 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Keparahan" />
                 </SelectTrigger>
@@ -770,7 +781,7 @@ export default function SafetyIncidentsPage() {
                   id="si-filter-department"
                   size="sm"
                   aria-label="Filter departemen insiden K3"
-                  className="h-9 w-44 rounded-xl bg-background text-xs"
+                  className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Departemen" />
                 </SelectTrigger>
@@ -803,7 +814,7 @@ export default function SafetyIncidentsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                       onClick={resetFilters}
                     >
                       <RotateCcw className="size-4" data-icon="inline-start" />
@@ -815,7 +826,12 @@ export default function SafetyIncidentsPage() {
             </div>
           }
           actionsSlot={
-            <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSheet}>
+            <Button
+              variant="default"
+              size="sm"
+              className="h-8 rounded-[6px] text-xs"
+              onClick={openCreateSheet}
+            >
               <Plus className="size-4" data-icon="inline-start" />
               Laporkan Insiden K3
             </Button>
@@ -830,24 +846,95 @@ export default function SafetyIncidentsPage() {
         title="Detail Laporan Insiden K3"
         description={
           detailIncident
-            ? `ID #${detailIncident.id} · Dicatat ${formatDateTime(detailIncident.created_at)}`
+            ? `Dicatat ${formatDateTime(detailIncident.created_at)}`
             : undefined
         }
-        size="lg"
+        headerBadge={
+          detailIncident && (
+            <>
+              <IssueKeyChip
+                prefix="INC"
+                id={detailIncident.id}
+                tone={detailIncident.severity === 'severe' ? 'danger' : 'neutral'}
+              />
+              {detailStatusMeta && (
+                <StatusBadge
+                  status={detailStatusMeta.status}
+                  label={detailStatusMeta.label}
+                />
+              )}
+              {detailSeverityMeta && (
+                <StatusBadge
+                  status={detailSeverityMeta.status}
+                  label={`Keparahan: ${detailSeverityMeta.label}`}
+                  appearance={detailIncident.severity === 'severe' ? 'bold' : 'subtle'}
+                />
+              )}
+            </>
+          )
+        }
+        metaTitle="Detail Insiden K3"
+        metaPanel={
+          detailIncident && (
+            <div className="flex flex-col gap-4 text-xs">
+              <div>
+                <span className="mb-2 block text-[11px] text-muted-foreground">Pelapor</span>
+                <ReporterDetailIdentity reporter={detailIncident.reporter} />
+              </div>
+
+              <Separator />
+
+              <dl className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="shrink-0 text-muted-foreground">Departemen</dt>
+                  <dd className="flex flex-wrap items-center justify-end gap-1.5 text-right font-medium text-foreground">
+                    <DepartmentDetailIdentity department={detailIncident.department} />
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Tanggal Kejadian</dt>
+                  <dd className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
+                    <Calendar className="size-3.5 text-muted-foreground" />
+                    {formatDate(detailIncident.incident_date)}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Keparahan</dt>
+                  <dd>
+                    {detailSeverityMeta && (
+                      <StatusBadge
+                        status={detailSeverityMeta.status}
+                        label={detailSeverityMeta.label}
+                        appearance={detailIncident.severity === 'severe' ? 'bold' : 'subtle'}
+                      />
+                    )}
+                  </dd>
+                </div>
+
+                <div className="flex flex-col gap-1 pt-1">
+                  <dt className="text-muted-foreground">Progres Penanganan</dt>
+                  <dd className="leading-relaxed text-foreground">
+                    {detailStatusMeta?.detailText || '-'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )
+        }
         loading={detailLoading}
         footer={
           <>
             <Button
               variant="outline"
-              className="rounded-xl"
               onClick={() => setDetailSheetOpen(false)}
             >
               Tutup
             </Button>
             {canHandle && detailIncident && (
               <Button
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = detailIncident;
                   setDetailSheetOpen(false);
@@ -860,8 +947,7 @@ export default function SafetyIncidentsPage() {
             )}
             {isEmployee && detailIncident?.status === 'reported' && (
               <Button
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = detailIncident;
                   setDetailSheetOpen(false);
@@ -876,72 +962,27 @@ export default function SafetyIncidentsPage() {
         }
       >
         {detailIncident && (
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                {detailStatusMeta && (
-                  <StatusBadge
-                    status={detailStatusMeta.status}
-                    label={detailStatusMeta.label}
-                  />
-                )}
-                {detailSeverityMeta && (
-                  <StatusBadge
-                    status={detailSeverityMeta.status}
-                    label={`Keparahan: ${detailSeverityMeta.label}`}
-                  />
-                )}
-              </div>
-              <div className="flex items-center gap-2 text-base font-bold tracking-[-0.02em] text-foreground">
-                <MapPin className="size-4 shrink-0 text-primary" />
-                <span>{detailIncident.location}</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                <Calendar className="size-3.5 shrink-0" />
-                <span>Tanggal kejadian: {formatDate(detailIncident.incident_date)}</span>
-              </div>
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center gap-2 text-base font-bold tracking-[-0.02em] text-foreground">
+              <MapPin className="size-4 shrink-0 text-primary" />
+              <span>{detailIncident.location}</span>
             </div>
 
-            <Separator />
-
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <dt className="text-xs text-muted-foreground">Pelapor</dt>
-                <dd>
-                  <ReporterDetailIdentity reporter={detailIncident.reporter} />
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <dt className="text-xs text-muted-foreground">Departemen Terkait</dt>
-                <dd>
-                  <DepartmentDetailIdentity department={detailIncident.department} />
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Evaluasi Keparahan</dt>
-                <dd className="text-xs leading-relaxed text-muted-foreground">
-                  {detailSeverityMeta?.detailText || '-'}
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Progres Penanganan</dt>
-                <dd className="text-xs leading-relaxed text-muted-foreground">
-                  {detailStatusMeta?.detailText || '-'}
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
-
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
+            <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+              <span className="text-xs font-semibold text-foreground">
                 Kronologi &amp; Deskripsi Insiden K3
               </span>
               <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
                 {detailIncident.description}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+              <span className="text-xs font-semibold text-foreground">
+                Evaluasi Keparahan
+              </span>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {detailSeverityMeta?.detailText || '-'}
               </p>
             </div>
           </div>
@@ -954,13 +995,27 @@ export default function SafetyIncidentsPage() {
         onOpenChange={setFormSheetOpen}
         title={editingIncident ? 'Ubah Laporan Insiden K3' : 'Laporkan Insiden K3'}
         description="Laporkan insiden atau potensi bahaya keselamatan kerja agar segera dimitigasi secara preventif."
+        headerBadge={
+          editingIncident && (
+            <>
+              <IssueKeyChip
+                prefix="INC"
+                id={editingIncident.id}
+                tone={editingIncident.severity === 'severe' ? 'danger' : 'neutral'}
+              />
+              <StatusBadge
+                status={getIncidentStatusMeta(editingIncident.status).status}
+                label={getIncidentStatusMeta(editingIncident.status).label}
+              />
+            </>
+          )
+        }
         size="md"
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setFormSheetOpen(false)}
               disabled={formSubmitting}
             >
@@ -968,9 +1023,8 @@ export default function SafetyIncidentsPage() {
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="safety-incident-form"
-              className="rounded-xl"
               disabled={formSubmitting}
             >
               {formSubmitting && <Spinner data-icon="inline-start" />}
@@ -997,7 +1051,7 @@ export default function SafetyIncidentsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -1017,7 +1071,7 @@ export default function SafetyIncidentsPage() {
                 onChange={(val) =>
                   setIncidentForm((prev) => ({ ...prev, incident_date: val }))
                 }
-                className="h-10 rounded-xl"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -1032,7 +1086,7 @@ export default function SafetyIncidentsPage() {
                   setIncidentForm((prev) => ({ ...prev, severity: val }))
                 }
               >
-                <SelectTrigger id="si-severity" className="h-10 w-full rounded-xl bg-background">
+                <SelectTrigger id="si-severity" className="h-9 w-full rounded-[6px]">
                   <SelectValue placeholder="Pilih Keparahan" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1057,7 +1111,7 @@ export default function SafetyIncidentsPage() {
                 setIncidentForm((prev) => ({ ...prev, location: e.target.value }))
               }
               placeholder="Contoh: Ruang Server Lantai 3 atau Tangga Darurat Timur"
-              className="h-10 rounded-xl bg-background"
+              className="h-9 rounded-[6px]"
               required
             />
           </div>
@@ -1076,7 +1130,7 @@ export default function SafetyIncidentsPage() {
                 }))
               }
             >
-              <SelectTrigger id="si-department" className="h-10 w-full rounded-xl bg-background">
+              <SelectTrigger id="si-department" className="h-9 w-full rounded-[6px]">
                 <SelectValue placeholder="Otomatis sesuai departemen saya" />
               </SelectTrigger>
               <SelectContent>
@@ -1112,7 +1166,7 @@ export default function SafetyIncidentsPage() {
                 setIncidentForm((prev) => ({ ...prev, description: e.target.value }))
               }
               placeholder="Jelaskan kondisi bahaya, peralatan terdampak, serta langkah pengamanan awal..."
-              className="rounded-xl bg-background"
+              className="rounded-[6px]"
             />
             <p className="text-xs text-muted-foreground tabular-nums">
               Minimal 10 karakter ({incidentForm.description.trim().length} karakter tertulis).
@@ -1132,13 +1186,32 @@ export default function SafetyIncidentsPage() {
               ? `${mitigationIncident.location} · Pelapor: ${mitigationIncident.reporter?.full_name || '-'}`
               : undefined
           }
+          headerBadge={
+            mitigationIncident && (
+              <>
+                <IssueKeyChip
+                  prefix="INC"
+                  id={mitigationIncident.id}
+                  tone={mitigationIncident.severity === 'severe' ? 'danger' : 'neutral'}
+                />
+                <StatusBadge
+                  status={getIncidentStatusMeta(mitigationIncident.status).status}
+                  label={getIncidentStatusMeta(mitigationIncident.status).label}
+                />
+                <StatusBadge
+                  status={getSeverityMeta(mitigationIncident.severity).status}
+                  label={getSeverityMeta(mitigationIncident.severity).label}
+                  appearance={mitigationIncident.severity === 'severe' ? 'bold' : 'subtle'}
+                />
+              </>
+            )
+          }
           size="md"
           footer={
             <>
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-xl"
                 onClick={() => setMitigationSheetOpen(false)}
                 disabled={mitigationSubmitting}
               >
@@ -1146,9 +1219,8 @@ export default function SafetyIncidentsPage() {
               </Button>
               <Button
                 type="submit"
-                variant="cta"
+                variant="default"
                 form="safety-mitigation-form"
-                className="rounded-xl"
                 disabled={mitigationSubmitting}
               >
                 {mitigationSubmitting && <Spinner data-icon="inline-start" />}
@@ -1172,7 +1244,7 @@ export default function SafetyIncidentsPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                    className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                    className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
                   >
                     <AlertCircle className="mt-0.5 size-4 shrink-0" />
                     <span>{mitigationError}</span>
@@ -1180,7 +1252,7 @@ export default function SafetyIncidentsPage() {
                 )}
               </AnimatePresence>
 
-              <div className="rounded-xl border border-border bg-muted/40 p-3.5">
+              <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5">
                 <span className="text-xs font-medium text-muted-foreground">
                   Ringkasan Kronologi
                 </span>
@@ -1202,7 +1274,7 @@ export default function SafetyIncidentsPage() {
                 >
                   <SelectTrigger
                     id="si-mitigation-status"
-                    className="h-10 w-full rounded-xl bg-background"
+                    className="h-9 w-full rounded-[6px]"
                   >
                     <SelectValue placeholder="Pilih Status Penanganan" />
                   </SelectTrigger>
@@ -1229,7 +1301,7 @@ export default function SafetyIncidentsPage() {
                 >
                   <SelectTrigger
                     id="si-mitigation-severity"
-                    className="h-10 w-full rounded-xl bg-background"
+                    className="h-9 w-full rounded-[6px]"
                   >
                     <SelectValue placeholder="Pilih Keparahan" />
                   </SelectTrigger>

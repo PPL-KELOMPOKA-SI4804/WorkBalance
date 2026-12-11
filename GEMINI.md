@@ -67,24 +67,25 @@ Setiap kali menerima instruksi fitur atau perbaikan (_bugfix_), ikuti siklus ber
 
 ---
 
-## 4. Aturan Teknis Frontend (`frontend/` — React, Tailwind & Recharts)
+## 4. Aturan Teknis Frontend (`frontend/`: React, Tailwind CSS v4, & Recharts)
 
-### 4.1 Konsistensi Visual & Design Tokens (`DESIGN.md`)
+### 4.1 Konsistensi Visual & Design Tokens (`DESIGN.md` v4.0)
 
-- **Palet Warna Resmi:** Gunakan token merek **WorkBalance** secara disiplin:
-  - _Primary Blue:_ `#0284C7` (Aksi utama, navigasi aktif, kata _Balance_)[cite: 6].
-  - _Success Green:_ `#10B981` (Risiko Rendah, Skor Baik $\ge 75$, status _Approved_)[cite: 6].
-  - _Accent Orange:_ `#F59E0B` (Risiko Sedang, Perlu Perhatian $50-74$, status _Pending_)[cite: 6].
-  - _Slate Dark:_ `#1E293B` (Tipografi utama, kata _Work_, elemen kontras tinggi)[cite: 6].
-  - _Danger Red:_ `#EF4444` (Risiko Tinggi / _Override_ PP 35/2021, Prioritas Tindakan $< 50$).
-  - _Surface Canvas:_ `#F8FAFC` dengan kartu `#FFFFFF` (`rounded-xl border border-slate-200/80`).
-- **Tipografi & Angka:** Gunakan font `Plus Jakarta Sans` / `Inter`. Seluruh angka metrik KPI, durasi jam, dan skor pada tabel/kartu wajib menggunakan kelas `tabular-nums`.
-- **Terminologi Non-Punitive:** Jangan gunakan label seperti _"Kinerja Buruk"_ atau _"Pegawai Bermasalah"_. Gunakan label pendukung keputusan sesuai PRD seperti _"Risiko Beban Tinggi"_, _"Perlu Redistribusi Tugas"_, atau _"Perlu Perhatian"_[cite: 1].
+- **Palet Warna Resmi Atlassian Design System (ADS Visual Refresh):** Gunakan token `--ds-*` dan alias semantik pada [frontend/src/index.css](file:///c:/Kuliah/PPL/WorkBalance/frontend/src/index.css) untuk mode Light & Dark (jangan menulis warna hex hardcoded, `oklch(...)`, atau kelas palet Tailwind mentah seperti `slate-*`/`emerald-*` di luar `index.css`):
+  - _Primary Brand Blue:_ `--ds-background-brand-bold` (`#1868DB` Light / `#669DF1` Dark) melalui `Button variant="default"`, navigasi & tab aktif (`--ds-background-selected` / `--ds-text-selected`), tautan (`--ds-link`), dan kata _Balance_.
+  - _Success:_ `--ds-text-success-bolder` / `--ds-background-success-subtler` / `--ds-background-success-bold` (`#5B7F24` Light / `#94C748` Dark) untuk Risiko Rendah, Skor Baik (>= 75), status _Approved_ / _Completed_.
+  - _Warning:_ `--ds-text-warning-bolder` / `--ds-background-warning-subtler` / `--ds-background-warning-bold` (`#FBC828`) untuk Risiko Sedang, Perlu Perhatian (50-74), status _Pending_ / _In Progress_.
+  - _Danger:_ `--ds-text-danger-bolder` / `--ds-background-danger-subtler` / `--ds-background-danger-bold` (`#C9372C` Light / `#F87168` Dark) untuk Risiko Tinggi / _Override_ PP 35/2021, insiden K3 `severe`, Prioritas Tindakan (< 50).
+  - _Discovery & Info:_ `--ds-background-discovery-bold` (`#964AC0` Light / `#C97CF4` Dark) untuk rekomendasi sistem/survei, serta `--ds-background-information-bold` (`#1868DB` / `#669DF1`) untuk status terencana/terbuka.
+  - _Surface Hierarchy & Geometri Jira:_ Kanvas dasar `--ds-surface-sunken` (`#F8F8F8` Light / `#18191A` Dark), permukaan `--ds-surface` (`#FFFFFF` / `#1F1F21`), kartu terangkat `--ds-surface-raised` (`#FFFFFF` / `#242528`, `rounded-[8px] border border-border shadow-[var(--ds-shadow-raised)]`), overlay `--ds-surface-overlay` (`#FFFFFF` / `#2B2C2F`, `shadow-[var(--ds-shadow-overlay)]`), kontrol `rounded-[6px]`, chip kunci `rounded-[4px]`, dan Status Lozenge `rounded-[3px]`.
+- **Tipografi & Angka:** Gunakan font self-hosted `Inter Variable` (`--font-sans` / `--font-heading`) dan `JetBrains Mono Variable` (`--font-mono` untuk `IssueKeyChip` & shortcut keycap). Seluruh angka metrik KPI, durasi jam, dan skor pada tabel/kartu wajib menggunakan kelas `tabular-nums`.
+- **Terminologi Non-Punitive & Zero Em Dash:** Jangan gunakan label seperti _"Kinerja Buruk"_ atau _"Pegawai Bermasalah"_. Gunakan label pendukung keputusan sesuai PRD seperti _"Risiko Beban Tinggi"_, _"Perlu Redistribusi Tugas"_, atau _"Perlu Perhatian"_[cite: 1], serta pastikan `0` karakter em dash (`U+2014`) pada seluruh UI.
 
-### 4.2 Kualitas Komponen & State Handling
+### 4.2 Kualitas Komponen, Pola Jira, & State Handling
 
-- **Penanganan State UI Lengkap:** Setiap komponen yang memuat data dari API wajib menangani empat _state_ secara eksplisit: `Loading` (_skeleton loader_ halus), `Empty` (_empty state_ informatif dengan ajakan aksi), `Error` (pesan galat jelas dengan tombol _Coba Lagi_), dan `Success`.
-- **Kepatuhan Recharts:** Seluruh grafik (tren _Workload Risk_, komposisi _Hours Logged_, dan _Radial Donut Gauge_ untuk _Decent Work Score_) harus dibungkus dalam `<ResponsiveContainer width="100%" height={...}>` agar responsif tanpa _overflow_.
+- **Komponen & Pola Standar:** Gunakan blok siap pakai dari `@/components/workbalance`: `AppShell` (Global Top Bar `56px` + Sidebar `240px`/`56px`), `PageHeader`, `StatusBadge` (Jira Lozenge `subtle`/`bold`), `IssueKeyChip`, `DataTable` (`border-b-2`, resizing & `OverflowTooltipCell`), `FormSheet` (layout 2-kolom `metaPanel` untuk detail/audit), dan `KanbanBoard` (`Daftar | Papan`).
+- **Penanganan State UI Lengkap:** Setiap komponen yang memuat data dari API wajib menangani empat _state_ secara eksplisit: `Loading` (_skeleton loader_ halus `rounded-[8px]`/`rounded-[6px]`), `Empty` (_empty state_ informatif dengan ajakan aksi), `Error` (pesan galat jelas dengan tombol _Coba Lagi_), dan `Success`.
+- **Kepatuhan Recharts:** Seluruh grafik (tren _Workload Risk_, komposisi _Hours Logged_, dan _Radial Donut Gauge_ untuk _Decent Work Score_) harus dibungkus dalam `<ResponsiveContainer width="100%" height={...}>` dan memakai token `--ds-chart-*` agar responsif tanpa _overflow_.
 - **Privasi & Isolasi Rute:** Bungkus rute halaman dengan `RoleRouteGuard`. Pastikan peran `employee` tidak dapat mengakses `/manager/*` atau `/admin/*`, dan peran `manager` tidak melihat data mentah survei individu[cite: 1].
 
 ---

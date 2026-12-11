@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#12151e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f8f8f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#18191a" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>WorkBalance</title>
     <script>
@@ -17,6 +17,7 @@
             window.matchMedia('(prefers-color-scheme: dark)').matches;
           var dark = stored === 'dark' || (stored !== 'light' && prefersDark);
           document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.dataset.colorMode = dark ? 'dark' : 'light';
           document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
         } catch (e) {}
       })();

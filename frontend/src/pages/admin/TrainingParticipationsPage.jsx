@@ -38,6 +38,7 @@ import {
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -70,17 +71,19 @@ function EmployeeDetailIdentity({ employee }) {
   return (
     <div className="flex items-center gap-2.5">
       <Avatar className="size-8 border border-border">
-        <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+        <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
           {getInitials(emp.full_name)}
         </AvatarFallback>
       </Avatar>
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-col gap-0.5">
         <span className="truncate text-sm font-medium text-foreground">
           {emp.full_name || '-'}
         </span>
-        <span className="truncate text-xs text-muted-foreground">
-          <span className="font-mono font-normal">{emp.employee_code || '-'}</span>
-        </span>
+        {emp.employee_code ? (
+          <IssueKeyChip code={emp.employee_code} size="sm" className="w-fit" />
+        ) : (
+          <span className="text-xs text-muted-foreground">-</span>
+        )}
       </div>
     </div>
   );
@@ -344,27 +347,26 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
           cell: ({ row }) => {
             const emp = row.original.employee || {};
             const name = emp.full_name || '-';
-            const code = emp.employee_code || '-';
+            const code = emp.employee_code;
             return (
               <div className="flex min-w-0 items-center gap-2.5">
                 <Avatar className="size-7 shrink-0 border border-border">
-                  <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                  <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                     {getInitials(name)}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <span
                     className="truncate text-xs font-medium text-foreground"
                     title={name}
                   >
                     {name}
                   </span>
-                  <span
-                    className="truncate font-mono text-xs text-muted-foreground"
-                    title={code}
-                  >
-                    {code}
-                  </span>
+                  {code ? (
+                    <IssueKeyChip code={code} size="sm" title={code} className="w-fit" />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">-</span>
+                  )}
                 </div>
               </div>
             );
@@ -385,11 +387,7 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
             const label = dept.code ? `${dept.code} · ${dept.name}` : dept.name || '-';
             return (
               <div className="flex min-w-0 items-center gap-1.5" title={label}>
-                {dept.code && (
-                  <Badge variant="outline" className="shrink-0 font-mono text-xs font-normal">
-                    {dept.code}
-                  </Badge>
-                )}
+                {dept.code && <IssueKeyChip code={dept.code} size="sm" />}
                 <span className="min-w-0 truncate text-xs text-foreground">
                   {dept.name || '-'}
                 </span>
@@ -411,12 +409,12 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
         cell: ({ row }) => {
           const title = row.original.training?.title || '-';
           return (
-            <span
-              className="block truncate text-xs font-medium text-foreground"
-              title={title}
-            >
-              {title}
-            </span>
+            <div className="flex min-w-0 items-center gap-2" title={title}>
+              <IssueKeyChip prefix="PRT" id={row.original.id} size="sm" />
+              <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                {title}
+              </span>
+            </div>
           );
         },
       },
@@ -575,7 +573,7 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -646,13 +644,23 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
           emptyAction={
             <div className="flex flex-wrap items-center justify-center gap-2">
               {hasActiveFilters && (
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={resetFilters}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-[6px] text-xs"
+                  onClick={resetFilters}
+                >
                   <RotateCcw className="size-4" data-icon="inline-start" />
                   Reset Filter
                 </Button>
               )}
               {!readOnly && (
-                <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSheet}>
+                <Button
+                  variant="default"
+                  size="sm"
+                  className="h-8 rounded-[6px] px-3 text-xs"
+                  onClick={openCreateSheet}
+                >
                   <Plus className="size-4" data-icon="inline-start" />
                   Daftarkan Peserta
                 </Button>
@@ -668,9 +676,8 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
               >
                 <SelectTrigger
                   id="tp-filter-status"
-                  size="sm"
                   aria-label="Filter Status Partisipasi"
-                  className="h-9 w-40 rounded-xl bg-background text-xs"
+                  className="h-8 w-40 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Status" />
                 </SelectTrigger>
@@ -695,9 +702,8 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
                   >
                     <SelectTrigger
                       id="tp-filter-training"
-                      size="sm"
                       aria-label="Filter Program Pelatihan"
-                      className="h-9 w-48 rounded-xl bg-background text-xs"
+                      className="h-8 w-48 rounded-[6px] text-xs data-[size=default]:h-8"
                     >
                       <SelectValue placeholder="Semua Pelatihan" />
                     </SelectTrigger>
@@ -722,9 +728,8 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
                   >
                     <SelectTrigger
                       id="tp-filter-department"
-                      size="sm"
                       aria-label="Filter Departemen"
-                      className="h-9 w-44 rounded-xl bg-background text-xs"
+                      className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                     >
                       <SelectValue placeholder="Semua Departemen" />
                     </SelectTrigger>
@@ -754,7 +759,7 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                       onClick={resetFilters}
                     >
                       <RotateCcw className="size-4" data-icon="inline-start" />
@@ -767,7 +772,12 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
           }
           actionsSlot={
             !readOnly ? (
-              <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSheet}>
+              <Button
+                variant="default"
+                size="sm"
+                className="h-8 rounded-[6px] px-3 text-xs"
+                onClick={openCreateSheet}
+              >
                 <Plus className="size-4" data-icon="inline-start" />
                 Daftarkan Peserta
               </Button>
@@ -782,21 +792,105 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
         onOpenChange={setDetailSheetOpen}
         title="Detail Partisipasi Pelatihan"
         description={selectedParticipation?.training?.title || undefined}
-        size="md"
+        headerBadge={
+          selectedParticipation && (
+            <>
+              <IssueKeyChip prefix="PRT" id={selectedParticipation.id} />
+              {selectedStatusMeta && (
+                <StatusBadge
+                  status={selectedStatusMeta.status}
+                  tone={selectedStatusMeta.tone}
+                  label={selectedStatusMeta.label}
+                />
+              )}
+            </>
+          )
+        }
+        metaTitle="Detail Partisipasi"
+        metaPanel={
+          selectedParticipation && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Pegawai</dt>
+                <dd className="flex items-center gap-1.5 text-right font-medium text-foreground">
+                  {selectedParticipation.employee?.employee_code && (
+                    <IssueKeyChip
+                      code={selectedParticipation.employee.employee_code}
+                      size="sm"
+                    />
+                  )}
+                  <span>{selectedParticipation.employee?.full_name || '-'}</span>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Departemen</dt>
+                <dd className="flex items-center gap-1.5 text-right font-medium text-foreground">
+                  {selectedParticipation.employee?.department?.code && (
+                    <IssueKeyChip
+                      code={selectedParticipation.employee.department.code}
+                      size="sm"
+                    />
+                  )}
+                  <span>{selectedParticipation.employee?.department?.name || '-'}</span>
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kategori</dt>
+                <dd className="text-right font-medium text-foreground">
+                  <Badge variant="secondary" className="text-xs font-normal">
+                    {selectedParticipation.training?.category || '-'}
+                  </Badge>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Penyelenggara</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedParticipation.training?.provider || '-'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Durasi</dt>
+                <dd className="font-mono font-semibold text-foreground tabular-nums">
+                  {Number(selectedParticipation.training?.duration_hours || 0).toFixed(1)} jam
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Status</dt>
+                <dd>
+                  {selectedStatusMeta && (
+                    <StatusBadge
+                      status={selectedStatusMeta.status}
+                      tone={selectedStatusMeta.tone}
+                      label={selectedStatusMeta.label}
+                    />
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Tanggal Lulus</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {selectedParticipation.completion_date
+                    ? formatDate(selectedParticipation.completion_date)
+                    : 'Belum selesai'}
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         loading={detailLoading}
         footer={
           <>
             <Button
               variant="outline"
-              className="rounded-xl"
               onClick={() => setDetailSheetOpen(false)}
             >
               Tutup
             </Button>
             {!readOnly && selectedParticipation && (
               <Button
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = selectedParticipation;
                   setDetailSheetOpen(false);
@@ -811,86 +905,45 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
         }
       >
         {selectedParticipation && (
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedStatusMeta && (
-                  <StatusBadge
-                    status={selectedStatusMeta.status}
-                    tone={selectedStatusMeta.tone}
-                    label={selectedStatusMeta.label}
-                  />
-                )}
-                <Badge variant="secondary" className="text-xs font-normal">
-                  {selectedParticipation.training?.category || '-'}
-                </Badge>
-              </div>
-              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5">
+              <h4 className="font-heading text-base font-bold tracking-[-0.02em] text-foreground">
                 {selectedParticipation.training?.title || '-'}
               </h4>
-              <p className="text-xs text-muted-foreground">
-                Penyelenggara: {selectedParticipation.training?.provider || '-'}
-              </p>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                <Calendar className="size-3.5 shrink-0" />
-                <span>
-                  {formatDate(selectedParticipation.training?.start_date)} s.d.{' '}
-                  {formatDate(selectedParticipation.training?.end_date)}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="size-3.5 shrink-0" />
+                  <span>
+                    {formatDate(selectedParticipation.training?.start_date)} s.d.{' '}
+                    {formatDate(selectedParticipation.training?.end_date)}
+                  </span>
                 </span>
               </div>
             </div>
 
-            <Separator />
-
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <dt className="text-xs text-muted-foreground">Pegawai Peserta</dt>
-                <dd>
-                  <EmployeeDetailIdentity employee={selectedParticipation.employee} />
-                </dd>
+            <div className="flex flex-col gap-2">
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Identitas Peserta
+              </h5>
+              <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5">
+                <EmployeeDetailIdentity employee={selectedParticipation.employee} />
+                {selectedParticipation.employee?.position?.title && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Jabatan: {selectedParticipation.employee.position.title}
+                  </p>
+                )}
               </div>
+            </div>
 
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Departemen &amp; Jabatan</dt>
-                <dd className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
-                  {selectedParticipation.employee?.department?.code && (
-                    <Badge variant="outline" className="font-mono text-xs font-normal">
-                      {selectedParticipation.employee.department.code}
-                    </Badge>
-                  )}
-                  <span>{selectedParticipation.employee?.department?.name || '-'}</span>
-                </dd>
-                <dd className="text-xs text-muted-foreground">
-                  {selectedParticipation.employee?.position?.title || '-'}
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Durasi Program</dt>
-                <dd className="text-sm font-semibold text-foreground tabular-nums">
-                  {Number(selectedParticipation.training?.duration_hours || 0).toFixed(1)} jam
-                </dd>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <dt className="text-xs text-muted-foreground">Tanggal Kelulusan</dt>
-                <dd className="text-sm font-semibold text-foreground tabular-nums">
-                  {selectedParticipation.completion_date
-                    ? formatDate(selectedParticipation.completion_date)
-                    : 'Belum selesai'}
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Catatan</span>
+            <div className="flex flex-col gap-2">
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Catatan &amp; Deskripsi Program
+              </h5>
               <p
                 className={
                   detailNotes
-                    ? 'text-sm leading-relaxed whitespace-pre-wrap text-foreground'
-                    : 'text-sm leading-relaxed text-muted-foreground'
+                    ? 'rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm leading-relaxed whitespace-pre-wrap text-foreground'
+                    : 'rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm leading-relaxed text-muted-foreground'
                 }
               >
                 {detailNotes || 'Tidak ada catatan tambahan.'}
@@ -910,13 +963,17 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
             : 'Daftarkan Peserta Pelatihan'
         }
         description="Pilih program pelatihan, pegawai peserta, serta status kelulusan kompetensi."
+        headerBadge={
+          editingParticipation ? (
+            <IssueKeyChip prefix="PRT" id={editingParticipation.id} />
+          ) : undefined
+        }
         size="md"
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setFormSheetOpen(false)}
               disabled={submitting}
             >
@@ -924,9 +981,8 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="training-participation-form"
-              className="rounded-xl"
               disabled={submitting}
             >
               {submitting && <Spinner data-icon="inline-start" />}
@@ -953,7 +1009,7 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -970,7 +1026,10 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
               value={form.training_id || undefined}
               onValueChange={(val) => setForm((prev) => ({ ...prev, training_id: val }))}
             >
-              <SelectTrigger id="tp-training-id" className="h-10 w-full rounded-xl bg-background">
+              <SelectTrigger
+                id="tp-training-id"
+                className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
+              >
                 <SelectValue placeholder="Pilih Program Pelatihan" />
               </SelectTrigger>
               <SelectContent>
@@ -994,7 +1053,10 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
               value={form.employee_id || undefined}
               onValueChange={(val) => setForm((prev) => ({ ...prev, employee_id: val }))}
             >
-              <SelectTrigger id="tp-employee-id" className="h-10 w-full rounded-xl bg-background">
+              <SelectTrigger
+                id="tp-employee-id"
+                className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
+              >
                 <SelectValue placeholder="Pilih Pegawai Aktif" />
               </SelectTrigger>
               <SelectContent>
@@ -1027,7 +1089,10 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
                 value={form.status}
                 onValueChange={(val) => setForm((prev) => ({ ...prev, status: val }))}
               >
-                <SelectTrigger id="tp-status" className="h-10 w-full rounded-xl bg-background">
+                <SelectTrigger
+                  id="tp-status"
+                  className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
+                >
                   <SelectValue placeholder="Pilih Status" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1052,7 +1117,7 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
                   onChange={(val) =>
                     setForm((prev) => ({ ...prev, completion_date: val }))
                   }
-                  className="h-10 rounded-xl"
+                  className="h-9 rounded-[6px]"
                 />
               </div>
             )}

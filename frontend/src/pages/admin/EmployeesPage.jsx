@@ -39,6 +39,7 @@ import {
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -360,12 +361,11 @@ export default function EmployeesPage({ readOnly = false }) {
         minSize: 88,
         maxSize: 180,
         cell: ({ row }) => (
-          <span
-            className="block truncate font-mono text-xs font-normal text-foreground tabular-nums"
+          <IssueKeyChip
+            code={row.original.employee_code}
+            size="sm"
             title={row.original.employee_code}
-          >
-            {row.original.employee_code}
-          </span>
+          />
         ),
       },
       {
@@ -380,7 +380,7 @@ export default function EmployeesPage({ readOnly = false }) {
           return (
             <div className="flex min-w-0 items-center gap-2.5">
               <Avatar className="size-8 shrink-0 border border-border">
-                <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                   {getInitials(emp.full_name, emp.user_account?.email)}
                 </AvatarFallback>
               </Avatar>
@@ -454,11 +454,7 @@ export default function EmployeesPage({ readOnly = false }) {
           const fullLabel = dept.code ? `${dept.code} - ${dept.name}` : dept.name;
           return (
             <div className="flex min-w-0 items-center gap-1.5" title={fullLabel}>
-              {dept.code && (
-                <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs font-normal text-foreground tabular-nums">
-                  {dept.code}
-                </span>
-              )}
+              {dept.code && <IssueKeyChip code={dept.code} size="sm" />}
               <span className="min-w-0 truncate text-sm text-foreground">{dept.name}</span>
             </div>
           );
@@ -587,12 +583,12 @@ export default function EmployeesPage({ readOnly = false }) {
         minSize: 145,
         maxSize: 400,
         cell: ({ row }) => (
-          <span
-            className="block truncate text-sm font-medium text-foreground"
-            title={row.original.name}
-          >
-            {row.original.name}
-          </span>
+          <div className="flex min-w-0 items-center gap-2" title={row.original.name}>
+            <IssueKeyChip prefix="TYP" id={row.original.id} size="sm" />
+            <span className="min-w-0 truncate text-sm font-medium text-foreground">
+              {row.original.name}
+            </span>
+          </div>
         ),
       },
       {
@@ -743,7 +739,7 @@ export default function EmployeesPage({ readOnly = false }) {
         {loading && !hasLoaded ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -830,7 +826,7 @@ export default function EmployeesPage({ readOnly = false }) {
                       variant="outline"
                       size="sm"
                       onClick={resetFilters}
-                      className="h-9 rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                     >
                       <RotateCcw data-icon="inline-start" className="size-4" />
                       Setel Ulang Filter
@@ -838,10 +834,10 @@ export default function EmployeesPage({ readOnly = false }) {
                   )}
                   {!readOnly && (
                     <Button
-                      variant="cta"
+                      variant="default"
                       size="sm"
                       onClick={openCreateEmployeeSheet}
-                      className="h-9 rounded-xl px-3.5"
+                      className="h-8 rounded-[6px] px-3 text-xs"
                     >
                       <Plus data-icon="inline-start" className="size-4" />
                       Tambah Pegawai
@@ -858,7 +854,7 @@ export default function EmployeesPage({ readOnly = false }) {
                   >
                     <SelectTrigger
                       id="emp-filter-status"
-                      className="h-9 w-36 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      className="h-8 w-36 rounded-[6px] text-xs data-[size=default]:h-8"
                       aria-label="Filter Status Pegawai"
                     >
                       <SelectValue placeholder="Semua Status" />
@@ -879,7 +875,7 @@ export default function EmployeesPage({ readOnly = false }) {
                   >
                     <SelectTrigger
                       id="emp-filter-department"
-                      className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                       aria-label="Filter Departemen"
                     >
                       <SelectValue placeholder="Semua Departemen" />
@@ -903,7 +899,7 @@ export default function EmployeesPage({ readOnly = false }) {
                   >
                     <SelectTrigger
                       id="emp-filter-type"
-                      className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                       aria-label="Filter Jenis Kepegawaian"
                     >
                       <SelectValue placeholder="Semua Kepegawaian" />
@@ -933,7 +929,7 @@ export default function EmployeesPage({ readOnly = false }) {
                           variant="ghost"
                           size="sm"
                           onClick={resetFilters}
-                          className="h-9 rounded-xl"
+                          className="h-8 rounded-[6px] text-xs"
                         >
                           <RotateCcw data-icon="inline-start" className="size-4" />
                           Reset
@@ -946,10 +942,10 @@ export default function EmployeesPage({ readOnly = false }) {
               actionsSlot={
                 !readOnly ? (
                   <Button
-                    variant="cta"
+                    variant="default"
                     size="sm"
                     onClick={openCreateEmployeeSheet}
-                    className="h-9 rounded-xl px-3.5"
+                    className="h-8 rounded-[6px] px-3 text-xs"
                   >
                     <Plus data-icon="inline-start" className="size-4" />
                     Tambah Pegawai
@@ -978,10 +974,10 @@ export default function EmployeesPage({ readOnly = false }) {
               emptyAction={
                 !readOnly ? (
                   <Button
-                    variant="cta"
+                    variant="default"
                     size="sm"
                     onClick={openCreateTypeSheet}
-                    className="h-9 rounded-xl px-3.5"
+                    className="h-8 rounded-[6px] px-3 text-xs"
                   >
                     <Plus data-icon="inline-start" className="size-4" />
                     Tambah Jenis Kepegawaian
@@ -991,10 +987,10 @@ export default function EmployeesPage({ readOnly = false }) {
               actionsSlot={
                 !readOnly ? (
                   <Button
-                    variant="cta"
+                    variant="default"
                     size="sm"
                     onClick={openCreateTypeSheet}
-                    className="h-9 rounded-xl px-3.5"
+                    className="h-8 rounded-[6px] px-3 text-xs"
                   >
                     <Plus data-icon="inline-start" className="size-4" />
                     Tambah Jenis Kepegawaian
@@ -1016,27 +1012,95 @@ export default function EmployeesPage({ readOnly = false }) {
         description={
           detailEmployee ? `Profil kepegawaian dan informasi akun ${detailEmployee.full_name}.` : undefined
         }
-        size="md"
+        headerBadge={
+          detailEmployee && (
+            <>
+              <IssueKeyChip code={detailEmployee.employee_code} />
+              <StatusBadge
+                status={detailEmployee.status === 'active' ? 'active' : 'inactive'}
+              />
+            </>
+          )
+        }
+        metaTitle="Informasi Kepegawaian"
+        metaPanel={
+          detailEmployee && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Peran</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {detailEmployee.user_account?.role ? (
+                    <StatusBadge
+                      tone={ROLE_TONES[detailEmployee.user_account.role] || 'neutral'}
+                      label={
+                        ROLE_LABELS[detailEmployee.user_account.role] ||
+                        detailEmployee.user_account.role
+                      }
+                      showDot={false}
+                    />
+                  ) : (
+                    'Belum memiliki akun'
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Departemen</dt>
+                <dd className="flex items-center gap-1.5 text-right font-medium text-foreground">
+                  {detailEmployee.department?.code && (
+                    <IssueKeyChip code={detailEmployee.department.code} size="sm" />
+                  )}
+                  <span>{detailEmployee.department?.name || '-'}</span>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jabatan</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {detailEmployee.position?.title || '-'}
+                  {detailEmployee.position?.level ? ` · ${detailEmployee.position.level}` : ''}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jenis Kepegawaian</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {detailEmployee.employment_type?.name || '-'}
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Tanggal Bergabung</dt>
+                <dd className="text-right font-medium text-foreground tabular-nums">
+                  {formatDate(detailEmployee.join_date)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Status</dt>
+                <dd>
+                  <StatusBadge
+                    status={detailEmployee.status === 'active' ? 'active' : 'inactive'}
+                  />
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         footer={
           <>
             <Button
               type="button"
               variant="outline"
               onClick={() => setDetailEmployee(null)}
-              className="rounded-xl"
             >
               Tutup
             </Button>
             {!readOnly && detailEmployee && (
               <Button
                 type="button"
-                variant="cta"
+                variant="default"
                 onClick={() => {
                   const target = detailEmployee;
                   setDetailEmployee(null);
                   openEditEmployeeSheet(target);
                 }}
-                className="rounded-xl"
               >
                 <Edit3 data-icon="inline-start" className="size-4" />
                 Ubah Pegawai
@@ -1046,68 +1110,31 @@ export default function EmployeesPage({ readOnly = false }) {
         }
       >
         {detailEmployee && (
-          <div className="flex flex-col gap-6">
-            <div className="flex items-center gap-3.5">
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center gap-3.5 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5">
               <Avatar className="size-11 shrink-0 border border-border">
-                <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-sm font-semibold text-[var(--ds-text-selected)]">
                   {getInitials(detailEmployee.full_name, detailEmployee.user_account?.email)}
                 </AvatarFallback>
               </Avatar>
               <div className="flex min-w-0 flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="truncate text-base font-bold tracking-[-0.02em] text-foreground">
-                    {detailEmployee.full_name}
-                  </h4>
-                  <StatusBadge
-                    status={detailEmployee.status === 'active' ? 'active' : 'inactive'}
-                  />
+                <h4 className="truncate font-heading text-base font-bold tracking-[-0.02em] text-foreground">
+                  {detailEmployee.full_name}
+                </h4>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <IssueKeyChip code={detailEmployee.employee_code} size="sm" />
+                  {detailEmployee.position?.title && (
+                    <span className="truncate">{detailEmployee.position.title}</span>
+                  )}
                 </div>
-                <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
-                  {detailEmployee.employee_code}
-                </span>
               </div>
             </div>
 
-            <Separator />
-
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Departemen</dt>
-                <dd className="font-medium text-foreground">
-                  {detailEmployee.department?.name || '-'}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Jabatan / Posisi</dt>
-                <dd className="font-medium text-foreground">
-                  {detailEmployee.position?.title || '-'}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Jenis Kepegawaian</dt>
-                <dd className="font-medium text-foreground">
-                  {detailEmployee.employment_type?.name || '-'}
-                  {detailEmployee.employment_type && (
-                    <span className="mt-0.5 block text-xs font-normal text-muted-foreground tabular-nums">
-                      {detailEmployee.employment_type.work_days_per_week} hari/minggu ·{' '}
-                      {detailEmployee.employment_type.normal_weekly_hours} jam/minggu
-                    </span>
-                  )}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Tanggal Bergabung</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {formatDate(detailEmployee.join_date)}
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
-
-            <div className="flex flex-col gap-3">
-              <h5 className="text-xs font-semibold text-foreground">Akun &amp; Akses</h5>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
+            <div className="flex flex-col gap-2">
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Akun &amp; Akses
+              </h5>
+              <dl className="grid grid-cols-1 gap-4 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm sm:grid-cols-2">
                 <div className="flex flex-col gap-0.5">
                   <dt className="text-xs text-muted-foreground">Email Akun</dt>
                   <dd className="break-all font-medium text-foreground">
@@ -1125,6 +1152,30 @@ export default function EmployeesPage({ readOnly = false }) {
                 </div>
               </dl>
             </div>
+
+            <div className="flex flex-col gap-2">
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Ringkasan Struktur Kerja
+              </h5>
+              <dl className="grid grid-cols-1 gap-4 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm sm:grid-cols-2">
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">Standar Jam Mingguan</dt>
+                  <dd className="font-medium text-foreground tabular-nums">
+                    {detailEmployee.employment_type
+                      ? `${detailEmployee.employment_type.work_days_per_week} hari/minggu · ${detailEmployee.employment_type.normal_weekly_hours} jam/minggu`
+                      : '-'}
+                  </dd>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">Ambang Lembur Harian</dt>
+                  <dd className="font-medium text-foreground tabular-nums">
+                    {detailEmployee.employment_type
+                      ? `> ${getDailyOvertimeThreshold(detailEmployee.employment_type)} jam/hari`
+                      : '-'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
         )}
       </FormSheet>
@@ -1137,27 +1188,65 @@ export default function EmployeesPage({ readOnly = false }) {
         }}
         title="Detail Jenis Kepegawaian"
         description="Standar hari kerja dan ambang lembur harian sesuai PP No. 35/2021."
-        size="sm"
+        headerBadge={
+          detailType && <IssueKeyChip prefix="TYP" id={detailType.id} />
+        }
+        metaTitle="Parameter Jadwal"
+        metaPanel={
+          detailType && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Hari / Minggu</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {detailType.work_days_per_week} hari/minggu
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jam / Minggu</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {detailType.normal_weekly_hours} jam/minggu
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jam / Hari</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  &gt; {getDailyOvertimeThreshold(detailType)} jam/hari
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jumlah Pegawai</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {Number(detailType.employees_count || 0)} pegawai
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Diperbarui</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(detailType.updated_at)}
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         footer={
           <>
             <Button
               type="button"
               variant="outline"
               onClick={() => setDetailType(null)}
-              className="rounded-xl"
             >
               Tutup
             </Button>
             {!readOnly && detailType && (
               <Button
                 type="button"
-                variant="cta"
+                variant="default"
                 onClick={() => {
                   const target = detailType;
                   setDetailType(null);
                   openEditTypeSheet(target);
                 }}
-                className="rounded-xl"
               >
                 <Edit3 data-icon="inline-start" className="size-4" />
                 Ubah Kategori
@@ -1167,9 +1256,9 @@ export default function EmployeesPage({ readOnly = false }) {
         }
       >
         {detailType && (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
-              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
+              <h4 className="font-heading text-base font-bold tracking-[-0.02em] text-foreground">
                 {detailType.name}
               </h4>
               <p className="text-xs text-muted-foreground">
@@ -1177,34 +1266,23 @@ export default function EmployeesPage({ readOnly = false }) {
               </p>
             </div>
 
-            <Separator />
-
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Hari Kerja / Minggu</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {detailType.work_days_per_week} hari/minggu
-                </dd>
+            <div className="flex flex-col gap-2">
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Aturan Jam Kerja Normal &amp; PP No. 35/2021
+              </h5>
+              <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm leading-relaxed text-foreground">
+                <p className="tabular-nums">
+                  Pola kerja <span className="font-semibold">{detailType.work_days_per_week} hari/minggu</span>{' '}
+                  menetapkan batas jam kerja normal sebesar{' '}
+                  <span className="font-semibold">{getDailyOvertimeThreshold(detailType)} jam/hari</span>{' '}
+                  dan{' '}
+                  <span className="font-semibold">{detailType.normal_weekly_hours} jam/minggu</span>.
+                </p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Sesuai PP No. 35/2021, jam kerja di atas batas harian tersebut dihitung sebagai lembur harian, sedangkan akumulasi jam mingguan &gt;= 55 jam atau lembur mingguan &gt; 18 jam akan memicu status risiko tinggi.
+                </p>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Ambang Lembur Harian</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  &gt; {getDailyOvertimeThreshold(detailType)} jam/hari
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Jam Normal / Minggu</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {detailType.normal_weekly_hours} jam/minggu
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Pegawai Terkait</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {Number(detailType.employees_count || 0)} pegawai
-                </dd>
-              </div>
-            </dl>
+            </div>
           </div>
         )}
       </FormSheet>
@@ -1221,6 +1299,11 @@ export default function EmployeesPage({ readOnly = false }) {
             ? `Perbarui profil kepegawaian dan akses akun untuk ${editingEmployee.full_name}.`
             : 'Daftarkan profil pegawai baru beserta akun login dan peran aksesnya.'
         }
+        headerBadge={
+          editingEmployee ? (
+            <IssueKeyChip code={editingEmployee.employee_code} />
+          ) : undefined
+        }
         size="lg"
         footer={
           <>
@@ -1229,16 +1312,14 @@ export default function EmployeesPage({ readOnly = false }) {
               variant="outline"
               onClick={() => setEmployeeSheetOpen(false)}
               disabled={employeeSubmitting}
-              className="rounded-xl"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="employee-form"
               disabled={employeeSubmitting}
-              className="rounded-xl"
             >
               {employeeSubmitting && <Spinner data-icon="inline-start" />}
               {employeeSubmitting
@@ -1260,7 +1341,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{employeeFormError}</span>
@@ -1285,7 +1366,7 @@ export default function EmployeesPage({ readOnly = false }) {
                     setEmployeeForm({ ...employeeForm, employee_code: e.target.value })
                   }
                   placeholder="EMP-006"
-                  className="h-10 rounded-xl bg-background tabular-nums"
+                  className="h-9 rounded-[6px] tabular-nums"
                 />
               </div>
 
@@ -1303,7 +1384,7 @@ export default function EmployeesPage({ readOnly = false }) {
                     setEmployeeForm({ ...employeeForm, full_name: e.target.value })
                   }
                   placeholder="Nama lengkap pegawai"
-                  className="h-10 rounded-xl bg-background"
+                  className="h-9 rounded-[6px]"
                 />
               </div>
 
@@ -1320,7 +1401,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 >
                   <SelectTrigger
                     id="emp-department"
-                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                    className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                   >
                     <SelectValue placeholder="Pilih Departemen" />
                   </SelectTrigger>
@@ -1347,7 +1428,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 >
                   <SelectTrigger
                     id="emp-position"
-                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                    className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                   >
                     <SelectValue placeholder="Pilih Jabatan" />
                   </SelectTrigger>
@@ -1376,7 +1457,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 >
                   <SelectTrigger
                     id="emp-type"
-                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                    className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                   >
                     <SelectValue placeholder="Pilih Jenis Kepegawaian" />
                   </SelectTrigger>
@@ -1403,7 +1484,7 @@ export default function EmployeesPage({ readOnly = false }) {
                     setEmployeeForm({ ...employeeForm, join_date: val })
                   }
                   ariaLabel="Tanggal Bergabung"
-                  className="h-10 rounded-xl"
+                  className="h-9 rounded-[6px]"
                 />
               </div>
             </div>
@@ -1426,7 +1507,7 @@ export default function EmployeesPage({ readOnly = false }) {
                   value={employeeForm.email}
                   onChange={(e) => setEmployeeForm({ ...employeeForm, email: e.target.value })}
                   placeholder="pegawai@workbalance.id"
-                  className="h-10 rounded-xl bg-background"
+                  className="h-9 rounded-[6px]"
                 />
               </div>
 
@@ -1447,7 +1528,7 @@ export default function EmployeesPage({ readOnly = false }) {
                       ? 'Kosongkan jika tetap'
                       : 'Min. 8 karakter (default password123)'
                   }
-                  className="h-10 rounded-xl bg-background"
+                  className="h-9 rounded-[6px]"
                 />
               </div>
 
@@ -1462,7 +1543,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 >
                   <SelectTrigger
                     id="emp-role"
-                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                    className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                   >
                     <SelectValue placeholder="Pilih Peran" />
                   </SelectTrigger>
@@ -1487,7 +1568,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 >
                   <SelectTrigger
                     id="emp-status"
-                    className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                    className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                   >
                     <SelectValue placeholder="Pilih Status" />
                   </SelectTrigger>
@@ -1537,6 +1618,9 @@ export default function EmployeesPage({ readOnly = false }) {
         }}
         title={editingType ? 'Ubah Jenis Kepegawaian' : 'Tambah Jenis Kepegawaian'}
         description="Tetapkan standar hari kerja dan jam kerja normal mingguan sesuai PP No. 35/2021."
+        headerBadge={
+          editingType ? <IssueKeyChip prefix="TYP" id={editingType.id} /> : undefined
+        }
         size="sm"
         footer={
           <>
@@ -1545,16 +1629,14 @@ export default function EmployeesPage({ readOnly = false }) {
               variant="outline"
               onClick={() => setTypeSheetOpen(false)}
               disabled={typeSubmitting}
-              className="rounded-xl"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="employment-type-form"
               disabled={typeSubmitting}
-              className="rounded-xl"
             >
               {typeSubmitting && <Spinner data-icon="inline-start" />}
               {typeSubmitting ? 'Menyimpan...' : 'Simpan'}
@@ -1572,7 +1654,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{typeFormError}</span>
@@ -1592,7 +1674,7 @@ export default function EmployeesPage({ readOnly = false }) {
               value={typeForm.name}
               onChange={(e) => setTypeForm({ ...typeForm, name: e.target.value })}
               placeholder="Misal: Tetap (PKWTT)"
-              className="h-10 rounded-xl bg-background"
+              className="h-9 rounded-[6px]"
             />
           </div>
 
@@ -1608,7 +1690,7 @@ export default function EmployeesPage({ readOnly = false }) {
               >
                 <SelectTrigger
                   id="type-work-days"
-                  className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                 >
                   <SelectValue placeholder="Pilih Hari Kerja" />
                 </SelectTrigger>
@@ -1636,7 +1718,7 @@ export default function EmployeesPage({ readOnly = false }) {
                 onChange={(e) =>
                   setTypeForm({ ...typeForm, normal_weekly_hours: e.target.value })
                 }
-                className="h-10 rounded-xl bg-background tabular-nums"
+                className="h-9 rounded-[6px] tabular-nums"
               />
             </div>
           </div>
@@ -1656,7 +1738,7 @@ export default function EmployeesPage({ readOnly = false }) {
               Anda akan menghapus kategori{' '}
               <span className="font-semibold text-foreground">{deletingType.name}</span>.
               {Number(deletingType.employees_count || 0) > 0 && (
-                <span className="mt-2.5 block rounded-xl border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
+                <span className="mt-2.5 block rounded-[6px] border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
                   Perhatian: Jenis kepegawaian ini masih digunakan oleh{' '}
                   {deletingType.employees_count} pegawai. Sistem akan menolak penghapusan untuk
                   menjaga integritas data.

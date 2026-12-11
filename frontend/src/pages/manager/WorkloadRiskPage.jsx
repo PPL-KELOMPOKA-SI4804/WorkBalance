@@ -48,6 +48,7 @@ import {
   AnimatedNumber,
   DataTable,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   StatusBadge,
   WeekPicker,
@@ -56,7 +57,7 @@ import {
 const ALL_VALUE = '__all__';
 
 const SUB_CHART_CONFIG = {
-  score: { label: 'Skor Sub-Indikator', color: 'var(--chart-1)' },
+  score: { label: 'Skor Sub-Indikator', color: 'var(--ds-chart-brand)' },
 };
 
 function formatNumber(val, digits = 1) {
@@ -65,9 +66,9 @@ function formatNumber(val, digits = 1) {
 
 function getScoreBarFill(score) {
   const num = Number(score || 0);
-  if (num >= 70) return 'var(--chart-5)';
-  if (num >= 40) return 'var(--chart-3)';
-  return 'var(--chart-2)';
+  if (num >= 70) return 'var(--ds-chart-red-bold)';
+  if (num >= 40) return 'var(--ds-chart-orange-bold)';
+  return 'var(--ds-chart-green-bold)';
 }
 
 export default function WorkloadRiskPage() {
@@ -200,7 +201,7 @@ export default function WorkloadRiskPage() {
         shortLabel: 'Waktu Kerja',
         label: 'Waktu Kerja Mingguan',
         score: Number(Number(summary.avg_weekly_hours_score || 0).toFixed(1)),
-        hint: `Ambang ${thresholds.normal_weekly_hours_threshold ?? 40}j – ${
+        hint: `Ambang ${thresholds.normal_weekly_hours_threshold ?? 40}j - ${
           thresholds.critical_weekly_hours_threshold ?? 55
         }j`,
       },
@@ -218,7 +219,7 @@ export default function WorkloadRiskPage() {
         shortLabel: 'Beban Tugas',
         label: 'Beban Tugas vs Kapasitas',
         score: Number(Number(summary.avg_task_load_score || 0).toFixed(1)),
-        hint: `Rasio ${thresholds.task_load_safe_ratio ?? 1.0} – ${
+        hint: `Rasio ${thresholds.task_load_safe_ratio ?? 1.0} - ${
           thresholds.task_load_max_ratio ?? 1.5
         } kapasitas efektif`,
       },
@@ -341,6 +342,7 @@ export default function WorkloadRiskPage() {
           return (
             <StatusBadge
               status={r.is_overridden ? 'override' : r.risk_category}
+              appearance={r.is_overridden ? 'bold' : 'subtle'}
             />
           );
         },
@@ -364,24 +366,23 @@ export default function WorkloadRiskPage() {
           return (
             <div className="flex min-w-0 items-center gap-2.5">
               <Avatar className="size-7 shrink-0 border border-border">
-                <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                   {getInitials(emp.full_name)}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col items-start gap-0.5">
                 <span
-                  className="truncate font-medium text-foreground"
+                  className="max-w-full truncate font-medium text-foreground"
                   title={emp.full_name || '-'}
                 >
                   {emp.full_name || '-'}
                 </span>
                 {emp.employee_code && (
-                  <span
-                    className="truncate font-mono text-xs text-muted-foreground"
+                  <IssueKeyChip
+                    code={emp.employee_code}
+                    size="sm"
                     title={emp.employee_code}
-                  >
-                    {emp.employee_code}
-                  </span>
+                  />
                 )}
               </div>
             </div>
@@ -403,11 +404,7 @@ export default function WorkloadRiskPage() {
           const deptTitle = dept ? [dept.code, dept.name].filter(Boolean).join(' · ') : '-';
           return (
             <div className="flex min-w-0 items-center gap-1.5" title={deptTitle}>
-              {dept?.code && (
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                  {dept.code}
-                </span>
-              )}
+              {dept?.code && <IssueKeyChip code={dept.code} size="sm" />}
               <span className="truncate text-xs font-medium text-foreground">
                 {dept?.name || '-'}
               </span>
@@ -424,12 +421,12 @@ export default function WorkloadRiskPage() {
       title={isEmployee ? 'Risiko Saya' : 'Risiko Beban Kerja'}
       breadcrumb={isEmployee ? 'Ruang Kerja' : 'Analitik'}
     >
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6">
         {/* Band 1: 4 KPI Cards */}
         {loading && risks.length === 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -484,18 +481,18 @@ export default function WorkloadRiskPage() {
                   : 'pegawai'
               }
               icon={Users}
-              hint={isEmployee ? 'Log minggu ini' : 'Skor 40–69 · < 40'}
+              hint={isEmployee ? 'Log minggu ini' : 'Skor 40-69 · < 40'}
             />
           </section>
         )}
 
         {/* Band 2: Sub-Indicators Chart + Open Spaced Breakdown */}
         {!errorMsg && (
-          <section className="grid grid-cols-1 gap-8 rounded-2xl border border-border bg-card p-6 lg:grid-cols-12">
+          <section className="grid grid-cols-1 gap-6 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)] lg:grid-cols-12">
             <div className="flex flex-col gap-4 lg:col-span-5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <h2 className="text-base font-bold tracking-[-0.02em] text-foreground">
+                  <h2 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
                     {isEmployee ? 'Sub-Indikator Saya' : 'Rata-rata Sub-Indikator'}
                   </h2>
                   <p className="text-xs text-muted-foreground tabular-nums">
@@ -520,7 +517,7 @@ export default function WorkloadRiskPage() {
               </div>
 
               {loading && risks.length === 0 ? (
-                <Skeleton className="h-52 w-full rounded-xl" />
+                <Skeleton className="h-52 w-full rounded-[6px]" />
               ) : (
                 <ChartContainer
                   config={SUB_CHART_CONFIG}
@@ -530,7 +527,7 @@ export default function WorkloadRiskPage() {
                     data={subIndicatorBars}
                     margin={{ top: 10, right: 8, left: -16, bottom: 0 }}
                   >
-                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <CartesianGrid vertical={false} stroke="var(--ds-border)" strokeDasharray="3 3" />
                     <XAxis
                       dataKey="shortLabel"
                       tickLine={false}
@@ -541,16 +538,16 @@ export default function WorkloadRiskPage() {
                     <ChartTooltip content={<ChartTooltipContent />} />
                     <ReferenceLine
                       y={70}
-                      stroke="var(--chart-5)"
+                      stroke="var(--ds-chart-red-bold)"
                       strokeDasharray="4 4"
                       strokeWidth={1.25}
                     />
                     <Bar
                       dataKey="score"
-                      radius={[6, 6, 0, 0]}
-                      maxBarSize={42}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={38}
                       isAnimationActive={!prefersReducedMotion}
-                      animationDuration={220}
+                      animationDuration={200}
                     >
                       {subIndicatorBars.map((entry) => (
                         <Cell key={entry.key} fill={getScoreBarFill(entry.score)} />
@@ -611,9 +608,8 @@ export default function WorkloadRiskPage() {
               )}
               {canRecalculate && (
                 <Button
-                  variant="cta"
+                  variant="default"
                   size="sm"
-                  className="rounded-xl"
                   onClick={handleRecalculate}
                   disabled={recalculating}
                 >
@@ -644,7 +640,7 @@ export default function WorkloadRiskPage() {
                       setDepartmentFilter(val === ALL_VALUE ? '' : val)
                     }
                   >
-                    <SelectTrigger id="wr-dept-filter" size="sm" className="h-9 w-44 rounded-xl bg-background text-xs">
+                    <SelectTrigger id="wr-dept-filter" size="sm" className="h-8 w-44 rounded-[6px] text-xs">
                       <SelectValue placeholder="Semua Departemen" />
                     </SelectTrigger>
                     <SelectContent>
@@ -665,7 +661,7 @@ export default function WorkloadRiskPage() {
                   </Select>
 
                   <Select value={riskCategory} onValueChange={setRiskCategory}>
-                    <SelectTrigger id="wr-risk-filter" size="sm" className="h-9 w-36 rounded-xl bg-background text-xs">
+                    <SelectTrigger id="wr-risk-filter" size="sm" className="h-8 w-36 rounded-[6px] text-xs">
                       <SelectValue placeholder="Semua Risiko" />
                     </SelectTrigger>
                     <SelectContent>
@@ -679,7 +675,7 @@ export default function WorkloadRiskPage() {
                   </Select>
 
                   <Select value={overrideFilter} onValueChange={setOverrideFilter}>
-                    <SelectTrigger id="wr-override-filter" size="sm" className="h-9 w-40 rounded-xl bg-background text-xs">
+                    <SelectTrigger id="wr-override-filter" size="sm" className="h-8 w-40 rounded-[6px] text-xs">
                       <SelectValue placeholder="Semua Status" />
                     </SelectTrigger>
                     <SelectContent>
@@ -712,9 +708,8 @@ export default function WorkloadRiskPage() {
           actionsSlot={
             canRecalculate ? (
               <Button
-                variant="cta"
+                variant="default"
                 size="sm"
-                className="rounded-xl"
                 onClick={handleRecalculate}
                 disabled={recalculating}
               >
@@ -730,7 +725,7 @@ export default function WorkloadRiskPage() {
         />
       </div>
 
-      {/* Diagnostic Slide-Over Sheet */}
+      {/* Diagnostic 2-Column Jira Issue Detail Drawer */}
       <FormSheet
         open={detailSheetOpen && Boolean(selectedRisk)}
         onOpenChange={(open) => setDetailSheetOpen(open)}
@@ -741,22 +736,89 @@ export default function WorkloadRiskPage() {
         }
         description={
           selectedRisk
-            ? `${selectedRisk.employee?.full_name || '-'} (${
-                selectedRisk.employee?.employee_code || '-'
-              }) · ${selectedRisk.employee?.department?.name || '-'}`
+            ? `${selectedRisk.employee?.full_name || '-'} · ${
+                selectedRisk.employee?.department?.name || '-'
+              }`
             : undefined
         }
-        size="lg"
+        headerBadge={
+          selectedRisk && (
+            <>
+              {selectedRisk.employee?.employee_code && (
+                <IssueKeyChip code={selectedRisk.employee.employee_code} />
+              )}
+              <StatusBadge status={selectedRisk.risk_category} />
+              {selectedRisk.is_overridden && (
+                <StatusBadge status="override" appearance="bold" />
+              )}
+            </>
+          )
+        }
+        metaTitle="Ringkasan Risiko"
+        metaPanel={
+          selectedRisk && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Pegawai</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedRisk.employee?.full_name || '-'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Departemen</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedRisk.employee?.department?.name || '-'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Periode Minggu</dt>
+                <dd className="text-right font-medium text-foreground tabular-nums">
+                  {formatWeek(selectedRisk.period_week)}
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Skor Akhir</dt>
+                <dd className="font-mono font-semibold text-foreground tabular-nums">
+                  {formatNumber(selectedRisk.final_score, 2)} / 100
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jam Aktual / Normal</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatNumber(selectedRisk.metrics?.weekly_hours_total, 1)} /{' '}
+                  {formatNumber(selectedRisk.metrics?.normal_weekly_hours, 0)}j
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Lembur Mingguan</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatNumber(selectedRisk.metrics?.overtime_hours_total, 1)}j
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Beban / Kapasitas</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatNumber(selectedRisk.metrics?.active_estimated_hours, 1)} /{' '}
+                  {formatNumber(selectedRisk.metrics?.available_capacity_hours, 1)}j
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Tenggat &lt;= 7 Hari</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {selectedRisk.metrics?.urgent_assignments_count ?? 0} dari{' '}
+                  {selectedRisk.metrics?.active_assignments_count ?? 0}
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         footer={
           <>
-            <Button
-              variant="outline"
-              className="rounded-xl"
-              onClick={() => setDetailSheetOpen(false)}
-            >
+            <Button variant="outline" onClick={() => setDetailSheetOpen(false)}>
               Tutup
             </Button>
-            <Button variant="cta" className="rounded-xl" asChild>
+            <Button variant="default" asChild>
               <Link
                 to={isEmployee ? `${routePrefix}/work-logs` : `${routePrefix}/task-assignments`}
               >
@@ -768,8 +830,8 @@ export default function WorkloadRiskPage() {
         }
       >
         {selectedRisk && (
-          <div className="flex flex-col gap-6">
-            <div className="flex items-end justify-between gap-4">
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center justify-between gap-4 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-muted-foreground">
                   Periode {formatWeek(selectedRisk.period_week)}
@@ -778,22 +840,20 @@ export default function WorkloadRiskPage() {
                   <AnimatedNumber
                     value={Number(selectedRisk.final_score || 0)}
                     decimals={2}
-                    className="text-3xl leading-none font-semibold tracking-[-0.03em] text-foreground"
+                    className="text-3xl leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums"
                   />
                   <span className="text-xs text-muted-foreground">/ 100</span>
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-1.5">
-                <StatusBadge status={selectedRisk.risk_category} />
-                {selectedRisk.is_overridden && (
-                  <StatusBadge status="override" showDot={false} />
-                )}
-              </div>
+              <StatusBadge
+                status={selectedRisk.is_overridden ? 'override' : selectedRisk.risk_category}
+                appearance={selectedRisk.is_overridden ? 'bold' : 'subtle'}
+              />
             </div>
 
             {selectedRisk.override_reasons?.length > 0 && (
-              <div className="flex flex-col gap-1.5 rounded-xl border border-danger-border bg-danger-subtle p-3.5 text-xs text-danger">
-                <p className="font-medium">Pemicu Override PP No. 35/2021:</p>
+              <div className="flex flex-col gap-1.5 rounded-[6px] border border-danger-border bg-danger-subtle p-3.5 text-xs text-danger">
+                <p className="font-semibold">Pemicu Override PP No. 35/2021:</p>
                 <ul className="list-disc pl-4">
                   {selectedRisk.override_reasons.map((reason) => (
                     <li key={reason}>{reason}</li>
@@ -802,9 +862,7 @@ export default function WorkloadRiskPage() {
               </div>
             )}
 
-            <Separator />
-
-            <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
               {[
                 {
                   label: 'Waktu Kerja Mingguan',
@@ -812,7 +870,7 @@ export default function WorkloadRiskPage() {
                   note: `${formatNumber(
                     selectedRisk.metrics?.weekly_hours_total,
                     1
-                  )}j tercatat (normal ≤ 40j · kritis ≥ 55j)`,
+                  )}j tercatat (normal <= 40j · kritis >= 55j)`,
                 },
                 {
                   label: 'Lembur',
@@ -841,7 +899,7 @@ export default function WorkloadRiskPage() {
                   score: selectedRisk.deadline_pressure_score,
                   note: `${selectedRisk.metrics?.urgent_assignments_count ?? 0} dari ${
                     selectedRisk.metrics?.active_assignments_count ?? 0
-                  } tugas jatuh tempo ≤ 7h`,
+                  } tugas jatuh tempo <= 7h`,
                 },
               ].map((item) => (
                 <div key={item.label} className="flex flex-col gap-1.5">
@@ -874,13 +932,13 @@ export default function WorkloadRiskPage() {
 
               {detailLoading && !Array.isArray(selectedRisk.active_assignments) ? (
                 <div className="flex flex-col gap-2">
-                  <Skeleton className="h-9 w-full rounded-lg" />
-                  <Skeleton className="h-9 w-full rounded-lg" />
+                  <Skeleton className="h-9 w-full rounded-[6px]" />
+                  <Skeleton className="h-9 w-full rounded-[6px]" />
                 </div>
               ) : !selectedRisk.active_assignments?.length ? (
                 <p className="text-xs text-muted-foreground">Tidak ada penugasan aktif.</p>
               ) : (
-                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                <div className="divide-y divide-border overflow-hidden rounded-[6px] border border-border">
                   {selectedRisk.active_assignments.map((assign) => (
                     <div
                       key={assign.id}
@@ -899,10 +957,12 @@ export default function WorkloadRiskPage() {
               )}
             </div>
 
-            <p className="border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
-              <strong className="font-medium text-foreground">Rekomendasi: </strong>
-              {selectedRisk.recommendation_note}
-            </p>
+            {selectedRisk.recommendation_note && (
+              <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3 text-xs leading-relaxed text-muted-foreground">
+                <strong className="font-semibold text-foreground">Rekomendasi: </strong>
+                {selectedRisk.recommendation_note}
+              </div>
+            )}
           </div>
         )}
       </FormSheet>

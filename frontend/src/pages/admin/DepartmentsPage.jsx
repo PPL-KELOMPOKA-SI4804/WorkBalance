@@ -38,6 +38,7 @@ import {
   ConfirmDialog,
   DataTable,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -239,12 +240,7 @@ export default function DepartmentsPage({ readOnly = false }) {
         minSize: 76,
         maxSize: 160,
         cell: ({ row }) => (
-          <span
-            className="inline-flex max-w-full items-center truncate rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-xs font-normal text-foreground tabular-nums"
-            title={row.original.code}
-          >
-            {row.original.code}
-          </span>
+          <IssueKeyChip code={row.original.code} size="sm" title={row.original.code} />
         ),
       },
       {
@@ -277,16 +273,21 @@ export default function DepartmentsPage({ readOnly = false }) {
           return (
             <div className="flex min-w-0 items-center gap-2">
               <Avatar className="size-7 shrink-0 border border-border">
-                <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                   {getInitials(manager.full_name)}
                 </AvatarFallback>
               </Avatar>
-              <span
-                className="min-w-0 truncate text-sm text-foreground"
-                title={manager.full_name}
-              >
-                {manager.full_name}
-              </span>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span
+                  className="truncate text-sm text-foreground"
+                  title={manager.full_name}
+                >
+                  {manager.full_name}
+                </span>
+                {manager.employee_code && (
+                  <IssueKeyChip code={manager.employee_code} size="sm" className="w-fit" />
+                )}
+              </div>
             </div>
           );
         },
@@ -426,7 +427,7 @@ export default function DepartmentsPage({ readOnly = false }) {
         {loading && !hasLoaded ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -504,7 +505,7 @@ export default function DepartmentsPage({ readOnly = false }) {
                   variant="outline"
                   size="sm"
                   onClick={resetFilters}
-                  className="h-9 rounded-xl"
+                  className="h-8 rounded-[6px] text-xs"
                 >
                   <RotateCcw data-icon="inline-start" className="size-4" />
                   Setel Ulang Filter
@@ -512,10 +513,10 @@ export default function DepartmentsPage({ readOnly = false }) {
               )}
               {!readOnly && (
                 <Button
-                  variant="cta"
+                  variant="default"
                   size="sm"
                   onClick={openCreateSheet}
-                  className="h-9 rounded-xl px-3.5"
+                  className="h-8 rounded-[6px] px-3 text-xs"
                 >
                   <Plus data-icon="inline-start" className="size-4" />
                   Tambah Departemen
@@ -532,7 +533,7 @@ export default function DepartmentsPage({ readOnly = false }) {
               >
                 <SelectTrigger
                   id="dept-filter-manager"
-                  className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                  className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                   aria-label="Filter Status Manajer"
                 >
                   <SelectValue placeholder="Semua Status" />
@@ -559,7 +560,7 @@ export default function DepartmentsPage({ readOnly = false }) {
                       variant="ghost"
                       size="sm"
                       onClick={resetFilters}
-                      className="h-9 rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                     >
                       <RotateCcw data-icon="inline-start" className="size-4" />
                       Reset
@@ -572,10 +573,10 @@ export default function DepartmentsPage({ readOnly = false }) {
           actionsSlot={
             !readOnly ? (
               <Button
-                variant="cta"
+                variant="default"
                 size="sm"
                 onClick={openCreateSheet}
-                className="h-9 rounded-xl px-3.5"
+                className="h-8 rounded-[6px] px-3 text-xs"
               >
                 <Plus data-icon="inline-start" className="size-4" />
                 Tambah Departemen
@@ -593,27 +594,85 @@ export default function DepartmentsPage({ readOnly = false }) {
         }}
         title="Detail Departemen"
         description={detailDepartment ? `Ringkasan struktur unit ${detailDepartment.name}.` : undefined}
-        size="md"
+        headerBadge={
+          detailDepartment && (
+            <>
+              <IssueKeyChip code={detailDepartment.code} />
+              <StatusBadge
+                tone={detailDepartment.manager ? 'success' : 'warning'}
+                label={detailDepartment.manager ? 'Memiliki Manajer' : 'Belum Ada Manajer'}
+              />
+            </>
+          )
+        }
+        metaTitle="Ringkasan Departemen"
+        metaPanel={
+          detailDepartment && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kode Departemen</dt>
+                <dd>
+                  <IssueKeyChip code={detailDepartment.code} size="sm" />
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Manajer</dt>
+                <dd className="flex items-center gap-1.5 text-right font-medium text-foreground">
+                  {detailDepartment.manager ? (
+                    <>
+                      {detailDepartment.manager.employee_code && (
+                        <IssueKeyChip code={detailDepartment.manager.employee_code} size="sm" />
+                      )}
+                      <span>{detailDepartment.manager.full_name}</span>
+                    </>
+                  ) : (
+                    <StatusBadge tone="warning" label="Belum Ditentukan" />
+                  )}
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jumlah Pegawai</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {Number(detailDepartment.employees_count || 0)} pegawai
+                  {detailDepartment.active_employees_count != null
+                    ? ` (${Number(detailDepartment.active_employees_count)} aktif)`
+                    : ''}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jumlah Tugas</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {Number(detailDepartment.tasks_count || 0)} tugas
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Dibuat Pada</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(detailDepartment.created_at)}
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         footer={
           <>
             <Button
               type="button"
               variant="outline"
               onClick={() => setDetailDepartment(null)}
-              className="rounded-xl"
             >
               Tutup
             </Button>
             {!readOnly && detailDepartment && (
               <Button
                 type="button"
-                variant="cta"
+                variant="default"
                 onClick={() => {
                   const target = detailDepartment;
                   setDetailDepartment(null);
                   openEditSheet(target);
                 }}
-                className="rounded-xl"
               >
                 <Edit3 data-icon="inline-start" className="size-4" />
                 Ubah Departemen
@@ -623,90 +682,50 @@ export default function DepartmentsPage({ readOnly = false }) {
         }
       >
         {detailDepartment && (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
+            <h4 className="font-heading text-base font-bold tracking-[-0.02em] text-foreground">
+              {detailDepartment.name}
+            </h4>
+
             <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-xs font-normal text-foreground">
-                  {detailDepartment.code}
-                </span>
-                <StatusBadge
-                  tone={detailDepartment.manager ? 'success' : 'warning'}
-                  label={detailDepartment.manager ? 'Memiliki Manajer' : 'Belum Ada Manajer'}
-                />
-              </div>
-              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
-                {detailDepartment.name}
-              </h4>
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Deskripsi Unit / Fungsi
+              </h5>
+              <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm leading-relaxed text-muted-foreground">
+                {detailDepartment.description || 'Belum ada deskripsi departemen.'}
+              </p>
             </div>
 
-            <Separator />
-
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Kode Departemen</dt>
-                <dd className="font-mono text-sm font-normal text-foreground">
-                  {detailDepartment.code}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Total Pegawai</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {Number(detailDepartment.employees_count || 0)} pegawai
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Pegawai Aktif</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {Number(detailDepartment.active_employees_count || 0)} aktif
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Tugas Terkait</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {Number(detailDepartment.tasks_count || 0)} tugas
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
-
-            <div className="flex flex-col gap-2.5">
-              <h5 className="text-xs font-semibold text-foreground">Manajer Departemen</h5>
+            <div className="flex flex-col gap-2">
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Manajer Departemen
+              </h5>
               {detailDepartment.manager ? (
-                <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/30 px-3.5 py-3">
+                <div className="flex items-center gap-3 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] px-3.5 py-3">
                   <Avatar className="size-9 shrink-0 border border-border">
-                    <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                    <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                       {getInitials(detailDepartment.manager.full_name)}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="flex min-w-0 flex-col">
+                  <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-sm font-medium text-foreground">
                       {detailDepartment.manager.full_name}
                     </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      <span className="font-mono font-normal tabular-nums">
-                        {detailDepartment.manager.employee_code}
-                      </span>
-                      {detailDepartment.manager.position?.title
-                        ? ` · ${detailDepartment.manager.position.title}`
-                        : ''}
+                    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      {detailDepartment.manager.employee_code && (
+                        <IssueKeyChip code={detailDepartment.manager.employee_code} size="sm" />
+                      )}
+                      {detailDepartment.manager.position?.title && (
+                        <span>{detailDepartment.manager.position.title}</span>
+                      )}
                     </span>
                   </div>
                 </div>
               ) : (
-                <div>
+                <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3">
                   <StatusBadge tone="warning" label="Belum Ditentukan" />
                 </div>
               )}
-            </div>
-
-            <Separator />
-
-            <div className="flex flex-col gap-1.5">
-              <h5 className="text-xs font-semibold text-foreground">Deskripsi Unit / Fungsi</h5>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {detailDepartment.description || 'Belum ada deskripsi departemen.'}
-              </p>
             </div>
           </div>
         )}
@@ -724,6 +743,9 @@ export default function DepartmentsPage({ readOnly = false }) {
             ? `Perbarui informasi kode, manajer, atau deskripsi untuk ${editingDepartment.name}.`
             : 'Tambahkan unit departemen baru ke struktur organisasi.'
         }
+        headerBadge={
+          editingDepartment ? <IssueKeyChip code={editingDepartment.code} /> : undefined
+        }
         size="md"
         footer={
           <>
@@ -732,16 +754,14 @@ export default function DepartmentsPage({ readOnly = false }) {
               variant="outline"
               onClick={() => setSheetOpen(false)}
               disabled={submitting}
-              className="rounded-xl"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="department-form"
               disabled={submitting}
-              className="rounded-xl"
             >
               {submitting && <Spinner data-icon="inline-start" />}
               {submitting
@@ -763,7 +783,7 @@ export default function DepartmentsPage({ readOnly = false }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -785,7 +805,7 @@ export default function DepartmentsPage({ readOnly = false }) {
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value })}
                 placeholder="FIN"
-                className="h-10 rounded-xl bg-background tabular-nums"
+                className="h-9 rounded-[6px] tabular-nums"
               />
             </div>
 
@@ -802,7 +822,7 @@ export default function DepartmentsPage({ readOnly = false }) {
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Keuangan & Akuntansi"
-                className="h-10 rounded-xl bg-background"
+                className="h-9 rounded-[6px]"
               />
             </div>
           </div>
@@ -823,7 +843,7 @@ export default function DepartmentsPage({ readOnly = false }) {
               >
                 <SelectTrigger
                   id="dept-manager"
-                  className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                 >
                   <SelectValue placeholder="Belum Ditentukan" />
                 </SelectTrigger>
@@ -853,7 +873,7 @@ export default function DepartmentsPage({ readOnly = false }) {
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="Ringkasan ruang lingkup tanggung jawab departemen..."
-                className="rounded-xl bg-background"
+                className="rounded-[6px]"
               />
             </div>
           </div>
@@ -876,7 +896,7 @@ export default function DepartmentsPage({ readOnly = false }) {
               ).
               {(Number(deletingDepartment.employees_count || 0) > 0 ||
                 Number(deletingDepartment.tasks_count || 0) > 0) && (
-                <span className="mt-2.5 block rounded-xl border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
+                <span className="mt-2.5 block rounded-[6px] border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
                   Perhatian: Departemen ini masih memiliki{' '}
                   {deletingDepartment.employees_count || 0} pegawai dan{' '}
                   {deletingDepartment.tasks_count || 0} tugas terkait. Sistem akan menolak

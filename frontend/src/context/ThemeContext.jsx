@@ -39,6 +39,7 @@ function applyThemeToDocument(resolved, suppressTransitions = false) {
   }
 
   root.classList.toggle('dark', isDark);
+  root.dataset.colorMode = isDark ? 'dark' : 'light';
   root.style.colorScheme = isDark ? 'dark' : 'light';
 
   if (suppressTransitions) {

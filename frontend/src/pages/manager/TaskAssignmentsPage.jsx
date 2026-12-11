@@ -7,10 +7,14 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Columns3,
   Edit3,
+  List,
   Plus,
   RotateCcw,
+  Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
@@ -26,6 +30,7 @@ import { taskAssignmentService } from '@/services/taskAssignmentService';
 import { taskService } from '@/services/taskService';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -38,17 +43,26 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   ConfirmDialog,
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
+  KanbanBoard,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
 } from '@/components/workbalance';
 
 const ALL_VALUE = '__all__';
+
+const ASSIGNMENT_KANBAN_COLUMNS = [
+  { id: 'assigned', label: 'Assigned', tone: 'info', emptyLabel: 'Belum ada penugasan baru' },
+  { id: 'in_progress', label: 'In Progress', tone: 'warning', emptyLabel: 'Belum ada penugasan berjalan' },
+  { id: 'completed', label: 'Completed', tone: 'success', emptyLabel: 'Belum ada penugasan selesai' },
+];
 
 const ASSIGNMENT_STATUS_META = {
   assigned: { label: 'Assigned', tone: 'info' },
@@ -135,7 +149,9 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
   const [employees, setEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
 
-  // Filters
+  // Filters & View Mode
+  const [viewMode, setViewMode] = useState('list');
+  const [movingAssignmentId, setMovingAssignmentId] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [employeeFilter, setEmployeeFilter] = useState('');
@@ -372,6 +388,25 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
     }
   };
 
+  const handleMoveAssignmentStatus = useCallback(
+    async (assignment, nextStatus) => {
+      if (readOnly || !assignment || assignment.status === nextStatus) return;
+      setMovingAssignmentId(assignment.id);
+      try {
+        const res = await taskAssignmentService.updateTaskAssignment(assignment.id, {
+          status: nextStatus,
+        });
+        toast.success(res.message || 'Status penugasan berhasil diperbarui.');
+        await loadAllData();
+      } catch (err) {
+        toast.error(extractApiError(err, 'Gagal memperbarui status penugasan.').message);
+      } finally {
+        setMovingAssignmentId(null);
+      }
+    },
+    [readOnly, loadAllData]
+  );
+
   const columns = useMemo(() => {
     const cols = [];
 
@@ -395,11 +430,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
         const label = dept.code ? `${dept.code} · ${dept.name}` : dept.name || '-';
         return (
           <div className="flex min-w-0 items-center gap-1.5" title={label}>
-            {dept.code && (
-              <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                {dept.code}
-              </span>
-            )}
+            {dept.code && <IssueKeyChip code={dept.code} size="sm" />}
             <span className="truncate text-xs text-foreground">{dept.name || '-'}</span>
           </div>
         );
@@ -410,18 +441,22 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
       accessorFn: (row) => row.task?.title || '-',
       id: 'task',
       header: 'Tugas',
-      size: 245,
-      minSize: 145,
-      maxSize: 460,
+      size: 270,
+      minSize: 165,
+      maxSize: 480,
       cell: ({ row }) => {
-        const title = row.original.task?.title || '-';
+        const assignment = row.original;
+        const title = assignment.task?.title || '-';
         return (
-          <span
-            className="block truncate text-xs font-medium text-foreground"
-            title={title}
-          >
-            {title}
-          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <IssueKeyChip prefix="ASG" id={assignment.id} size="sm" />
+            <span
+              className="min-w-0 truncate text-xs font-medium text-foreground"
+              title={title}
+            >
+              {title}
+            </span>
+          </div>
         );
       },
     };
@@ -432,9 +467,9 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
           accessorFn: (row) => row.employee?.full_name || '-',
           id: 'employee',
           header: 'Pegawai',
-          size: 215,
-          minSize: 145,
-          maxSize: 340,
+          size: 225,
+          minSize: 150,
+          maxSize: 350,
           cell: ({ row }) => {
             const emp = row.original.employee || {};
             const fullName = emp.full_name || '-';
@@ -443,19 +478,15 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
             return (
               <div className="flex min-w-0 items-center gap-2.5" title={tooltip}>
                 <Avatar className="size-7 shrink-0 border border-border">
-                  <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                  <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                     {getInitials(emp.full_name)}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex min-w-0 flex-col">
-                  <span className="truncate text-xs font-medium text-foreground">
+                <div className="flex min-w-0 flex-col items-start gap-0.5">
+                  <span className="max-w-full truncate text-xs font-medium text-foreground">
                     {fullName}
                   </span>
-                  {code && (
-                    <span className="truncate font-mono text-xs text-muted-foreground">
-                      {code}
-                    </span>
-                  )}
+                  {code && <IssueKeyChip code={code} size="sm" />}
                 </div>
               </div>
             );
@@ -647,6 +678,174 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
   const overloadedCount = Number(summary.overloaded_employees_count || 0);
   const deadlinePressureCount = Number(summary.deadline_pressure_count || 0);
 
+  const viewSwitcher = (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      spacing={0}
+      aria-label="Pilih tampilan penugasan"
+      value={viewMode}
+      onValueChange={(val) => {
+        if (val) setViewMode(val);
+      }}
+    >
+      <ToggleGroupItem value="list" aria-label="Tampilan Daftar">
+        <List className="size-3.5" />
+        <span>Daftar</span>
+      </ToggleGroupItem>
+      <ToggleGroupItem value="board" aria-label="Tampilan Papan Kanban">
+        <Columns3 className="size-3.5" />
+        <span>Papan</span>
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+
+  const primaryCreateButton = !readOnly ? (
+    <Button
+      variant="default"
+      size="sm"
+      className="h-8 px-3"
+      onClick={openCreateSheet}
+    >
+      <Plus data-icon="inline-start" className="size-4" />
+      Tambah Penugasan
+    </Button>
+  ) : null;
+
+  const filterControls = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select
+        name="status_filter"
+        value={statusFilter || ALL_VALUE}
+        onValueChange={(val) => setStatusFilter(val === ALL_VALUE ? '' : val)}
+      >
+        <SelectTrigger
+          id="assignments-filter-status"
+          aria-label="Filter Status"
+          className="h-8 w-36 rounded-[6px] text-xs data-[size=default]:h-8"
+        >
+          <SelectValue placeholder="Semua Status" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value={ALL_VALUE}>Semua Status</SelectItem>
+            <SelectItem value="assigned">Assigned</SelectItem>
+            <SelectItem value="in_progress">In Progress</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+
+      {!readOnly && (
+        <Select
+          name="employee_filter"
+          value={employeeFilter || ALL_VALUE}
+          onValueChange={(val) => setEmployeeFilter(val === ALL_VALUE ? '' : val)}
+        >
+          <SelectTrigger
+            id="assignments-filter-employee"
+            aria-label="Filter Pegawai"
+            className="h-8 w-48 rounded-[6px] text-xs data-[size=default]:h-8"
+          >
+            <SelectValue placeholder="Semua Pegawai" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value={ALL_VALUE}>Semua Pegawai</SelectItem>
+              {employees.map((emp) => (
+                <SelectItem key={emp.id} value={String(emp.id)}>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {emp.employee_code}
+                    </span>
+                    <span>{emp.full_name}</span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )}
+
+      <Select
+        name="department_filter"
+        value={departmentFilter || ALL_VALUE}
+        onValueChange={(val) => setDepartmentFilter(val === ALL_VALUE ? '' : val)}
+      >
+        <SelectTrigger
+          id="assignments-filter-department"
+          aria-label="Filter Departemen"
+          className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
+        >
+          <SelectValue placeholder="Semua Departemen" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value={ALL_VALUE}>Semua Departemen</SelectItem>
+            {departments.map((dept) => (
+              <SelectItem key={dept.id} value={String(dept.id)}>
+                {dept.code ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {dept.code}
+                    </span>
+                    <span>{dept.name}</span>
+                  </span>
+                ) : (
+                  dept.name
+                )}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+
+      <Select
+        name="deadline_filter"
+        value={deadlineFilter || ALL_VALUE}
+        onValueChange={(val) => setDeadlineFilter(val === ALL_VALUE ? '' : val)}
+      >
+        <SelectTrigger
+          id="assignments-filter-deadline"
+          aria-label="Filter Tenggat"
+          className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
+        >
+          <SelectValue placeholder="Semua Tenggat" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value={ALL_VALUE}>Semua Tenggat</SelectItem>
+            <SelectItem value="due_soon">Tenggat ≤ 7 Hari</SelectItem>
+            <SelectItem value="overdue">Melewati Tenggat</SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+
+      <AnimatePresence initial={false}>
+        {hasActiveFilters && (
+          <motion.div
+            key="assignments-reset-filters"
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.15 }}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8"
+              onClick={resetFilters}
+            >
+              <RotateCcw data-icon="inline-start" className="size-4" />
+              Reset
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   return (
     <AppShell
       title={readOnly ? 'Penugasan Saya' : 'Penugasan Kerja'}
@@ -657,7 +856,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
         {loading && !hasLoadedOnce ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -704,225 +903,290 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
           </section>
         )}
 
-        {/* Task Assignments DataTable */}
-        <DataTable
-          title="Penugasan"
-          countLabel="penugasan"
-          columns={columns}
-          data={assignments}
-          loading={loading}
-          error={errorMsg}
-          onRetry={loadAllData}
-          searchable
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Cari judul tugas, nama pegawai, atau kode..."
-          pageSize={10}
-          onRowClick={(item) => openDetailSheet(item)}
-          emptyTitle={
-            hasActiveFilters
-              ? 'Tidak ada penugasan yang sesuai filter'
-              : 'Belum ada penugasan pekerjaan'
-          }
-          emptyDescription={
-            hasActiveFilters
-              ? 'Ubah kata kunci pencarian atau setel ulang filter untuk melihat distribusi penugasan.'
-              : readOnly
-                ? 'Belum ada tugas yang ditetapkan kepada Anda pada periode ini.'
-                : 'Tetapkan tugas kepada pegawai lengkap dengan tenggat waktu untuk memulai distribusi beban kerja.'
-          }
-          emptyAction={
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {hasActiveFilters && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 rounded-xl px-3"
-                  onClick={resetFilters}
-                >
-                  <RotateCcw data-icon="inline-start" className="size-4" />
-                  Setel Ulang Filter
-                </Button>
-              )}
-              {!readOnly && (
-                <Button
-                  variant="cta"
-                  size="sm"
-                  className="h-9 rounded-xl px-3.5"
-                  onClick={openCreateSheet}
-                >
-                  <Plus data-icon="inline-start" className="size-4" />
-                  Tambah Penugasan
-                </Button>
-              )}
-            </div>
-          }
-          filterSlot={
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                name="status_filter"
-                value={statusFilter || ALL_VALUE}
-                onValueChange={(val) => setStatusFilter(val === ALL_VALUE ? '' : val)}
-              >
-                <SelectTrigger
-                  id="assignments-filter-status"
-                  aria-label="Filter Status"
-                  className="h-9 w-36 rounded-xl bg-background text-xs data-[size=default]:h-9"
-                >
-                  <SelectValue placeholder="Semua Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={ALL_VALUE}>Semua Status</SelectItem>
-                    <SelectItem value="assigned">Assigned</SelectItem>
-                    <SelectItem value="in_progress">In Progress</SelectItem>
-                    <SelectItem value="completed">Completed</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-
-              {!readOnly && (
-                <Select
-                  name="employee_filter"
-                  value={employeeFilter || ALL_VALUE}
-                  onValueChange={(val) => setEmployeeFilter(val === ALL_VALUE ? '' : val)}
-                >
-                  <SelectTrigger
-                    id="assignments-filter-employee"
-                    aria-label="Filter Pegawai"
-                    className="h-9 w-48 rounded-xl bg-background text-xs data-[size=default]:h-9"
-                  >
-                    <SelectValue placeholder="Semua Pegawai" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value={ALL_VALUE}>Semua Pegawai</SelectItem>
-                      {employees.map((emp) => (
-                        <SelectItem key={emp.id} value={String(emp.id)}>
-                          <span className="inline-flex items-center gap-2">
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {emp.employee_code}
-                            </span>
-                            <span>{emp.full_name}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              )}
-
-              <Select
-                name="department_filter"
-                value={departmentFilter || ALL_VALUE}
-                onValueChange={(val) => setDepartmentFilter(val === ALL_VALUE ? '' : val)}
-              >
-                <SelectTrigger
-                  id="assignments-filter-department"
-                  aria-label="Filter Departemen"
-                  className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
-                >
-                  <SelectValue placeholder="Semua Departemen" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={ALL_VALUE}>Semua Departemen</SelectItem>
-                    {departments.map((dept) => (
-                      <SelectItem key={dept.id} value={String(dept.id)}>
-                        {dept.code ? (
-                          <span className="inline-flex items-center gap-2">
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {dept.code}
-                            </span>
-                            <span>{dept.name}</span>
-                          </span>
-                        ) : (
-                          dept.name
-                        )}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-
-              <Select
-                name="deadline_filter"
-                value={deadlineFilter || ALL_VALUE}
-                onValueChange={(val) => setDeadlineFilter(val === ALL_VALUE ? '' : val)}
-              >
-                <SelectTrigger
-                  id="assignments-filter-deadline"
-                  aria-label="Filter Tenggat"
-                  className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
-                >
-                  <SelectValue placeholder="Semua Tenggat" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={ALL_VALUE}>Semua Tenggat</SelectItem>
-                    <SelectItem value="due_soon">Tenggat ≤ 7 Hari</SelectItem>
-                    <SelectItem value="overdue">Melewati Tenggat</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-
-              <AnimatePresence initial={false}>
+        {/* Task Assignments View: DynamicTable (Daftar) or Jira KanbanBoard (Papan) */}
+        {viewMode === 'list' ? (
+          <DataTable
+            title="Penugasan"
+            countLabel="penugasan"
+            columns={columns}
+            data={assignments}
+            loading={loading}
+            error={errorMsg}
+            onRetry={loadAllData}
+            searchable
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Cari judul tugas, nama pegawai, atau kode..."
+            pageSize={10}
+            onRowClick={(item) => openDetailSheet(item)}
+            emptyTitle={
+              hasActiveFilters
+                ? 'Tidak ada penugasan yang sesuai filter'
+                : 'Belum ada penugasan pekerjaan'
+            }
+            emptyDescription={
+              hasActiveFilters
+                ? 'Ubah kata kunci pencarian atau setel ulang filter untuk melihat distribusi penugasan.'
+                : readOnly
+                  ? 'Belum ada tugas yang ditetapkan kepada Anda pada periode ini.'
+                  : 'Tetapkan tugas kepada pegawai lengkap dengan tenggat waktu untuk memulai distribusi beban kerja.'
+            }
+            emptyAction={
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 {hasActiveFilters && (
-                  <motion.div
-                    key="assignments-reset-filters"
-                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                    animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
-                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-9 rounded-xl"
-                      onClick={resetFilters}
-                    >
-                      <RotateCcw data-icon="inline-start" className="size-4" />
-                      Reset
-                    </Button>
-                  </motion.div>
+                  <Button variant="outline" size="sm" onClick={resetFilters}>
+                    <RotateCcw data-icon="inline-start" className="size-4" />
+                    Setel Ulang Filter
+                  </Button>
                 )}
-              </AnimatePresence>
+                {primaryCreateButton}
+              </div>
+            }
+            filterSlot={filterControls}
+            actionsSlot={
+              <div className="flex flex-wrap items-center gap-2">
+                {viewSwitcher}
+                {primaryCreateButton}
+              </div>
+            }
+          />
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-4 shadow-[var(--ds-shadow-raised)]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-heading text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+                    Papan Kanban Penugasan
+                  </h3>
+                  <span className="inline-flex h-5 items-center rounded-[4px] bg-secondary px-1.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+                    {assignments.length} penugasan
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {viewSwitcher}
+                  {primaryCreateButton}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="relative w-full lg:max-w-xs">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--ds-icon-subtlest)]"
+                  />
+                  <Input
+                    id="assignments-board-search"
+                    name="assignments_board_search"
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Cari tugas atau pegawai..."
+                    className="h-8 rounded-[6px] pl-8 pr-7 text-xs sm:text-[13px]"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      aria-label="Hapus pencarian"
+                      className="absolute top-1/2 right-2 -translate-y-1/2 rounded-[4px] p-0.5 text-muted-foreground transition-colors hover:bg-hover-surface-strong hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {filterControls}
+              </div>
             </div>
-          }
-          actionsSlot={
-            !readOnly ? (
-              <Button
-                variant="cta"
-                size="sm"
-                className="h-9 rounded-xl px-3.5"
-                onClick={openCreateSheet}
-              >
-                <Plus data-icon="inline-start" className="size-4" />
-                Tambah Penugasan
-              </Button>
-            ) : undefined
-          }
-        />
+
+            <KanbanBoard
+              columns={ASSIGNMENT_KANBAN_COLUMNS}
+              items={assignments}
+              loading={loading}
+              error={errorMsg}
+              onRetry={loadAllData}
+              canMove={!readOnly}
+              movingItemId={movingAssignmentId}
+              onMoveStatus={handleMoveAssignmentStatus}
+              onCardClick={openDetailSheet}
+              emptyTitle={
+                hasActiveFilters
+                  ? 'Tidak ada penugasan yang sesuai filter'
+                  : 'Belum ada penugasan pekerjaan'
+              }
+              emptyDescription={
+                hasActiveFilters
+                  ? 'Ubah kata kunci pencarian atau setel ulang filter untuk melihat papan penugasan.'
+                  : readOnly
+                    ? 'Belum ada tugas yang ditetapkan kepada Anda pada periode ini.'
+                    : 'Tetapkan tugas kepada pegawai lengkap dengan tenggat waktu untuk memulai distribusi beban kerja.'
+              }
+              emptyAction={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {hasActiveFilters && (
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
+                      <RotateCcw data-icon="inline-start" className="size-4" />
+                      Setel Ulang Filter
+                    </Button>
+                  )}
+                  {primaryCreateButton}
+                </div>
+              }
+              getCardProps={(item) => {
+                const prioMeta = PRIORITY_META[item.task?.priority] || PRIORITY_META.medium;
+                const deadlineHint = getDeadlineIndicator(item.deadline, item.status);
+                const dept = isEmployee
+                  ? item.task?.department || item.employee?.department
+                  : item.employee?.department || item.task?.department;
+                const estHours = Number(item.task?.estimated_hours || 0).toFixed(1);
+                return {
+                  keyPrefix: 'ASG',
+                  keyId: item.id,
+                  keyIcon: ClipboardCheck,
+                  keyTone: 'info',
+                  title: item.task?.title || `Penugasan #${item.id}`,
+                  subtitle: dept?.name || undefined,
+                  badges: [
+                    {
+                      key: `prio-${item.id}`,
+                      tone: prioMeta.tone,
+                      label: prioMeta.label,
+                    },
+                    ...(dept?.code
+                      ? [
+                          <IssueKeyChip
+                            key={`dept-${item.id}`}
+                            code={dept.code}
+                            size="sm"
+                          />,
+                        ]
+                      : []),
+                  ],
+                  meta: (
+                    <span className="inline-flex items-center gap-3 tabular-nums">
+                      <span>{estHours}j estimasi</span>
+                      <span>{Number(item.work_logs_count ?? 0)} log</span>
+                    </span>
+                  ),
+                  dueLabel: deadlineHint?.text || formatDate(item.deadline),
+                  isOverdue: deadlineHint?.tone === 'danger',
+                  assigneeName: item.employee?.full_name,
+                  assigneeCode: item.employee?.employee_code,
+                };
+              }}
+            />
+          </div>
+        )}
       </div>
 
-      {/* Detail Slide-Over Sheet */}
+      {/* 2-Column Jira Issue Detail Drawer */}
       <FormSheet
         open={detailSheetOpen && Boolean(selectedAssignment)}
         onOpenChange={setDetailSheetOpen}
-        title="Detail Penugasan"
+        title={selectedAssignment?.task?.title || 'Detail Penugasan'}
         description={
           selectedAssignment
             ? `${selectedAssignment.employee?.full_name || '-'} · Tenggat ${formatDate(selectedAssignment.deadline)}`
             : undefined
         }
-        size="md"
+        headerBadge={
+          selectedAssignment && (
+            <>
+              <IssueKeyChip
+                prefix="ASG"
+                id={selectedAssignment.id}
+                icon={ClipboardCheck}
+                tone="info"
+              />
+              <StatusBadge tone={selectedStatusMeta.tone} label={selectedStatusMeta.label} />
+              <StatusBadge
+                tone={selectedPriorityMeta.tone}
+                label={`Prioritas ${selectedPriorityMeta.label}`}
+              />
+              {selectedDeadlineHint && (
+                <StatusBadge
+                  tone={selectedDeadlineHint.tone}
+                  label={selectedDeadlineHint.text}
+                />
+              )}
+            </>
+          )
+        }
+        metaTitle="Detail Penugasan"
+        metaPanel={
+          selectedAssignment && (
+            <div className="flex flex-col gap-4 text-xs">
+              <div className="flex items-center gap-3">
+                <Avatar className="size-8 shrink-0 border border-border">
+                  <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
+                    {getInitials(selectedAssignment.employee?.full_name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-[11px] text-muted-foreground">Pegawai Penerima</span>
+                  <span className="truncate font-medium text-foreground">
+                    {selectedAssignment.employee?.full_name || '-'}
+                  </span>
+                  {selectedAssignment.employee?.employee_code && (
+                    <IssueKeyChip code={selectedAssignment.employee.employee_code} size="sm" />
+                  )}
+                </div>
+              </div>
+
+              <Separator />
+
+              <dl className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Departemen</dt>
+                  <dd className="flex items-center gap-1.5 text-right font-medium text-foreground">
+                    {selectedAssignment.task?.department?.code && (
+                      <IssueKeyChip code={selectedAssignment.task.department.code} size="sm" />
+                    )}
+                    <span>{selectedAssignment.task?.department?.name || '-'}</span>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Estimasi Beban</dt>
+                  <dd className="font-mono font-semibold text-foreground tabular-nums">
+                    {Number(selectedAssignment.task?.estimated_hours || 0).toFixed(1)} jam
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Tenggat Penugasan</dt>
+                  <dd className="inline-flex items-center gap-1.5 font-medium text-foreground tabular-nums">
+                    <Calendar className="size-3.5 text-muted-foreground" />
+                    {formatDate(selectedAssignment.deadline)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Ditugaskan Oleh</dt>
+                  <dd className="text-right font-medium text-foreground">
+                    {selectedAssignment.assigner?.full_name || '-'}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Tanggal Penugasan</dt>
+                  <dd className="font-medium text-foreground tabular-nums">
+                    {formatDate(selectedAssignment.assigned_at)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Riwayat Work Log</dt>
+                  <dd className="font-medium text-foreground tabular-nums">
+                    {selectedAssignment.work_logs_count ?? 0} catatan
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )
+        }
         loading={detailLoading}
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setDetailSheetOpen(false)}
             >
               Tutup
@@ -930,8 +1194,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
             {!readOnly && selectedAssignment && (
               <Button
                 type="button"
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = selectedAssignment;
                   setDetailSheetOpen(false);
@@ -946,109 +1209,26 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
         }
       >
         {selectedAssignment && (
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge tone={selectedStatusMeta.tone} label={selectedStatusMeta.label} />
-                <StatusBadge
-                  tone={selectedPriorityMeta.tone}
-                  label={`Prioritas ${selectedPriorityMeta.label}`}
-                />
-                {selectedDeadlineHint && (
-                  <StatusBadge
-                    tone={selectedDeadlineHint.tone}
-                    label={selectedDeadlineHint.text}
-                    showDot={false}
-                  />
-                )}
-              </div>
-              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
-                {selectedAssignment.task?.title || '-'}
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <h4 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Ruang Lingkup Tugas
               </h4>
-              <p className="text-sm leading-relaxed text-muted-foreground">
+              <div className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm leading-relaxed text-foreground">
                 {selectedAssignment.task?.description || 'Tidak ada deskripsi tambahan.'}
-              </p>
-            </div>
-
-            <Separator />
-
-            <div className="flex flex-col gap-5">
-              <div className="flex items-center gap-3">
-                <Avatar className="size-9 border border-border">
-                  <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
-                    {getInitials(selectedAssignment.employee?.full_name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex min-w-0 flex-col">
-                  <span className="text-xs text-muted-foreground">Pegawai Penerima</span>
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {selectedAssignment.employee?.full_name || '-'}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    <span className="font-mono">
-                      {selectedAssignment.employee?.employee_code || '-'}
-                    </span>
-                    {selectedAssignment.employee?.department?.name
-                      ? ` · ${selectedAssignment.employee.department.name}`
-                      : ''}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">Departemen</span>
-                  <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-                    {selectedAssignment.task?.department?.code && (
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {selectedAssignment.task.department.code}
-                      </span>
-                    )}
-                    <span>{selectedAssignment.task?.department?.name || '-'}</span>
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">Estimasi Beban</span>
-                  <span className="text-sm font-semibold text-foreground tabular-nums">
-                    {Number(selectedAssignment.task?.estimated_hours || 0).toFixed(1)} jam
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">Tenggat Penugasan</span>
-                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground tabular-nums">
-                    <Calendar className="size-3.5 text-muted-foreground" />
-                    {formatDate(selectedAssignment.deadline)}
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-xs text-muted-foreground">Ditugaskan Oleh</span>
-                  <span className="text-sm font-medium text-foreground">
-                    {selectedAssignment.assigner?.full_name || '-'}
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-0.5 sm:col-span-2">
-                  <span className="text-xs text-muted-foreground">Tanggal Penugasan</span>
-                  <span className="text-sm font-medium text-foreground tabular-nums">
-                    {formatDate(selectedAssignment.assigned_at)}
-                  </span>
-                </div>
               </div>
             </div>
 
-            <Separator />
-
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground">Riwayat Work Log</span>
+                <h4 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                  Ringkasan Aktivitas Work Log
+                </h4>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {selectedAssignment.work_logs_count ?? 0} catatan
                 </span>
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="rounded-[6px] border border-border bg-[var(--ds-surface)] p-3.5 text-xs leading-relaxed text-muted-foreground">
                 {Number(selectedAssignment.work_logs_count || 0) > 0
                   ? `Terdapat ${selectedAssignment.work_logs_count} catatan jam kerja aktual pada penugasan ini.`
                   : 'Belum ada work log yang dicatat untuk penugasan ini.'}
@@ -1072,7 +1252,6 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setFormSheetOpen(false)}
               disabled={submitting}
             >
@@ -1081,8 +1260,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
             <Button
               type="submit"
               form="assignment-form"
-              variant="cta"
-              className="rounded-xl"
+              variant="default"
               disabled={submitting}
             >
               {submitting && <Spinner data-icon="inline-start" />}
@@ -1105,7 +1283,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
                 animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.15 }}
-                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -1124,7 +1302,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
             >
               <SelectTrigger
                 id="assignment-task"
-                className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
               >
                 <SelectValue placeholder="Pilih Tugas" />
               </SelectTrigger>
@@ -1160,7 +1338,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
             >
               <SelectTrigger
                 id="assignment-employee"
-                className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
               >
                 <SelectValue placeholder="Pilih Pegawai Aktif" />
               </SelectTrigger>
@@ -1195,7 +1373,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
                 onChange={(val) => setForm((prev) => ({ ...prev, deadline: val }))}
                 placeholder="Pilih tanggal"
                 ariaLabel="Tenggat Penugasan"
-                className="h-10 rounded-xl"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -1210,7 +1388,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
               >
                 <SelectTrigger
                   id="assignment-status"
-                  className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                 >
                   <SelectValue placeholder="Pilih Status" />
                 </SelectTrigger>
@@ -1246,7 +1424,7 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
               akan dihapus.
               {(deletingAssignment.status === 'completed' ||
                 Number(deletingAssignment.work_logs_count || 0) > 0) && (
-                <span className="mt-2 block rounded-xl border border-warning-border bg-warning-subtle px-3 py-2 text-xs text-warning">
+                <span className="mt-2 block rounded-[6px] border border-warning-border bg-warning-subtle px-3 py-2 text-xs text-warning">
                   Perhatian: Penugasan yang sudah selesai atau memiliki riwayat work log akan
                   ditolak oleh sistem untuk menjaga integritas data.
                 </span>
