@@ -286,3 +286,6 @@ Proposal pengembangan produk (8 Oktober 2026) memuat use case description, arsit
 - United Nations DESA. [Goal 8: Promote sustained, inclusive and sustainable economic growth, full and productive employment and decent work for all](https://sdgs.un.org/goals/goal8).
 - International Labour Organization. [Goal 8: Promote inclusive and sustainable economic growth, employment and decent work for all](https://www.ilo.org/global/topics/dw4sd/theme-by-sdg-targets/WCMS_556964/lang--en/index.htm).
 - Schwaber, K. & Sutherland, J. (2020). [The Scrum Guide](https://scrumguides.org/scrum-guide.html).
+
+
+test ssh
