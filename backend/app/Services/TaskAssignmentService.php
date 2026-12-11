@@ -198,6 +198,10 @@ class TaskAssignmentService
             $newEmployeeId = array_key_exists('employee_id', $data) ? (int) $data['employee_id'] : $assignment->employee_id;
 
             if ($newTaskId !== $assignment->task_id || $newEmployeeId !== $assignment->employee_id) {
+                if ($assignment->workLogs()->exists()) {
+                    throw new ConflictHttpException('Pegawai atau tugas pada penugasan tidak dapat diubah karena sudah memiliki riwayat work log.');
+                }
+
                 $task = Task::findOrFail($newTaskId);
                 $employee = Employee::findOrFail($newEmployeeId);
                 $this->guardAssignmentTargets($task, $employee, $assignment->id);

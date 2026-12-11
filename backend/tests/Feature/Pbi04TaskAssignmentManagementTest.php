@@ -423,4 +423,49 @@ class Pbi04TaskAssignmentManagementTest extends TestCase
         );
     }
 
+    public function test_cannot_reassign_employee_or_task_when_assignment_has_work_logs(): void
+    {
+        $token = $this->issueJwt($this->manager);
+        $emp3 = Employee::where('employee_code', 'EMP-003')->firstOrFail();
+        $emp4 = Employee::where('employee_code', 'EMP-004')->firstOrFail();
+        $assignment = TaskAssignment::where('employee_id', $emp3->id)
+            ->where('status', 'in_progress')
+            ->firstOrFail();
+        $otherTask = Task::where('status', 'open')->firstOrFail();
+
+        WorkLog::create([
+            'employee_id' => $emp3->id,
+            'task_assignment_id' => $assignment->id,
+            'work_date' => now()->toDateString(),
+            'hours_spent' => 3,
+            'activity_description' => 'Progres awal sebelum penugasan dipindahkan.',
+        ]);
+
+        $this->withToken($token)
+            ->putJson("/api/v1/task-assignments/{$assignment->id}", [
+                'employee_id' => $emp4->id,
+            ])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->withToken($token)
+            ->putJson("/api/v1/task-assignments/{$assignment->id}", [
+                'task_id' => $otherTask->id,
+            ])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $fresh = $assignment->fresh();
+        $this->assertSame($emp3->id, $fresh->employee_id);
+        $this->assertSame($assignment->task_id, $fresh->task_id);
+
+        // Non-identity fields such as status stay editable
+        $this->withToken($token)
+            ->putJson("/api/v1/task-assignments/{$assignment->id}", [
+                'employee_id' => $emp3->id,
+                'status' => 'completed',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed');
+    }
 }
