@@ -2,12 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\ActionUpdate;
 use App\Models\Employee;
 use App\Models\EmploymentType;
-use App\Models\ImprovementAction;
-use App\Models\Task;
-use App\Models\TaskAssignment;
 use App\Models\UserAccount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -16,6 +12,14 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class EmployeeService
 {
+    /**
+     * Load complete profile details for a single employee without N+1 queries.
+     */
+    public function find(Employee $employee): Employee
+    {
+        return $employee->load(['userAccount', 'department', 'position', 'employmentType']);
+    }
+
     /**
      * Retrieve filtered employee records alongside master summary metrics.
      *
@@ -187,13 +191,8 @@ class EmployeeService
             throw new ConflictHttpException('Pegawai tidak dapat dihapus karena masih ditunjuk sebagai manajer departemen.');
         }
 
-        $hasOperationalRefs = Task::where('created_by', $employee->id)->exists()
-            || TaskAssignment::where('assigned_by', $employee->id)->exists()
-            || ImprovementAction::where('pic_employee_id', $employee->id)->exists()
-            || ActionUpdate::where('updated_by', $employee->id)->exists();
-
-        if ($hasOperationalRefs) {
-            throw new ConflictHttpException('Pegawai tidak dapat dihapus karena masih memiliki riwayat referensi operasional.');
+        if ($this->hasOperationalHistory($employee)) {
+            throw new ConflictHttpException('Pegawai tidak dapat dihapus karena masih memiliki riwayat referensi atau aktivitas operasional.');
         }
 
         DB::transaction(function () use ($employee) {
@@ -204,5 +203,37 @@ class EmployeeService
                 $userAccount->delete();
             }
         });
+    }
+
+    /**
+     * Check whether an employee is referenced by operational, wellbeing, or audit records.
+     */
+    private function hasOperationalHistory(Employee $employee): bool
+    {
+        $relations = [
+            'createdTasks',
+            'assignedTasks',
+            'taskAssignments',
+            'workLogs',
+            'overtimes',
+            'leaveRequests',
+            'compensations',
+            'surveyResponses',
+            'workplaceIssues',
+            'safetyIncidents',
+            'trainingParticipations',
+            'employeeCompetencies',
+            'workloadRisks',
+            'improvementActions',
+            'actionUpdates',
+        ];
+
+        foreach ($relations as $relation) {
+            if ($employee->{$relation}()->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

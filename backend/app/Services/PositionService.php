@@ -105,7 +105,9 @@ class PositionService
             throw new ConflictHttpException('Jabatan tidak dapat dihapus karena masih digunakan oleh pegawai terdaftar.');
         }
 
-        $position->delete();
+        DB::transaction(function () use ($position) {
+            $position->delete();
+        });
     }
 
     /**

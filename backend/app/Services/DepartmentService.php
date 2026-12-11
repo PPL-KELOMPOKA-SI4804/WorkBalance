@@ -127,13 +127,16 @@ class DepartmentService
         $hasOperationalRefs = $department->tasks()->exists()
             || $department->workplaceIssues()->exists()
             || $department->safetyIncidents()->exists()
-            || $department->improvementActions()->exists();
+            || $department->improvementActions()->exists()
+            || $department->decentWorkScores()->exists();
 
         if ($hasOperationalRefs) {
             throw new ConflictHttpException('Departemen tidak dapat dihapus karena masih memiliki riwayat referensi operasional.');
         }
 
-        $department->delete();
+        DB::transaction(function () use ($department) {
+            $department->delete();
+        });
     }
 
     /**

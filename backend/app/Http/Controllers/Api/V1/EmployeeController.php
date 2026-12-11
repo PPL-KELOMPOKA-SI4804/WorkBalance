@@ -31,9 +31,9 @@ class EmployeeController extends Controller
 
     public function show(Employee $employee): JsonResponse
     {
-        $employee->load(['userAccount', 'department', 'position', 'employmentType']);
+        $detail = $this->employeeService->find($employee);
 
-        return $this->successResponse($employee, 'Detail pegawai berhasil diambil.');
+        return $this->successResponse($detail, 'Detail pegawai berhasil diambil.');
     }
 
     public function update(UpdateEmployeeRequest $request, Employee $employee): JsonResponse
