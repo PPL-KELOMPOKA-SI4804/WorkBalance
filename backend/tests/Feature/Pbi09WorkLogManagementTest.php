@@ -377,4 +377,32 @@ class Pbi09WorkLogManagementTest extends TestCase
         $this->assertNotSame($tomorrow, $ownLog->fresh()->work_date->format('Y-m-d'));
     }
 
+    public function test_updating_work_log_hours_beyond_24_hours_per_day_is_rejected(): void
+    {
+        $token = $this->issueJwt($this->employee1);
+        $today = now()->toDateString(); // EMP-003 already has 4.0h seeded on today
+
+        $logId = $this->withToken($token)
+            ->postJson('/api/v1/work-logs', [
+                'work_date' => $today,
+                'hours_spent' => 10,
+                'activity_description' => 'Sesi kerja tambahan pada hari yang sama.',
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        // 4h seeded + 21h updated = 25h, must be rejected
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$logId}", ['hours_spent' => 21])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->assertEquals(10.0, (float) WorkLog::findOrFail($logId)->hours_spent);
+
+        // 4h seeded + 20h updated = exactly 24h, still allowed
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$logId}", ['hours_spent' => 20])
+            ->assertOk()
+            ->assertJsonPath('data.hours_spent', '20.00');
+    }
 }
