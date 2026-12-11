@@ -1,16 +1,13 @@
-import api from './api';
+import api, { buildQueryParams, normalizeResourceId } from './api';
 
 export const positionService = {
   async getPositions(params = {}) {
-    const cleaned = Object.fromEntries(
-      Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-    );
-    const response = await api.get('/positions', { params: cleaned });
+    const response = await api.get('/positions', { params: buildQueryParams(params) });
     return response.data.data;
   },
 
   async getPosition(id) {
-    const response = await api.get(`/positions/${id}`);
+    const response = await api.get(`/positions/${normalizeResourceId(id)}`);
     return response.data.data;
   },
 
@@ -20,12 +17,12 @@ export const positionService = {
   },
 
   async updatePosition(id, payload) {
-    const response = await api.put(`/positions/${id}`, payload);
+    const response = await api.put(`/positions/${normalizeResourceId(id)}`, payload);
     return response.data;
   },
 
   async deletePosition(id) {
-    const response = await api.delete(`/positions/${id}`);
+    const response = await api.delete(`/positions/${normalizeResourceId(id)}`);
     return response.data;
   },
 };

@@ -1,11 +1,15 @@
-import api from './api';
+import api, { buildQueryParams, normalizeResourceId } from './api';
+import { departmentService } from './departmentService';
+import { positionService } from './positionService';
 
 export const employeeService = {
   async getEmployees(params = {}) {
-    const cleaned = Object.fromEntries(
-      Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-    );
-    const response = await api.get('/employees', { params: cleaned });
+    const response = await api.get('/employees', { params: buildQueryParams(params) });
+    return response.data.data;
+  },
+
+  async getEmployee(id) {
+    const response = await api.get(`/employees/${normalizeResourceId(id)}`);
     return response.data.data;
   },
 
@@ -15,12 +19,12 @@ export const employeeService = {
   },
 
   async updateEmployee(id, payload) {
-    const response = await api.put(`/employees/${id}`, payload);
+    const response = await api.put(`/employees/${normalizeResourceId(id)}`, payload);
     return response.data;
   },
 
   async deleteEmployee(id) {
-    const response = await api.delete(`/employees/${id}`);
+    const response = await api.delete(`/employees/${normalizeResourceId(id)}`);
     return response.data;
   },
 
@@ -35,22 +39,20 @@ export const employeeService = {
   },
 
   async updateEmploymentType(id, payload) {
-    const response = await api.put(`/employment-types/${id}`, payload);
+    const response = await api.put(`/employment-types/${normalizeResourceId(id)}`, payload);
     return response.data;
   },
 
   async deleteEmploymentType(id) {
-    const response = await api.delete(`/employment-types/${id}`);
+    const response = await api.delete(`/employment-types/${normalizeResourceId(id)}`);
     return response.data;
   },
 
-  async getDepartments() {
-    const response = await api.get('/departments');
-    return response.data.data;
+  async getDepartments(params = {}) {
+    return departmentService.getDepartments(params);
   },
 
-  async getPositions() {
-    const response = await api.get('/positions');
-    return response.data.data;
+  async getPositions(params = {}) {
+    return positionService.getPositions(params);
   },
 };
