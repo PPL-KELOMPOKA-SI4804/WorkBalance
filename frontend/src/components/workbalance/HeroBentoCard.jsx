@@ -72,12 +72,12 @@ export function HeroBentoCard({
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                   <span className="text-xs font-medium text-muted-foreground text-balance">
                     {item.label}
                   </span>
                   {item.hint && (
-                    <span className="truncate text-xs text-muted-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {item.hint}
                     </span>
                   )}

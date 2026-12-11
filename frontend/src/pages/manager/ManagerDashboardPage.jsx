@@ -823,7 +823,7 @@ export default function ManagerDashboardPage() {
                   </div>
                 </div>
 
-                <div className="max-h-72 flex-1 divide-y divide-border overflow-y-auto">
+                <div className="max-h-60 flex-1 divide-y divide-border overflow-y-auto">
                   {issuesSummary.active_issues.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
                       <CheckCircle2 className="size-5 text-success" />

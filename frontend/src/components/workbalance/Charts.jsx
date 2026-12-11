@@ -187,7 +187,6 @@ export function WorkloadTrendAreaChart({
   heightClass = 'h-64',
   className,
 }) {
-  const prefersReducedMotion = useReducedMotion();
   const chartConfig = series.reduce((acc, item) => {
     acc[item.key] = { label: item.label, color: item.color };
     return acc;
@@ -251,9 +250,7 @@ export function WorkloadTrendAreaChart({
               stroke: 'var(--ds-surface-raised)',
               fill: item.color,
             }}
-            isAnimationActive={!prefersReducedMotion}
-            animationDuration={200}
-            animationEasing="ease-out"
+            isAnimationActive={false}
           />
         ))}
       </AreaChart>
@@ -283,7 +280,6 @@ export function PerformanceLineChart({
   heightClass = 'h-60',
   className,
 }) {
-  const prefersReducedMotion = useReducedMotion();
   const chartConfig = series.reduce((acc, item) => {
     acc[item.key] = { label: item.label, color: item.color };
     return acc;
@@ -344,9 +340,7 @@ export function PerformanceLineChart({
               stroke: 'var(--ds-surface-raised)',
               fill: item.color,
             }}
-            isAnimationActive={!prefersReducedMotion}
-            animationDuration={200}
-            animationEasing="ease-out"
+            isAnimationActive={false}
           />
         ))}
       </AreaChart>

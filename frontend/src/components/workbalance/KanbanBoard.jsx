@@ -132,8 +132,8 @@ export function KanbanIssueCard({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <IssueKeyChip
             size="sm"
             code={issueKey}
@@ -145,12 +145,12 @@ export function KanbanIssueCard({
           {dueLabel && (
             <span
               className={cn(
-                'inline-flex items-center gap-1 truncate text-[11px] font-medium tabular-nums',
+                'inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium tabular-nums',
                 isOverdue ? 'text-danger' : 'text-muted-foreground'
               )}
             >
               <CalendarClock className="size-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{dueLabel}</span>
+              <span>{dueLabel}</span>
             </span>
           )}
         </div>

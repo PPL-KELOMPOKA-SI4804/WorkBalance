@@ -409,14 +409,14 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => applyDemoAccount(demo)}
                     className={cn(
-                      'flex flex-col items-start gap-1.5 rounded-[6px] border p-2.5 text-left transition-colors duration-150',
+                      'flex flex-col items-start gap-1.5 rounded-[6px] border p-2 text-left transition-colors duration-150',
                       selected
                         ? 'border-[var(--ds-border-selected)] bg-[var(--ds-background-selected)] shadow-[inset_0_0_0_1px_var(--ds-border-selected)]'
                         : 'border-border bg-[var(--ds-surface-raised)] shadow-[var(--ds-shadow-raised)] hover:border-hover-border hover:bg-[var(--ds-surface-raised-hovered)]'
                     )}
                   >
                     <StatusBadge tone={demo.tone} label={demo.label} />
-                    <span className="w-full truncate text-xs text-muted-foreground">
+                    <span className="text-[11px] leading-tight text-muted-foreground">
                       {demo.scope}
                     </span>
                   </button>
