@@ -50,6 +50,8 @@ import {
   DatePicker,
   FormSheet,
   HeroBentoCard,
+  IssueKeyChip,
+  PageHeader,
   StatusBadge,
   WorkHoursBarChart,
 } from '@/components/workbalance';
@@ -355,11 +357,15 @@ export default function EmployeeDashboardPage() {
         minSize: 150,
         maxSize: 460,
         cell: ({ row }) => {
-          const title = row.original.task?.title || `Penugasan #${row.original.id}`;
+          const item = row.original;
+          const title = item.task?.title || `Penugasan #${item.id}`;
           return (
-            <span className="block truncate font-medium text-foreground" title={title}>
-              {title}
-            </span>
+            <div className="flex min-w-0 items-center gap-2" title={title}>
+              <IssueKeyChip prefix="ASG" id={item.id} size="sm" />
+              <span className="truncate font-medium text-foreground">
+                {title}
+              </span>
+            </div>
           );
         },
       },
@@ -449,45 +455,34 @@ export default function EmployeeDashboardPage() {
     : [];
 
   return (
-    <AppShell title="Beranda" breadcrumb="Ruang Kerja">
+    <AppShell title="Beranda" breadcrumb="Ruang Kerja" hidePageHeader>
       <div className="flex flex-col gap-6">
-        {/* Top Greeting & Compact Employee Identity Meta (HRDashboard Home - V1) */}
-        <section className="flex flex-col justify-between gap-3 lg:flex-row lg:items-end">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-2xl font-bold tracking-[-0.025em] text-foreground">
-                Halo, {firstName}
-              </h2>
-              <StatusBadge status="active" />
+        {/* Top Greeting & Compact Employee Identity Meta (Atlassian PageHeader) */}
+        <PageHeader
+          breadcrumbs={['WorkBalance', 'Ruang Kerja']}
+          title={`Halo, ${firstName}`}
+          badge={<StatusBadge status="active" />}
+          description={`${employee?.position?.title || 'Pegawai'} · ${employee?.department?.name || '-'}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+              <IssueKeyChip code={employee?.employee_code} icon={Building2} />
+              <div className="inline-flex items-center gap-1.5">
+                <Briefcase aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <span>{employee?.employment_type?.name || 'Tetap'}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 tabular-nums">
+                <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <span>
+                  {workDaysPerWeek} hari · {normalWeeklyHours}j/minggu
+                </span>
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {employee?.position?.title || 'Pegawai'} · {employee?.department?.name || '-'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-            <div className="inline-flex items-center gap-1.5">
-              <Building2 aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              <span className="font-mono text-foreground">
-                {employee?.employee_code || '-'}
-              </span>
-            </div>
-            <div className="inline-flex items-center gap-1.5">
-              <Briefcase aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              <span>{employee?.employment_type?.name || 'Tetap'}</span>
-            </div>
-            <div className="inline-flex items-center gap-1.5 tabular-nums">
-              <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              <span>
-                {workDaysPerWeek} hari · {normalWeeklyHours}j/minggu
-              </span>
-            </div>
-          </div>
-        </section>
+          }
+        />
 
         {/* Error State */}
         {errorMsg && (
-          <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-danger-border bg-card p-5 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-3 rounded-[8px] border border-danger-border bg-[var(--ds-surface-raised)] p-5 shadow-[var(--ds-shadow-raised)] sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-danger" />
               <div className="flex flex-col gap-0.5">
@@ -503,7 +498,7 @@ export default function EmployeeDashboardPage() {
 
         {/* Band 1: Hero Bento Card (2x2 Personal KPIs + 7-Day Work Hours Chart) */}
         {loading && !riskRow && workLogs.length === 0 ? (
-          <Skeleton className="h-[340px] w-full rounded-2xl" />
+          <Skeleton className="h-[340px] w-full rounded-[8px]" />
         ) : (
           <HeroBentoCard
             metrics={heroMetrics}
@@ -512,20 +507,19 @@ export default function EmployeeDashboardPage() {
             chartLegend={
               <>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[var(--chart-1)]" />
+                  <span className="size-2 rounded-full bg-[var(--ds-chart-brand)]" />
                   Normal
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[var(--chart-3)]" />
+                  <span className="size-2 rounded-full bg-[var(--ds-chart-orange-bold)]" />
                   Lembur
                 </span>
               </>
             }
             chartActions={
               <Button
-                variant="cta"
+                variant="default"
                 size="sm"
-                className="rounded-xl"
                 onClick={() => openQuickLogSheet(null)}
               >
                 <Plus data-icon="inline-start" />
@@ -534,7 +528,7 @@ export default function EmployeeDashboardPage() {
             }
           >
             {loading ? (
-              <Skeleton className="h-60 w-full rounded-xl" />
+              <Skeleton className="h-60 w-full rounded-[6px]" />
             ) : (
               <WorkHoursBarChart
                 data={dailyChartData}
@@ -561,7 +555,7 @@ export default function EmployeeDashboardPage() {
               emptyTitle="Tidak ada penugasan aktif"
               emptyDescription="Semua penugasan selesai atau belum ada tugas baru."
               actionsSlot={
-                <Button variant="outline" size="sm" className="rounded-xl" asChild>
+                <Button variant="outline" size="sm" asChild>
                   <Link to="/employee/task-assignments">
                     Semua
                     <ArrowUpRight data-icon="inline-end" />
@@ -572,7 +566,7 @@ export default function EmployeeDashboardPage() {
           </div>
 
           <div className="flex flex-col gap-6 xl:col-span-4">
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6">
+            <div className="flex flex-col gap-4 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-6 shadow-[var(--ds-shadow-raised)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-bold tracking-[-0.02em] text-foreground">
                   Profil Beban Kerja
@@ -587,7 +581,7 @@ export default function EmployeeDashboardPage() {
               {loading ? (
                 <div className="flex flex-col gap-3">
                   {[1, 2, 3, 4].map((i) => (
-                    <Skeleton key={i} className="h-9 w-full rounded-lg" />
+                    <Skeleton key={i} className="h-9 w-full rounded-[6px]" />
                   ))}
                 </div>
               ) : subIndicators.length === 0 ? (
@@ -611,7 +605,7 @@ export default function EmployeeDashboardPage() {
                     </div>
                   ))}
                   {riskRow?.recommendation_note && (
-                    <p className="border-t border-border pt-3.5 text-xs leading-relaxed text-muted-foreground">
+                    <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3 text-xs leading-relaxed text-muted-foreground">
                       {riskRow.recommendation_note}
                     </p>
                   )}
@@ -619,7 +613,7 @@ export default function EmployeeDashboardPage() {
               )}
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="overflow-hidden rounded-[8px] border border-border bg-[var(--ds-surface-raised)] shadow-[var(--ds-shadow-raised)]">
               <div className="border-b border-border px-6 py-4">
                 <h3 className="text-base font-bold tracking-[-0.02em] text-foreground">
                   Aksi Cepat
@@ -632,17 +626,17 @@ export default function EmployeeDashboardPage() {
                     <Link
                       key={item.to}
                       to={item.to}
-                      className="group flex items-center justify-between gap-3 px-6 py-3.5 transition-all duration-150 hover:bg-hover-surface hover:shadow-[inset_3px_0_0_var(--primary)]"
+                      className="group flex items-center justify-between gap-3 px-6 py-3.5 transition-all duration-150 hover:bg-hover-surface hover:shadow-[inset_3px_0_0_var(--ds-border-selected)]"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-all duration-150 group-hover:scale-105 group-hover:bg-primary/15 group-hover:text-primary">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-[6px] bg-muted text-muted-foreground transition-all duration-150 group-hover:scale-105 group-hover:bg-[var(--ds-background-selected)] group-hover:text-[var(--ds-text-selected)]">
                           <Icon className="size-4" />
                         </span>
-                        <span className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary">
+                        <span className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-[var(--ds-link)]">
                           {item.title}
                         </span>
                       </div>
-                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--ds-link)]" />
                     </Link>
                   );
                 })}
@@ -664,7 +658,6 @@ export default function EmployeeDashboardPage() {
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setLogSheetOpen(false)}
               disabled={logSubmitting}
             >
@@ -672,9 +665,8 @@ export default function EmployeeDashboardPage() {
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="quick-work-log-form"
-              className="rounded-xl"
               disabled={logSubmitting}
             >
               {logSubmitting && <Spinner data-icon="inline-start" />}
@@ -691,7 +683,7 @@ export default function EmployeeDashboardPage() {
           {logFormError && (
             <div
               role="alert"
-              className="rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+              className="rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
             >
               {logFormError}
             </div>
@@ -710,7 +702,10 @@ export default function EmployeeDashboardPage() {
                 }))
               }
             >
-              <SelectTrigger id="quick-log-assignment" className="h-10 w-full rounded-xl bg-background">
+              <SelectTrigger
+                id="quick-log-assignment"
+                className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
+              >
                 <SelectValue placeholder="Aktivitas umum" />
               </SelectTrigger>
               <SelectContent>
@@ -738,6 +733,7 @@ export default function EmployeeDashboardPage() {
                   setLogForm((prev) => ({ ...prev, work_date: val }))
                 }
                 ariaLabel="Tanggal kerja"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -753,7 +749,7 @@ export default function EmployeeDashboardPage() {
                 min="0.25"
                 max="24"
                 required
-                className="h-10 rounded-xl bg-background"
+                className="h-9 rounded-[6px] tabular-nums"
                 value={logForm.hours_spent}
                 onChange={(e) =>
                   setLogForm((prev) => ({ ...prev, hours_spent: e.target.value }))
@@ -771,7 +767,7 @@ export default function EmployeeDashboardPage() {
               name="activity_description"
               rows={4}
               required
-              className="rounded-xl bg-background"
+              className="rounded-[6px]"
               placeholder="Ringkas pekerjaan yang diselesaikan hari ini..."
               value={logForm.activity_description}
               onChange={(e) =>

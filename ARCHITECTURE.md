@@ -138,17 +138,17 @@ Seluruh respons menggunakan format JSON standar:
 | **TimeOff**    | FR-09/10 | `GET, POST, PUT /api/v1/overtimes` & `/leave-requests`   | Employee (Approve: Manager) | Pengajuan & persetujuan lembur/cuti              |
 | **Wellbeing**  | PBI-07   | `GET, POST, PUT, DELETE /api/v1/surveys`                 | Admin, Manager, Employee    | Pembuatan kuesioner & pengiriman respons survei  |
 | **Issues**     | PBI-08   | `GET, POST, PUT, DELETE /api/v1/workplace-issues`        | Employee, Manager           | Pelaporan masalah kerja & pembaruan penanganan   |
-| **Safety**     | PBI-14   | `GET, POST, PUT, DELETE /api/v1/safety-incidents`        | Employee, Manager           | Pencatatan insiden K3 & status penyelesaian      |
+| **Safety**     | PBI-14   | `GET, POST, PUT, DELETE /api/v1/safety-incidents`        | Employee, Manager, Admin    | Pelaporan insiden K3, investigasi mitigasi & skor keselamatan K3 |
 | **Training**   | PBI-05   | `GET, POST, PUT, DELETE /api/v1/trainings`               | Admin, Manager              | Pengelolaan katalog program pelatihan            |
 | **Training**   | PBI-06   | `GET, POST, PUT, DELETE /api/v1/training-participations` | Admin, Manager, Employee    | Pendaftaran & pemantauan kelulusan pelatihan     |
-| **Competency** | PBI-13   | `GET, POST, PUT, DELETE /api/v1/employee-competencies`   | Employee, Manager           | Pencatatan level keterampilan saat ini vs target |
+| **Competency** | PBI-13   | `GET, POST, PUT, DELETE /api/v1/competencies` & `/employee-competencies` | Employee, Manager (Katalog: Admin, Manager) | Manajemen katalog kompetensi, level saat ini vs target & kesenjangan |
 | **Analytics**  | PBI-11   | `POST, GET /api/v1/analytics/workload-risk`              | Manager (Self: Employee)    | Kalkulasi & pembacaan skor _Workload Risk_       |
 | **Analytics**  | PBI-17   | `POST, GET /api/v1/analytics/decent-work-score`          | Manager, Admin              | Kalkulasi & pembacaan _Decent Work Score_        |
 | **Dashboard**  | PBI-10   | `GET /api/v1/dashboard/manager`                          | Manager                     | Ringkasan KPI tim, kategori risiko & masalah     |
-| **Analytics**  | PBI-15   | `GET /api/v1/analytics/trends`                           | Manager                     | Perbandingan tren antar-periode & departemen     |
-| **Action**     | PBI-18   | `GET /api/v1/recommendations`                            | Manager                     | Daftar rekomendasi tindakan berbasis aturan      |
-| **Action**     | FR-21    | `GET, POST, PUT /api/v1/improvement-actions`             | Manager                     | Pencatatan & audit monitoring tindak lanjut      |
-| **Reports**    | PBI-16   | `POST, GET /api/v1/reports/work-condition`               | Manager                     | Pembuatan & pengunduhan laporan periodik         |
+| **Analytics**  | PBI-15   | `GET /api/v1/analytics/trends`                           | Admin, Manager              | Perbandingan tren bulanan/mingguan & antar-departemen (agregat NFR-02) |
+| **Action**     | PBI-18   | `GET, POST /api/v1/recommendations`                      | Admin, Manager              | Evaluasi & daftar rekomendasi tindakan deterministik (FR-20, NFR-07) |
+| **Action**     | FR-21    | `GET, POST, PUT, DELETE /api/v1/improvement-actions`     | Admin, Manager              | Pencatatan, adopsi & jejak audit monitoring tindak lanjut (NFR-08) |
+| **Reports**    | PBI-16   | `POST, GET /api/v1/reports/work-condition`               | Admin, Manager              | Penyusunan, pratinjau & ekspor CSV/cetak laporan periodik (NFR-02) |
 
 ---
 

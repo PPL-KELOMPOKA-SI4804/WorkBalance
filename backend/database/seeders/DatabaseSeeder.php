@@ -2,10 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Models\Competency;
+use App\Models\DecentWorkScore;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\EmployeeCompetency;
 use App\Models\EmploymentType;
 use App\Models\Position;
+use App\Models\SafetyIncident;
 use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\Training;
@@ -261,7 +265,7 @@ class DatabaseSeeder extends Seeder
                             ],
                             [
                                 'assigned_by' => $managerEmployee->id,
-                                'assigned_at' => now()->subDays(3),
+                                'assigned_at' => now()->subDays(10),
                                 'deadline' => $assignData['deadline'],
                                 'status' => $assignData['status'],
                             ]
@@ -316,6 +320,204 @@ class DatabaseSeeder extends Seeder
                         'end_date' => $trainingData['end_date'],
                     ]
                 );
+            }
+
+            $seedCompetencies = [
+                [
+                    'name' => 'Manajemen Beban & Prioritas Kerja',
+                    'category' => 'Kepemimpinan',
+                    'description' => 'Kemampuan merencanakan kapasitas tugas dan menjaga ritme kerja berkelanjutan.',
+                ],
+                [
+                    'name' => 'Rekayasa & Arsitektur Sistem',
+                    'category' => 'Teknis',
+                    'description' => 'Perancangan aplikasi yang andal, aman, dan mudah dirawat.',
+                ],
+                [
+                    'name' => 'Keunggulan Operasional & SLA',
+                    'category' => 'Operasional',
+                    'description' => 'Pengelolaan layanan pelanggan dan stabilitas proses harian.',
+                ],
+                [
+                    'name' => 'Keselamatan & Kesehatan Kerja (K3)',
+                    'category' => 'Kepatuhan',
+                    'description' => 'Penerapan ergonomi, pencegahan risiko kerja, dan respons tanggap darurat.',
+                ],
+                [
+                    'name' => 'Analisis Data & Pengambilan Keputusan',
+                    'category' => 'Analitik',
+                    'description' => 'Pengolahan metrik kinerja berbasis bukti secara objektif dan non-punitif.',
+                ],
+                [
+                    'name' => 'Kolaborasi Lintas Departemen',
+                    'category' => 'Komunikasi',
+                    'description' => 'Koordinasi efektif antar tim untuk mencegah penumpukan pekerjaan.',
+                ],
+            ];
+
+            $competencyMap = [];
+            foreach ($seedCompetencies as $compData) {
+                $competencyMap[$compData['name']] = Competency::firstOrCreate(
+                    ['name' => $compData['name']],
+                    [
+                        'category' => $compData['category'],
+                        'description' => $compData['description'],
+                    ]
+                );
+            }
+
+            $emp3 = Employee::where('employee_code', 'EMP-003')->first();
+            $emp4 = Employee::where('employee_code', 'EMP-004')->first();
+            $emp5 = Employee::where('employee_code', 'EMP-005')->first();
+
+            $seedEmployeeCompetencies = [
+                [
+                    'employee' => $emp3,
+                    'competency' => $competencyMap['Rekayasa & Arsitektur Sistem'] ?? null,
+                    'current_level' => 4,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(10),
+                ],
+                [
+                    'employee' => $emp3,
+                    'competency' => $competencyMap['Manajemen Beban & Prioritas Kerja'] ?? null,
+                    'current_level' => 3,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(8),
+                ],
+                [
+                    'employee' => $emp4,
+                    'competency' => $competencyMap['Keunggulan Operasional & SLA'] ?? null,
+                    'current_level' => 2,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(12),
+                ],
+                [
+                    'employee' => $emp4,
+                    'competency' => $competencyMap['Keselamatan & Kesehatan Kerja (K3)'] ?? null,
+                    'current_level' => 3,
+                    'target_level' => 4,
+                    'last_assessed_at' => now()->subDays(6),
+                ],
+                [
+                    'employee' => $emp5,
+                    'competency' => $competencyMap['Kolaborasi Lintas Departemen'] ?? null,
+                    'current_level' => 3,
+                    'target_level' => 3,
+                    'last_assessed_at' => now()->subDays(5),
+                ],
+            ];
+
+            foreach ($seedEmployeeCompetencies as $entry) {
+                if ($entry['employee'] && $entry['competency']) {
+                    EmployeeCompetency::firstOrCreate(
+                        [
+                            'employee_id' => $entry['employee']->id,
+                            'competency_id' => $entry['competency']->id,
+                        ],
+                        [
+                            'current_level' => $entry['current_level'],
+                            'target_level' => $entry['target_level'],
+                            'last_assessed_at' => $entry['last_assessed_at'],
+                        ]
+                    );
+                }
+            }
+
+            $seedSafetyIncidents = [
+                [
+                    'employee' => $emp3,
+                    'department' => $engDept,
+                    'incident_date' => now()->subDays(2)->toDateString(),
+                    'location' => 'Ruang Server Lantai 3',
+                    'severity' => 'moderate',
+                    'description' => 'Suhu rak server meningkat akibat gangguan pendingin ruangan dan memerlukan pemeriksaan teknisi.',
+                    'status' => 'reported',
+                ],
+                [
+                    'employee' => $emp3,
+                    'department' => $engDept,
+                    'incident_date' => now()->subDays(9)->toDateString(),
+                    'location' => 'Area Kerja Ergonomi Sayap Timur',
+                    'severity' => 'minor',
+                    'description' => 'Kabel daya di bawah meja kerja longgar dan telah dirapikan menggunakan pelindung kabel.',
+                    'status' => 'resolved',
+                ],
+                [
+                    'employee' => $emp4,
+                    'department' => $opsDept,
+                    'incident_date' => now()->subDays(4)->toDateString(),
+                    'location' => 'Gudang Operasional Shift B',
+                    'severity' => 'severe',
+                    'description' => 'Tumpukan kotak logistik jatuh dekat jalur evakuasi; area telah disterilkan untuk investigasi K3.',
+                    'status' => 'investigating',
+                ],
+                [
+                    'employee' => $emp5,
+                    'department' => $opsDept,
+                    'incident_date' => now()->subDays(14)->toDateString(),
+                    'location' => 'Tangga Darurat Lantai 2',
+                    'severity' => 'minor',
+                    'description' => 'Permukaan anak tangga licin pasca pembersihan pagi; tanda peringatan dan karet anti-selip sudah dipasang.',
+                    'status' => 'resolved',
+                ],
+            ];
+
+            foreach ($seedSafetyIncidents as $incident) {
+                if ($incident['employee'] && $incident['department']) {
+                    SafetyIncident::firstOrCreate(
+                        [
+                            'reported_by' => $incident['employee']->id,
+                            'location' => $incident['location'],
+                            'description' => $incident['description'],
+                        ],
+                        [
+                            'department_id' => $incident['department']->id,
+                            'incident_date' => $incident['incident_date'],
+                            'severity' => $incident['severity'],
+                            'status' => $incident['status'],
+                        ]
+                    );
+                }
+            }
+
+            // Historical Decent Work Scores across 4 consecutive months for multi-period trends (PBI-15)
+            $baseMonth = now()->startOfMonth();
+            $deptTrendProfiles = [
+                [$engDept, [68.5, 71.0, 74.5, 78.0]],
+                [$opsDept, [66.0, 64.5, 62.0, 59.5]],
+                [$hrdDept, [80.0, 81.0, 81.5, 82.0]],
+            ];
+
+            foreach ($deptTrendProfiles as [$dept, $scores]) {
+                if (! $dept) {
+                    continue;
+                }
+
+                foreach ($scores as $idx => $score) {
+                    $offset = 3 - $idx;
+                    $periodMonth = $baseMonth->copy()->subMonths($offset)->format('Y-m');
+                    $statusCategory = $score >= 75
+                        ? 'good'
+                        : ($score >= 50 ? 'needs_attention' : 'action_priority');
+
+                    DecentWorkScore::firstOrCreate(
+                        [
+                            'department_id' => $dept->id,
+                            'period_month' => $periodMonth,
+                        ],
+                        [
+                            'dim_workload_score' => round($score, 2),
+                            'dim_wlb_score' => round($score, 2),
+                            'dim_compensation_score' => round(min(100, $score + 4), 2),
+                            'dim_safety_score' => round(max(0, $score - 2), 2),
+                            'dim_voice_score' => round(max(0, $score - 2), 2),
+                            'dim_competency_score' => round($score, 2),
+                            'final_score' => round($score, 2),
+                            'status_category' => $statusCategory,
+                        ]
+                    );
+                }
             }
         });
     }

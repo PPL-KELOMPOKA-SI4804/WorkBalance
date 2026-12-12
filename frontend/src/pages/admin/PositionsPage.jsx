@@ -38,6 +38,7 @@ import {
   ConfirmDialog,
   DataTable,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -255,12 +256,12 @@ export default function PositionsPage({ readOnly = false }) {
         minSize: 150,
         maxSize: 420,
         cell: ({ row }) => (
-          <span
-            className="block truncate text-sm font-medium text-foreground"
-            title={row.original.title}
-          >
-            {row.original.title}
-          </span>
+          <div className="flex min-w-0 items-center gap-2" title={row.original.title}>
+            <IssueKeyChip prefix="POS" id={row.original.id} size="sm" />
+            <span className="min-w-0 truncate text-sm font-medium text-foreground">
+              {row.original.title}
+            </span>
+          </div>
         ),
       },
       {
@@ -399,7 +400,7 @@ export default function PositionsPage({ readOnly = false }) {
         {loading && !hasLoaded ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -477,7 +478,7 @@ export default function PositionsPage({ readOnly = false }) {
                   variant="outline"
                   size="sm"
                   onClick={resetFilters}
-                  className="h-9 rounded-xl"
+                  className="h-8 rounded-[6px] text-xs"
                 >
                   <RotateCcw data-icon="inline-start" className="size-4" />
                   Setel Ulang Filter
@@ -485,10 +486,10 @@ export default function PositionsPage({ readOnly = false }) {
               )}
               {!readOnly && (
                 <Button
-                  variant="cta"
+                  variant="default"
                   size="sm"
                   onClick={openCreateSheet}
-                  className="h-9 rounded-xl px-3.5"
+                  className="h-8 rounded-[6px] px-3 text-xs"
                 >
                   <Plus data-icon="inline-start" className="size-4" />
                   Tambah Jabatan
@@ -505,7 +506,7 @@ export default function PositionsPage({ readOnly = false }) {
               >
                 <SelectTrigger
                   id="pos-filter-level"
-                  className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                  className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                   aria-label="Filter Level Jabatan"
                 >
                   <SelectValue placeholder="Semua Level" />
@@ -535,7 +536,7 @@ export default function PositionsPage({ readOnly = false }) {
                       variant="ghost"
                       size="sm"
                       onClick={resetFilters}
-                      className="h-9 rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                     >
                       <RotateCcw data-icon="inline-start" className="size-4" />
                       Reset
@@ -548,10 +549,10 @@ export default function PositionsPage({ readOnly = false }) {
           actionsSlot={
             !readOnly ? (
               <Button
-                variant="cta"
+                variant="default"
                 size="sm"
                 onClick={openCreateSheet}
-                className="h-9 rounded-xl px-3.5"
+                className="h-8 rounded-[6px] px-3 text-xs"
               >
                 <Plus data-icon="inline-start" className="size-4" />
                 Tambah Jabatan
@@ -573,27 +574,89 @@ export default function PositionsPage({ readOnly = false }) {
             ? `Informasi posisi dan daftar pegawai pada jabatan ${detailPosition.title}.`
             : undefined
         }
-        size="md"
+        headerBadge={
+          detailPosition && (
+            <>
+              <IssueKeyChip prefix="POS" id={detailPosition.id} />
+              {detailPosition.level && (
+                <StatusBadge
+                  tone={getLevelTone(detailPosition.level)}
+                  label={detailPosition.level}
+                  showDot={false}
+                />
+              )}
+              <StatusBadge
+                tone={Number(detailPosition.employees_count || 0) > 0 ? 'info' : 'neutral'}
+                label={
+                  Number(detailPosition.employees_count || 0) > 0
+                    ? 'Aktif Direferensikan'
+                    : 'Belum Digunakan'
+                }
+              />
+            </>
+          )
+        }
+        metaTitle="Detail Jabatan"
+        metaPanel={
+          detailPosition && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Level Jabatan</dt>
+                <dd>
+                  {detailPosition.level ? (
+                    <StatusBadge
+                      tone={getLevelTone(detailPosition.level)}
+                      label={detailPosition.level}
+                      showDot={false}
+                    />
+                  ) : (
+                    <span className="font-medium text-foreground">-</span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jumlah Pegawai</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {Number(detailPosition.employees_count || 0)} pegawai
+                  {detailPosition.active_employees_count != null
+                    ? ` (${Number(detailPosition.active_employees_count)} aktif)`
+                    : ''}
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Dibuat Pada</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(detailPosition.created_at)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Diperbarui Pada</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(detailPosition.updated_at)}
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         footer={
           <>
             <Button
               type="button"
               variant="outline"
               onClick={() => setDetailPosition(null)}
-              className="rounded-xl"
             >
               Tutup
             </Button>
             {!readOnly && detailPosition && (
               <Button
                 type="button"
-                variant="cta"
+                variant="default"
                 onClick={() => {
                   const target = detailPosition;
                   setDetailPosition(null);
                   openEditSheet(target);
                 }}
-                className="rounded-xl"
               >
                 <Edit3 data-icon="inline-start" className="size-4" />
                 Ubah Jabatan
@@ -603,97 +666,51 @@ export default function PositionsPage({ readOnly = false }) {
         }
       >
         {detailPosition && (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
+            <h4 className="font-heading text-base font-bold tracking-[-0.02em] text-foreground">
+              {detailPosition.title}
+            </h4>
+
             <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {detailPosition.level && (
-                  <StatusBadge
-                    tone={getLevelTone(detailPosition.level)}
-                    label={detailPosition.level}
-                    showDot={false}
-                  />
-                )}
-                <StatusBadge
-                  tone={Number(detailPosition.employees_count || 0) > 0 ? 'info' : 'neutral'}
-                  label={
-                    Number(detailPosition.employees_count || 0) > 0
-                      ? 'Aktif Direferensikan'
-                      : 'Belum Digunakan'
-                  }
-                />
-              </div>
-              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
-                {detailPosition.title}
-              </h4>
-            </div>
-
-            <Separator />
-
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Level Jabatan</dt>
-                <dd className="font-medium text-foreground">{detailPosition.level || '-'}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Total Pegawai</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {Number(detailPosition.employees_count || 0)} pegawai
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Pegawai Aktif</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {Number(detailPosition.active_employees_count || 0)} aktif
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Dibuat Pada</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {formatDate(detailPosition.created_at)}
-                </dd>
-              </div>
-            </dl>
-
-            <Separator />
-
-            <div className="flex flex-col gap-1.5">
-              <h5 className="text-xs font-semibold text-foreground">Deskripsi Tanggung Jawab</h5>
-              <p className="text-sm leading-relaxed text-muted-foreground">
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Deskripsi Tanggung Jawab
+              </h5>
+              <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm leading-relaxed text-muted-foreground">
                 {detailPosition.description || 'Belum ada deskripsi jabatan.'}
               </p>
             </div>
 
-            <Separator />
-
             <div className="flex flex-col gap-2.5">
-              <h5 className="text-xs font-semibold text-foreground">Pegawai Pada Jabatan Ini</h5>
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Pegawai Pada Jabatan Ini
+              </h5>
               {detailLoading ? (
                 <div className="flex flex-col gap-2">
-                  <Skeleton className="h-12 rounded-xl" />
-                  <Skeleton className="h-12 rounded-xl" />
+                  <Skeleton className="h-12 rounded-[6px]" />
+                  <Skeleton className="h-12 rounded-[6px]" />
                 </div>
               ) : Array.isArray(detailPosition.employees) && detailPosition.employees.length > 0 ? (
                 <div className="flex max-h-60 flex-col gap-2 overflow-y-auto pr-1">
                   {detailPosition.employees.map((emp) => (
                     <div
                       key={emp.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5"
+                      className="flex items-center justify-between gap-3 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] px-3.5 py-2.5"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <Avatar className="size-8 shrink-0 border border-border">
-                          <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                          <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                             {getInitials(emp.full_name)}
                           </AvatarFallback>
                         </Avatar>
-                        <div className="flex min-w-0 flex-col">
+                        <div className="flex min-w-0 flex-col gap-0.5">
                           <span className="truncate text-sm font-medium text-foreground">
                             {emp.full_name}
                           </span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            <span className="font-mono font-normal tabular-nums">
-                              {emp.employee_code}
-                            </span>
-                            {emp.department?.name ? ` · ${emp.department.name}` : ''}
+                          <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            {emp.employee_code && (
+                              <IssueKeyChip code={emp.employee_code} size="sm" />
+                            )}
+                            {emp.department?.name && <span>{emp.department.name}</span>}
                           </span>
                         </div>
                       </div>
@@ -702,7 +719,7 @@ export default function PositionsPage({ readOnly = false }) {
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3 text-xs text-muted-foreground">
                   Belum ada pegawai yang terdaftar dengan jabatan ini.
                 </p>
               )}
@@ -723,6 +740,9 @@ export default function PositionsPage({ readOnly = false }) {
             ? `Perbarui informasi nama jabatan, level, atau deskripsi untuk ${editingPosition.title}.`
             : 'Tambahkan posisi atau jabatan baru ke struktur organisasi.'
         }
+        headerBadge={
+          editingPosition ? <IssueKeyChip prefix="POS" id={editingPosition.id} /> : undefined
+        }
         size="md"
         footer={
           <>
@@ -731,16 +751,14 @@ export default function PositionsPage({ readOnly = false }) {
               variant="outline"
               onClick={() => setSheetOpen(false)}
               disabled={submitting}
-              className="rounded-xl"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="position-form"
               disabled={submitting}
-              className="rounded-xl"
             >
               {submitting && <Spinner data-icon="inline-start" />}
               {submitting
@@ -762,7 +780,7 @@ export default function PositionsPage({ readOnly = false }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -784,7 +802,7 @@ export default function PositionsPage({ readOnly = false }) {
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder="Contoh: Senior Software Engineer"
-                className="h-10 rounded-xl bg-background"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -801,7 +819,7 @@ export default function PositionsPage({ readOnly = false }) {
                 value={form.level}
                 onChange={(e) => setForm({ ...form, level: e.target.value })}
                 placeholder="Contoh: Staff, Senior, Lead, Manager"
-                className="h-10 rounded-xl bg-background"
+                className="h-9 rounded-[6px]"
               />
               <div className="flex flex-wrap items-center gap-1.5">
                 {COMMON_LEVELS.map((preset) => {
@@ -811,7 +829,7 @@ export default function PositionsPage({ readOnly = false }) {
                       key={preset}
                       type="button"
                       onClick={() => setForm({ ...form, level: preset })}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      className={`rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                         selected
                           ? 'border-info-border bg-info-subtle text-info'
                           : 'border-border bg-muted text-muted-foreground hover:border-hover-border hover:bg-hover-surface hover:text-foreground'
@@ -839,7 +857,7 @@ export default function PositionsPage({ readOnly = false }) {
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Ringkasan ruang lingkup peran dan tanggung jawab jabatan..."
-              className="rounded-xl bg-background"
+              className="rounded-[6px]"
             />
           </div>
         </form>
@@ -859,7 +877,7 @@ export default function PositionsPage({ readOnly = false }) {
               <span className="font-semibold text-foreground">{deletingPosition.title}</span> (
               <span className="font-medium text-foreground">{deletingPosition.level}</span>).
               {Number(deletingPosition.employees_count || 0) > 0 && (
-                <span className="mt-2.5 block rounded-xl border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
+                <span className="mt-2.5 block rounded-[6px] border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
                   Perhatian: Jabatan ini masih digunakan oleh{' '}
                   {deletingPosition.employees_count} pegawai. Sistem akan menolak penghapusan
                   untuk menjaga integritas data.

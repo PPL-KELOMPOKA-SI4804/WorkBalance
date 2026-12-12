@@ -15,7 +15,6 @@ import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatMonth, toApiMonth } from '@/lib/format';
 import { extractApiError } from '@/services/api';
 import { surveyService } from '@/services/surveyService';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,6 +42,7 @@ import {
   ConfirmDialog,
   DataTable,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   MonthPicker,
   RowActionsMenu,
@@ -126,7 +126,7 @@ function Nfr02PrivacyCue({ isEmployee, compact = false }) {
       <TooltipTrigger asChild>
         <button
           type="button"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           <Info className="size-3.5 shrink-0 text-primary" />
           {compact ? (
@@ -365,16 +365,12 @@ export default function SurveysPage() {
       {
         accessorKey: 'department_code',
         header: 'Kode Dept',
-        size: 105,
-        minSize: 84,
-        maxSize: 150,
+        size: 115,
+        minSize: 90,
+        maxSize: 155,
         cell: ({ row }) => {
           const code = row.original.department_code || '-';
-          return (
-            <Badge variant="outline" className="font-mono text-xs font-normal" title={code}>
-              {code}
-            </Badge>
-          );
+          return <IssueKeyChip code={code} size="sm" title={code} />;
         },
       },
       {
@@ -509,15 +505,23 @@ export default function SurveysPage() {
       {
         accessorKey: 'title',
         header: 'Judul Survei',
-        size: 265,
-        minSize: 155,
-        maxSize: 440,
+        size: 285,
+        minSize: 185,
+        maxSize: 460,
         cell: ({ row }) => {
           const title = row.original.title || '-';
           return (
-            <span className="block truncate text-xs font-medium text-foreground" title={title}>
-              {title}
-            </span>
+            <div className="flex min-w-0 items-center gap-2" title={title}>
+              <IssueKeyChip
+                prefix="SRV"
+                id={row.original.id}
+                tone="discovery"
+                size="sm"
+              />
+              <span className="truncate text-xs font-medium text-foreground">
+                {title}
+              </span>
+            </div>
           );
         },
       },
@@ -755,7 +759,7 @@ export default function SurveysPage() {
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : isEmployee ? (
@@ -799,7 +803,7 @@ export default function SurveysPage() {
                   ? '/ 5'
                   : undefined
               }
-              hint="Skala Likert 1–5 pribadi"
+              hint="Skala Likert 1-5 pribadi"
             />
           </section>
         ) : (
@@ -890,13 +894,13 @@ export default function SurveysPage() {
           emptyAction={
             <div className="flex flex-wrap items-center justify-center gap-2">
               {hasActiveFilters && (
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={resetFilters}>
+                <Button variant="outline" size="sm" onClick={resetFilters}>
                   <RotateCcw className="size-4" data-icon="inline-start" />
                   Reset Filter
                 </Button>
               )}
               {canManage && (
-                <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSurveySheet}>
+                <Button variant="default" size="sm" onClick={openCreateSurveySheet}>
                   <Plus className="size-4" data-icon="inline-start" />
                   Buat Survei
                 </Button>
@@ -912,9 +916,8 @@ export default function SurveysPage() {
               >
                 <SelectTrigger
                   id="survey-filter-status"
-                  size="sm"
                   aria-label="Filter Status Periode"
-                  className="h-9 w-40 rounded-xl bg-background text-xs"
+                  className="h-8 w-40 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Status" />
                 </SelectTrigger>
@@ -939,7 +942,7 @@ export default function SurveysPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                       onClick={resetFilters}
                     >
                       <RotateCcw className="size-4" data-icon="inline-start" />
@@ -952,7 +955,7 @@ export default function SurveysPage() {
           }
           actionsSlot={
             canManage ? (
-              <Button variant="cta" size="sm" className="rounded-xl" onClick={openCreateSurveySheet}>
+              <Button variant="default" size="sm" onClick={openCreateSurveySheet}>
                 <Plus className="size-4" data-icon="inline-start" />
                 Buat Survei
               </Button>
@@ -972,12 +975,22 @@ export default function SurveysPage() {
               : 'Agregat Departemen'
           }
           description={selectedSurvey?.title || undefined}
+          headerBadge={
+            selectedSurvey ? (
+              <>
+                <IssueKeyChip prefix="SRV" id={selectedSurvey.id} tone="discovery" />
+                <StatusBadge
+                  status={selectedSurvey.is_active ? 'active' : 'inactive'}
+                  label={selectedSurvey.is_active ? 'Aktif' : 'Ditutup'}
+                />
+              </>
+            ) : undefined
+          }
           size="xl"
           loading={!selectedSurvey}
           footer={
             <Button
               variant="outline"
-              className="rounded-xl"
               onClick={() => setAggregateSheetOpen(false)}
             >
               Tutup
@@ -997,14 +1010,14 @@ export default function SurveysPage() {
                 )}
               </div>
 
-              {/* Overall Period Aggregate Summary: open divided strip, no nested boxes */}
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
+              {/* Overall Period Aggregate Summary */}
+              <div className="grid grid-cols-1 gap-5 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border">
                 <div className="flex flex-col gap-2 sm:pr-5">
                   <span className="text-xs text-muted-foreground">Partisipasi Periode</span>
                   <div className="flex items-baseline justify-between gap-2">
                     <AnimatedNumber
                       value={`${Number(selectedSurvey.participation_rate || 0).toFixed(1)}%`}
-                      className="text-2xl font-semibold tracking-[-0.02em] text-foreground"
+                      className="text-2xl font-semibold tracking-[-0.02em] text-foreground tabular-nums"
                     />
                     <span className="text-xs text-muted-foreground tabular-nums">
                       {selectedSurvey.responses_count ?? 0} respons
@@ -1026,7 +1039,7 @@ export default function SurveysPage() {
                           ? Number(selectedSurvey.avg_wlb_score).toFixed(2)
                           : '-'
                       }
-                      className="text-2xl font-semibold tracking-[-0.02em] text-foreground"
+                      className="text-2xl font-semibold tracking-[-0.02em] text-foreground tabular-nums"
                     />
                     <span className="text-xs text-muted-foreground tabular-nums">/ 5</span>
                   </div>
@@ -1055,7 +1068,7 @@ export default function SurveysPage() {
                           ? Number(selectedSurvey.avg_workload_perception_score).toFixed(2)
                           : '-'
                       }
-                      className="text-2xl font-semibold tracking-[-0.02em] text-foreground"
+                      className="text-2xl font-semibold tracking-[-0.02em] text-foreground tabular-nums"
                     />
                     <span className="text-xs text-muted-foreground tabular-nums">/ 5</span>
                   </div>
@@ -1101,13 +1114,17 @@ export default function SurveysPage() {
           onOpenChange={setSurveySheetOpen}
           title={editingSurvey ? 'Ubah Periode Survei' : 'Buat Periode Survei'}
           description="Atur judul, periode bulan, status pembukaan, dan deskripsi survei."
+          headerBadge={
+            editingSurvey ? (
+              <IssueKeyChip prefix="SRV" id={editingSurvey.id} tone="discovery" />
+            ) : undefined
+          }
           size="md"
           footer={
             <>
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-xl"
                 onClick={() => setSurveySheetOpen(false)}
                 disabled={surveySubmitting}
               >
@@ -1115,9 +1132,8 @@ export default function SurveysPage() {
               </Button>
               <Button
                 type="submit"
-                variant="cta"
+                variant="default"
                 form="survey-form"
-                className="rounded-xl"
                 disabled={surveySubmitting}
               >
                 {surveySubmitting && <Spinner data-icon="inline-start" />}
@@ -1144,7 +1160,7 @@ export default function SurveysPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                   transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                  className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                  className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
                 >
                   <AlertCircle className="mt-0.5 size-4 shrink-0" />
                   <span>{surveyFormError}</span>
@@ -1167,7 +1183,7 @@ export default function SurveysPage() {
                   setSurveyForm((prev) => ({ ...prev, title: e.target.value }))
                 }
                 placeholder="Contoh: Survei Kondisi Kerja Desember 2026"
-                className="h-10 rounded-xl bg-background"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -1183,7 +1199,7 @@ export default function SurveysPage() {
                   onChange={(val) =>
                     setSurveyForm((prev) => ({ ...prev, period_month: val }))
                   }
-                  className="h-10 rounded-xl"
+                  className="h-9 rounded-[6px]"
                 />
               </div>
 
@@ -1198,7 +1214,10 @@ export default function SurveysPage() {
                     setSurveyForm((prev) => ({ ...prev, is_active: val === '1' }))
                   }
                 >
-                  <SelectTrigger id="survey-is-active" className="h-10 w-full rounded-xl bg-background">
+                  <SelectTrigger
+                    id="survey-is-active"
+                    className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
+                  >
                     <SelectValue placeholder="Pilih Status" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1225,7 +1244,7 @@ export default function SurveysPage() {
                   setSurveyForm((prev) => ({ ...prev, description: e.target.value }))
                 }
                 placeholder="Penjelasan singkat mengenai tujuan pengisian survei periode ini..."
-                className="rounded-xl bg-background"
+                className="rounded-[6px]"
               />
             </div>
           </form>
@@ -1251,8 +1270,9 @@ export default function SurveysPage() {
                 akan dihapus.
                 {Number(deletingSurvey.responses_count || 0) > 0 && (
                   <span className="mt-2 block text-xs text-danger">
-                    Perhatian: Survei ini sudah memiliki {deletingSurvey.responses_count}{' '}
-                    respons pegawai. Penghapusan akan ditolak oleh sistem.
+                    Perhatian: Survei ini sudah memiliki{' '}
+                    <span className="tabular-nums">{deletingSurvey.responses_count}</span> respons
+                    pegawai. Penghapusan akan ditolak oleh sistem.
                   </span>
                 )}
               </>
@@ -1264,7 +1284,7 @@ export default function SurveysPage() {
         />
       )}
 
-      {/* Sheet 3: Pengisian Survei Kondisi Kerja (Employee Likert 1–5) */}
+      {/* Sheet 3: Pengisian Survei Kondisi Kerja (Employee Likert 1-5) */}
       {isEmployee && (
         <FormSheet
           open={responseSheetOpen && Boolean(respondingSurvey)}
@@ -1279,13 +1299,17 @@ export default function SurveysPage() {
               ? `${respondingSurvey.title} (${formatMonth(respondingSurvey.period_month)})`
               : undefined
           }
+          headerBadge={
+            respondingSurvey ? (
+              <IssueKeyChip prefix="SRV" id={respondingSurvey.id} tone="discovery" />
+            ) : undefined
+          }
           size="md"
           footer={
             <>
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-xl"
                 onClick={() => setResponseSheetOpen(false)}
                 disabled={responseSubmitting}
               >
@@ -1293,9 +1317,8 @@ export default function SurveysPage() {
               </Button>
               <Button
                 type="submit"
-                variant="cta"
+                variant="default"
                 form="survey-response-form"
-                className="rounded-xl"
                 disabled={responseSubmitting}
               >
                 {responseSubmitting && <Spinner data-icon="inline-start" />}
@@ -1334,7 +1357,7 @@ export default function SurveysPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                    className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                    className="flex items-start gap-2.5 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
                   >
                     <AlertCircle className="mt-0.5 size-4 shrink-0" />
                     <span>{responseFormError}</span>
@@ -1342,7 +1365,7 @@ export default function SurveysPage() {
                 )}
               </AnimatePresence>
 
-              {/* Question 1: Work-Life Balance (Approved Likert 1–5 ToggleGroup) */}
+              {/* Question 1: Work-Life Balance (Approved Likert 1-5 ToggleGroup) */}
               <div className="flex flex-col gap-3">
                 <p id="survey-wlb-label" className="text-sm leading-snug font-medium text-foreground">
                   1. Keseimbangan Kehidupan &amp; Pekerjaan (Work-Life Balance)
@@ -1367,7 +1390,7 @@ export default function SurveysPage() {
                     <ToggleGroupItem
                       key={score}
                       value={String(score)}
-                      className="h-10 rounded-xl text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary/30 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                      className="h-9 rounded-[6px] text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary/30 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                     >
                       {score}
                     </ToggleGroupItem>
@@ -1384,7 +1407,7 @@ export default function SurveysPage() {
 
               <Separator />
 
-              {/* Question 2: Workload Perception (Approved Likert 1–5 ToggleGroup) */}
+              {/* Question 2: Workload Perception (Approved Likert 1-5 ToggleGroup) */}
               <div className="flex flex-col gap-3">
                 <p
                   id="survey-workload-label"
@@ -1412,7 +1435,7 @@ export default function SurveysPage() {
                     <ToggleGroupItem
                       key={score}
                       value={String(score)}
-                      className="h-10 rounded-xl text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary/30 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                      className="h-9 rounded-[6px] text-sm font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-primary/30 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
                     >
                       {score}
                     </ToggleGroupItem>
@@ -1444,7 +1467,7 @@ export default function SurveysPage() {
                     setResponseForm((prev) => ({ ...prev, comments: e.target.value }))
                   }
                   placeholder="Bagikan pengalaman kerja, masukan distribusi tugas, atau kendala waktu istirahat..."
-                  className="rounded-xl bg-background"
+                  className="rounded-[6px]"
                 />
               </div>
             </form>

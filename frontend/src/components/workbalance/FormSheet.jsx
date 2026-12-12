@@ -12,8 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 const SIZE_CLASSES = {
   sm: 'sm:max-w-md data-[side=right]:sm:max-w-md',
   md: 'sm:max-w-lg data-[side=right]:sm:max-w-lg',
-  lg: 'sm:max-w-xl data-[side=right]:sm:max-w-xl',
-  xl: 'sm:max-w-3xl data-[side=right]:sm:max-w-3xl',
+  lg: 'sm:max-w-2xl data-[side=right]:sm:max-w-2xl',
+  xl: 'sm:max-w-4xl data-[side=right]:sm:max-w-4xl',
 };
 
 export function FormSheet({
@@ -21,12 +21,17 @@ export function FormSheet({
   onOpenChange,
   title,
   description,
-  size = 'md',
+  headerBadge,
+  metaPanel,
+  metaTitle = 'Detail',
+  size,
   loading = false,
   footer,
   children,
   className,
 }) {
+  const resolvedSize = size || (metaPanel ? 'xl' : 'md');
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -37,13 +42,18 @@ export function FormSheet({
           event.currentTarget?.focus?.({ preventScroll: true });
         }}
         className={cn(
-          'flex w-full flex-col gap-0 border-l border-border bg-card p-0 focus:outline-none',
-          SIZE_CLASSES[size] || SIZE_CLASSES.md,
+          'flex w-full flex-col gap-0 border-l border-border bg-[var(--ds-surface-overlay)] p-0 shadow-[var(--ds-shadow-overlay)] focus:outline-none',
+          SIZE_CLASSES[resolvedSize] || SIZE_CLASSES.md,
           className
         )}
       >
-        <SheetHeader className="border-b border-border px-6 pt-6 pb-5">
-          <SheetTitle className="text-lg font-bold tracking-[-0.02em] text-foreground text-balance">
+        <SheetHeader className="border-b border-border px-5 pt-5 pb-4 sm:px-6">
+          {headerBadge && (
+            <div className="mb-1.5 flex flex-wrap items-center gap-2 pr-8">
+              {headerBadge}
+            </div>
+          )}
+          <SheetTitle className="pr-8 font-heading text-lg font-semibold tracking-[-0.02em] text-foreground text-balance">
             {title}
           </SheetTitle>
           {description && (
@@ -53,15 +63,49 @@ export function FormSheet({
           )}
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6">
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
           {loading ? (
-            <div className="flex flex-col gap-4" aria-busy="true" aria-label="Memuat detail">
-              <Skeleton className="h-20 w-full rounded-xl" />
-              <div className="grid grid-cols-2 gap-3">
-                <Skeleton className="h-16 w-full rounded-xl" />
-                <Skeleton className="h-16 w-full rounded-xl" />
+            metaPanel ? (
+              <div
+                className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+                aria-busy="true"
+                aria-label="Memuat detail"
+              >
+                <div className="flex flex-col gap-4 lg:col-span-7">
+                  <Skeleton className="h-20 w-full rounded-[6px]" />
+                  <Skeleton className="h-32 w-full rounded-[6px]" />
+                </div>
+                <div className="lg:col-span-5">
+                  <Skeleton className="h-44 w-full rounded-[8px]" />
+                </div>
               </div>
-              <Skeleton className="h-28 w-full rounded-xl" />
+            ) : (
+              <div
+                className="flex flex-col gap-4"
+                aria-busy="true"
+                aria-label="Memuat detail"
+              >
+                <Skeleton className="h-20 w-full rounded-[6px]" />
+                <div className="grid grid-cols-2 gap-3">
+                  <Skeleton className="h-16 w-full rounded-[6px]" />
+                  <Skeleton className="h-16 w-full rounded-[6px]" />
+                </div>
+                <Skeleton className="h-28 w-full rounded-[6px]" />
+              </div>
+            )
+          ) : metaPanel ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-7">{children}</div>
+              <aside className="min-w-0 lg:col-span-5">
+                <div className="rounded-[8px] border border-border bg-[var(--ds-surface-sunken)] p-4 lg:sticky lg:top-0">
+                  {metaTitle && (
+                    <h3 className="mb-3 border-b border-border pb-2 text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                      {metaTitle}
+                    </h3>
+                  )}
+                  {metaPanel}
+                </div>
+              </aside>
             </div>
           ) : (
             children
@@ -69,7 +113,7 @@ export function FormSheet({
         </div>
 
         {footer && (
-          <SheetFooter className="border-t border-border bg-card px-6 py-4 sm:flex-row sm:justify-end sm:gap-2.5">
+          <SheetFooter className="border-t border-border bg-[var(--ds-surface-sunken)] px-5 py-3.5 sm:flex-row sm:justify-end sm:gap-2 sm:px-6">
             {footer}
           </SheetFooter>
         )}

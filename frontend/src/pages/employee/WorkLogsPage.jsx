@@ -42,6 +42,7 @@ import {
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -384,18 +385,21 @@ export default function WorkLogsPage({ readOnly = false }) {
       {
         accessorKey: 'work_date',
         header: 'Tanggal Kerja',
-        size: 165,
-        minSize: 130,
-        maxSize: 230,
+        size: 215,
+        minSize: 170,
+        maxSize: 270,
         cell: ({ row }) => {
           const formatted = formatDate(row.original.work_date);
           return (
-            <span
-              className="block truncate text-xs font-medium whitespace-nowrap text-foreground tabular-nums"
+            <div
+              className="flex min-w-0 items-center gap-2"
               title={formatted !== '-' ? formatted : undefined}
             >
-              {formatted}
-            </span>
+              <IssueKeyChip prefix="LOG" id={row.original.id} size="sm" />
+              <span className="truncate text-xs font-medium whitespace-nowrap text-foreground tabular-nums">
+                {formatted}
+              </span>
+            </div>
           );
         },
       },
@@ -407,8 +411,8 @@ export default function WorkLogsPage({ readOnly = false }) {
           accessorFn: (row) => row.employee?.full_name || '-',
           id: 'employee',
           header: 'Pegawai',
-          size: 210,
-          minSize: 145,
+          size: 215,
+          minSize: 155,
           maxSize: 340,
           cell: ({ row }) => {
             const emp = row.original.employee || {};
@@ -418,19 +422,15 @@ export default function WorkLogsPage({ readOnly = false }) {
             return (
               <div className="flex min-w-0 items-center gap-2.5" title={tooltip}>
                 <Avatar className="size-7 shrink-0 border border-border">
-                  <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                  <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                     {getInitials(emp.full_name)}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="truncate text-xs font-medium text-foreground">
                     {fullName}
                   </span>
-                  {code && (
-                    <span className="truncate font-mono text-xs text-muted-foreground">
-                      {code}
-                    </span>
-                  )}
+                  {code && <IssueKeyChip code={code} size="sm" className="w-fit" />}
                 </div>
               </div>
             );
@@ -440,8 +440,8 @@ export default function WorkLogsPage({ readOnly = false }) {
           accessorFn: (row) => row.employee?.department?.name || '-',
           id: 'department',
           header: 'Departemen',
-          size: 165,
-          minSize: 110,
+          size: 185,
+          minSize: 130,
           maxSize: 300,
           cell: ({ row }) => {
             const dept = row.original.employee?.department;
@@ -450,12 +450,8 @@ export default function WorkLogsPage({ readOnly = false }) {
             }
             const label = dept.code ? `${dept.code} · ${dept.name}` : dept.name || '-';
             return (
-              <div className="flex min-w-0 items-center gap-1.5" title={label}>
-                {dept.code && (
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                    {dept.code}
-                  </span>
-                )}
+              <div className="flex min-w-0 items-center gap-2" title={label}>
+                {dept.code && <IssueKeyChip code={dept.code} size="sm" />}
                 <span className="truncate text-xs text-foreground">{dept.name || '-'}</span>
               </div>
             );
@@ -610,7 +606,7 @@ export default function WorkLogsPage({ readOnly = false }) {
         {loading && !hasLoadedOnce ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -665,7 +661,7 @@ export default function WorkLogsPage({ readOnly = false }) {
 
         {/* Panel 1: Assigned Tasks Estimation vs Realization Comparison */}
         {!errorMsg && (
-          <section className="overflow-hidden rounded-2xl border border-border bg-card">
+          <section className="overflow-hidden rounded-[8px] border border-border bg-[var(--ds-surface-raised)] shadow-[var(--ds-shadow-raised)]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4 sm:px-6">
               <div className="flex items-baseline gap-2.5">
                 <h2 className="text-base font-bold tracking-[-0.02em] text-foreground">
@@ -681,7 +677,7 @@ export default function WorkLogsPage({ readOnly = false }) {
               <div className="divide-y divide-border">
                 {[1, 2].map((item) => (
                   <div key={item} className="flex flex-col gap-2.5 px-5 py-3.5">
-                    <Skeleton className="h-4 w-1/3 rounded-lg" />
+                    <Skeleton className="h-4 w-1/3 rounded-[6px]" />
                     <Skeleton className="h-2 w-full rounded-full" />
                   </div>
                 ))}
@@ -713,6 +709,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2">
+                          <IssueKeyChip prefix="ASG" id={assign.id} size="sm" />
                           <h3
                             className="truncate text-sm font-medium text-foreground"
                             title={assign.task?.title || 'Tugas'}
@@ -728,7 +725,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                             size="xs"
                             variant="outline"
                             onClick={() => openCreateSheet(assign)}
-                            className="shrink-0 rounded-xl"
+                            className="shrink-0"
                           >
                             <Plus data-icon="inline-start" className="size-3.5" />
                             Catat Log
@@ -806,7 +803,6 @@ export default function WorkLogsPage({ readOnly = false }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9 rounded-xl px-3"
                   onClick={resetFilters}
                 >
                   <RotateCcw data-icon="inline-start" className="size-4" />
@@ -815,9 +811,8 @@ export default function WorkLogsPage({ readOnly = false }) {
               )}
               {!readOnly && (
                 <Button
-                  variant="cta"
+                  variant="default"
                   size="sm"
-                  className="h-9 rounded-xl px-3.5"
                   onClick={() => openCreateSheet(null)}
                 >
                   <Plus data-icon="inline-start" className="size-4" />
@@ -836,7 +831,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                 <SelectTrigger
                   id="wl-filter-assignment"
                   aria-label="Filter penugasan tugas"
-                  className="h-9 w-52 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                  className="h-8 w-52 rounded-[6px] text-xs data-[size=default]:h-8"
                 >
                   <SelectValue placeholder="Semua Penugasan Tugas" />
                 </SelectTrigger>
@@ -863,7 +858,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                     <SelectTrigger
                       id="wl-filter-department"
                       aria-label="Filter departemen"
-                      className="h-9 w-44 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
                     >
                       <SelectValue placeholder="Semua Departemen" />
                     </SelectTrigger>
@@ -896,7 +891,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                     <SelectTrigger
                       id="wl-filter-employee"
                       aria-label="Filter pegawai"
-                      className="h-9 w-48 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                      className="h-8 w-48 rounded-[6px] text-xs data-[size=default]:h-8"
                     >
                       <SelectValue placeholder="Semua Pegawai" />
                     </SelectTrigger>
@@ -928,7 +923,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                   clearable
                   size="sm"
                   ariaLabel="Tanggal mulai"
-                  className="h-9 w-44 rounded-xl"
+                  className="h-8 w-44 rounded-[6px] text-xs"
                 />
                 <span>s.d.</span>
                 <DatePicker
@@ -939,7 +934,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                   clearable
                   size="sm"
                   ariaLabel="Tanggal akhir"
-                  className="h-9 w-44 rounded-xl"
+                  className="h-8 w-44 rounded-[6px] text-xs"
                 />
               </div>
 
@@ -955,7 +950,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-9 rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                       onClick={resetFilters}
                     >
                       <RotateCcw data-icon="inline-start" className="size-4" />
@@ -969,9 +964,8 @@ export default function WorkLogsPage({ readOnly = false }) {
           actionsSlot={
             !readOnly ? (
               <Button
-                variant="cta"
+                variant="default"
                 size="sm"
-                className="h-9 rounded-xl px-3.5"
                 onClick={() => openCreateSheet(null)}
               >
                 <Plus data-icon="inline-start" className="size-4" />
@@ -982,7 +976,7 @@ export default function WorkLogsPage({ readOnly = false }) {
         />
       </div>
 
-      {/* Sheet 1: Detail Work Log */}
+      {/* Sheet 1: Detail Work Log (Jira 2-Column Issue View) */}
       <FormSheet
         open={detailSheetOpen && Boolean(detailLog)}
         onOpenChange={setDetailSheetOpen}
@@ -992,14 +986,93 @@ export default function WorkLogsPage({ readOnly = false }) {
             ? `${detailLog.employee?.full_name || '-'} · ${formatDate(detailLog.work_date)}`
             : undefined
         }
-        size="md"
+        headerBadge={
+          detailLog ? (
+            <>
+              <IssueKeyChip prefix="LOG" id={detailLog.id} />
+              <StatusBadge
+                tone={detailExceedsDailyNormal ? 'warning' : 'success'}
+                label={
+                  detailExceedsDailyNormal
+                    ? 'Melebihi batas normal harian'
+                    : 'Dalam batas normal'
+                }
+              />
+            </>
+          ) : undefined
+        }
+        metaTitle="Detail Catatan"
+        metaPanel={
+          detailLog ? (
+            <dl className="flex flex-col gap-3.5 text-xs">
+              <div className="flex flex-col gap-1.5">
+                <dt className="text-[var(--ds-text-subtlest)]">Pegawai</dt>
+                <dd className="flex items-center gap-2.5">
+                  <Avatar className="size-7 shrink-0 border border-border">
+                    <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
+                      {getInitials(detailLog.employee?.full_name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate font-medium text-foreground">
+                      {detailLog.employee?.full_name || '-'}
+                    </span>
+                    {detailLog.employee?.employee_code && (
+                      <IssueKeyChip
+                        code={detailLog.employee.employee_code}
+                        size="sm"
+                        className="w-fit"
+                      />
+                    )}
+                  </div>
+                </dd>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                <dt className="text-[var(--ds-text-subtlest)]">Departemen</dt>
+                <dd className="flex min-w-0 items-center gap-1.5 text-right font-medium text-foreground">
+                  {detailLog.employee?.department?.code && (
+                    <IssueKeyChip code={detailLog.employee.department.code} size="sm" />
+                  )}
+                  <span className="truncate">
+                    {detailLog.employee?.department?.name || '-'}
+                  </span>
+                </dd>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                <dt className="text-[var(--ds-text-subtlest)]">Tanggal Kerja</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(detailLog.work_date)}
+                </dd>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                <dt className="text-[var(--ds-text-subtlest)]">Durasi Aktual</dt>
+                <dd className="font-semibold text-[var(--ds-link)] tabular-nums">
+                  {Number(detailLog.hours_spent || 0)
+                    .toFixed(2)
+                    .replace(/\.?0+$/, '')}{' '}
+                  jam
+                </dd>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                <dt className="text-[var(--ds-text-subtlest)]">Dicatat Pada</dt>
+                <dd className="text-muted-foreground tabular-nums">
+                  {formatDateTime(detailLog.created_at)}
+                </dd>
+              </div>
+            </dl>
+          ) : undefined
+        }
+        size="xl"
         loading={detailLoading}
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setDetailSheetOpen(false)}
             >
               Tutup
@@ -1007,8 +1080,7 @@ export default function WorkLogsPage({ readOnly = false }) {
             {!readOnly && detailLog && (
               <Button
                 type="button"
-                variant="cta"
-                className="rounded-xl"
+                variant="default"
                 onClick={() => {
                   const target = detailLog;
                   setDetailSheetOpen(false);
@@ -1023,44 +1095,9 @@ export default function WorkLogsPage({ readOnly = false }) {
         }
       >
         {detailLog && (
-          <div className="flex flex-col gap-6">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div className="flex items-center gap-3">
-                <Avatar className="size-9 border border-border">
-                  <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
-                    {getInitials(detailLog.employee?.full_name)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex min-w-0 flex-col">
-                  <span className="text-xs text-muted-foreground">Pegawai</span>
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {detailLog.employee?.full_name || '-'}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    <span className="font-mono">{detailLog.employee?.employee_code || '-'}</span>
-                    {detailLog.employee?.department?.name
-                      ? ` · ${detailLog.employee.department.name}`
-                      : ''}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">Durasi Kerja Aktual</span>
-                <span className="text-2xl font-semibold tracking-[-0.02em] text-primary tabular-nums">
-                  {Number(detailLog.hours_spent || 0)
-                    .toFixed(2)
-                    .replace(/\.?0+$/, '')}{' '}
-                  <span className="text-xs font-normal text-muted-foreground">jam</span>
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatDate(detailLog.work_date)}
-                </span>
-              </div>
-            </div>
-
+          <div className="flex flex-col gap-5">
             {detailExceedsDailyNormal && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning">
+              <div className="flex items-start gap-2.5 rounded-[6px] border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                 <p>
                   Total catatan harian mencapai{' '}
@@ -1076,34 +1113,86 @@ export default function WorkLogsPage({ readOnly = false }) {
               </div>
             )}
 
-            <Separator />
+            <div className="flex flex-col gap-2 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+              <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Deskripsi Aktivitas
+              </span>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                {detailLog.activity_description}
+              </p>
+            </div>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-xs text-muted-foreground">Penugasan Tugas Terkait</span>
+            <div className="flex flex-col gap-2.5 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-4">
+              <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Penugasan Tugas & Realisasi
+              </span>
               {detailLog.task_assignment?.task ? (
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-semibold text-foreground">
-                    {detailLog.task_assignment.task.title}
-                  </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    Estimasi {formatHours(detailLog.task_assignment.task.estimated_hours)} ·
-                    Tenggat {formatDate(detailLog.task_assignment.deadline)}
-                  </span>
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <IssueKeyChip prefix="ASG" id={detailLog.task_assignment.id} size="sm" />
+                    <span className="text-sm font-semibold text-foreground">
+                      {detailLog.task_assignment.task.title}
+                    </span>
+                    {detailLog.task_assignment.status && (
+                      <StatusBadge
+                        tone={
+                          (
+                            ASSIGNMENT_STATUS_META[detailLog.task_assignment.status] ||
+                            ASSIGNMENT_STATUS_META.assigned
+                          ).tone
+                        }
+                        label={
+                          (
+                            ASSIGNMENT_STATUS_META[detailLog.task_assignment.status] ||
+                            ASSIGNMENT_STATUS_META.assigned
+                          ).label
+                        }
+                      />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                    <span>
+                      Estimasi {formatHours(detailLog.task_assignment.task.estimated_hours)}
+                    </span>
+                    {detailLog.task_assignment.actual_hours !== undefined && (
+                      <span>
+                        · Aktual {formatHours(detailLog.task_assignment.actual_hours)}
+                      </span>
+                    )}
+                    {detailLog.task_assignment.deadline && (
+                      <span>· Tenggat {formatDate(detailLog.task_assignment.deadline)}</span>
+                    )}
+                  </div>
+                  {detailLog.task_assignment.realization_rate !== undefined && (
+                    <div className="flex items-center gap-2.5">
+                      <Progress
+                        value={
+                          getRealizationMeta(
+                            detailLog.task_assignment.realization_rate,
+                            detailLog.task_assignment.actual_hours,
+                            detailLog.task_assignment.task.estimated_hours
+                          ).width
+                        }
+                        className={cn(
+                          'h-1.5 flex-1',
+                          getRealizationMeta(
+                            detailLog.task_assignment.realization_rate,
+                            detailLog.task_assignment.actual_hours,
+                            detailLog.task_assignment.task.estimated_hours
+                          ).indicatorClass
+                        )}
+                      />
+                      <span className="text-xs font-medium text-foreground tabular-nums">
+                        {Number(detailLog.task_assignment.realization_rate || 0).toFixed(0)}%
+                      </span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <span className="text-sm font-medium text-muted-foreground">
                   Aktivitas Umum / Non-Penugasan
                 </span>
               )}
-            </div>
-
-            <Separator />
-
-            <div className="flex flex-col gap-2">
-              <span className="text-xs font-semibold text-foreground">Deskripsi Aktivitas</span>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-                {detailLog.activity_description}
-              </p>
             </div>
           </div>
         )}
@@ -1117,13 +1206,15 @@ export default function WorkLogsPage({ readOnly = false }) {
         }}
         title={editingLog ? 'Edit Catatan Work Log' : 'Catat Waktu Kerja Aktual'}
         description="Dokumentasikan durasi jam kerja dan aktivitas untuk perbandingan realisasi."
+        headerBadge={
+          editingLog ? <IssueKeyChip prefix="LOG" id={editingLog.id} /> : undefined
+        }
         size="md"
         footer={
           <>
             <Button
               type="button"
               variant="outline"
-              className="rounded-xl"
               onClick={() => setFormSheetOpen(false)}
               disabled={submitting}
             >
@@ -1132,8 +1223,7 @@ export default function WorkLogsPage({ readOnly = false }) {
             <Button
               type="submit"
               form="work-log-form"
-              variant="cta"
-              className="rounded-xl"
+              variant="default"
               disabled={submitting}
             >
               {submitting && <Spinner data-icon="inline-start" />}
@@ -1156,7 +1246,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                 animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.15 }}
-                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -1182,7 +1272,7 @@ export default function WorkLogsPage({ readOnly = false }) {
               >
                 <SelectTrigger
                   id="wl-employee"
-                  className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                  className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                 >
                   <SelectValue placeholder="Pilih pegawai..." />
                 </SelectTrigger>
@@ -1220,7 +1310,7 @@ export default function WorkLogsPage({ readOnly = false }) {
             >
               <SelectTrigger
                 id="wl-assignment"
-                className="h-10 w-full rounded-xl bg-background data-[size=default]:h-10"
+                className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
               >
                 <SelectValue placeholder="Aktivitas Umum (Tanpa tautan tugas)" />
               </SelectTrigger>
@@ -1249,10 +1339,11 @@ export default function WorkLogsPage({ readOnly = false }) {
               <DatePicker
                 id="wl-work-date"
                 value={form.work_date}
+                maxDate={toISODateLocal()}
                 onChange={(val) => setForm((prev) => ({ ...prev, work_date: val }))}
                 placeholder="Pilih tanggal"
                 ariaLabel="Tanggal Kerja"
-                className="h-10 rounded-xl"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -1270,7 +1361,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                 required
                 value={form.hours_spent}
                 onChange={(e) => setForm((prev) => ({ ...prev, hours_spent: e.target.value }))}
-                className="h-10 rounded-xl bg-background tabular-nums"
+                className="h-9 rounded-[6px] tabular-nums"
               />
             </div>
           </div>
@@ -1289,7 +1380,7 @@ export default function WorkLogsPage({ readOnly = false }) {
                 setForm((prev) => ({ ...prev, activity_description: e.target.value }))
               }
               placeholder="Tuliskan aktivitas yang dikerjakan, progres modul, atau hasil pekerjaan hari ini..."
-              className="rounded-xl bg-background"
+              className="rounded-[6px]"
             />
             <span className="text-xs text-muted-foreground tabular-nums">
               Minimal 5 karakter ({form.activity_description.trim().length} karakter tertulis).

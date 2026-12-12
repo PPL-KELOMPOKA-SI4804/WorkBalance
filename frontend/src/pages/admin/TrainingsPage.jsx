@@ -44,6 +44,7 @@ import {
   DataTable,
   DatePicker,
   FormSheet,
+  IssueKeyChip,
   KpiStatCard,
   RowActionsMenu,
   StatusBadge,
@@ -310,12 +311,12 @@ export default function TrainingsPage() {
         minSize: 160,
         maxSize: 480,
         cell: ({ row }) => (
-          <span
-            className="block truncate text-sm font-medium text-foreground"
-            title={row.original.title}
-          >
-            {row.original.title}
-          </span>
+          <div className="flex min-w-0 items-center gap-2" title={row.original.title}>
+            <IssueKeyChip prefix="TRN" id={row.original.id} size="sm" />
+            <span className="min-w-0 truncate text-sm font-medium text-foreground">
+              {row.original.title}
+            </span>
+          </div>
         ),
       },
       {
@@ -503,7 +504,7 @@ export default function TrainingsPage() {
         {loading && !hasLoaded ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <Skeleton key={n} className="h-32 rounded-2xl" />
+              <Skeleton key={n} className="h-32 rounded-[8px]" />
             ))}
           </div>
         ) : (
@@ -575,17 +576,17 @@ export default function TrainingsPage() {
                   variant="outline"
                   size="sm"
                   onClick={resetFilters}
-                  className="h-9 rounded-xl"
+                  className="h-8 rounded-[6px] text-xs"
                 >
                   <RotateCcw data-icon="inline-start" className="size-4" />
                   Setel Ulang Filter
                 </Button>
               )}
               <Button
-                variant="cta"
+                variant="default"
                 size="sm"
                 onClick={openCreateSheet}
-                className="h-9 rounded-xl px-3.5"
+                className="h-8 rounded-[6px] px-3 text-xs"
               >
                 <Plus data-icon="inline-start" className="size-4" />
                 Tambah Pelatihan
@@ -601,7 +602,7 @@ export default function TrainingsPage() {
               >
                 <SelectTrigger
                   id="training-filter-schedule"
-                  className="h-9 w-40 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                  className="h-8 w-40 rounded-[6px] text-xs data-[size=default]:h-8"
                   aria-label="Filter Status Jadwal"
                 >
                   <SelectValue placeholder="Semua Jadwal" />
@@ -623,7 +624,7 @@ export default function TrainingsPage() {
               >
                 <SelectTrigger
                   id="training-filter-category"
-                  className="h-9 w-48 rounded-xl bg-background text-xs data-[size=default]:h-9"
+                  className="h-8 w-48 rounded-[6px] text-xs data-[size=default]:h-8"
                   aria-label="Filter Kategori Pelatihan"
                 >
                   <SelectValue placeholder="Semua Kategori" />
@@ -653,7 +654,7 @@ export default function TrainingsPage() {
                       variant="ghost"
                       size="sm"
                       onClick={resetFilters}
-                      className="h-9 rounded-xl"
+                      className="h-8 rounded-[6px] text-xs"
                     >
                       <RotateCcw data-icon="inline-start" className="size-4" />
                       Reset
@@ -665,10 +666,10 @@ export default function TrainingsPage() {
           }
           actionsSlot={
             <Button
-              variant="cta"
+              variant="default"
               size="sm"
               onClick={openCreateSheet}
-              className="h-9 rounded-xl px-3.5"
+              className="h-8 rounded-[6px] px-3 text-xs"
             >
               <Plus data-icon="inline-start" className="size-4" />
               Tambah Pelatihan
@@ -689,7 +690,68 @@ export default function TrainingsPage() {
               ).toFixed(1)} jam`
             : undefined
         }
-        size="lg"
+        headerBadge={
+          selectedTraining && (
+            <>
+              <IssueKeyChip prefix="TRN" id={selectedTraining.id} />
+              {selectedScheduleMeta && (
+                <StatusBadge
+                  tone={selectedScheduleMeta.tone}
+                  label={selectedScheduleMeta.label}
+                />
+              )}
+            </>
+          )
+        }
+        metaTitle="Informasi Program"
+        metaPanel={
+          selectedTraining && (
+            <dl className="flex flex-col gap-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Kategori</dt>
+                <dd className="text-right font-medium text-foreground">
+                  <Badge variant="secondary" className="text-xs">
+                    {selectedTraining.category}
+                  </Badge>
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Penyelenggara</dt>
+                <dd className="text-right font-medium text-foreground">
+                  {selectedTraining.provider}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Durasi</dt>
+                <dd className="font-mono font-semibold text-foreground tabular-nums">
+                  {Number(selectedTraining.duration_hours || 0).toFixed(1)} jam
+                </dd>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Tanggal Mulai</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(selectedTraining.start_date)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Tanggal Selesai</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {formatDate(selectedTraining.end_date)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Jumlah Peserta</dt>
+                <dd className="font-medium text-foreground tabular-nums">
+                  {selectedTraining.participations_count ??
+                    selectedTraining.participations?.length ??
+                    0}{' '}
+                  peserta
+                </dd>
+              </div>
+            </dl>
+          )
+        }
         loading={detailLoading}
         footer={
           <>
@@ -697,20 +759,18 @@ export default function TrainingsPage() {
               type="button"
               variant="outline"
               onClick={() => setDetailSheetOpen(false)}
-              className="rounded-xl"
             >
               Tutup
             </Button>
             {selectedTraining && (
               <Button
                 type="button"
-                variant="cta"
+                variant="default"
                 onClick={() => {
                   const target = selectedTraining;
                   setDetailSheetOpen(false);
                   openEditSheet(target);
                 }}
-                className="rounded-xl"
               >
                 <Edit3 data-icon="inline-start" className="size-4" />
                 Ubah Pelatihan
@@ -720,63 +780,25 @@ export default function TrainingsPage() {
         }
       >
         {selectedTraining && (
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5">
+            <h4 className="font-heading text-base font-bold tracking-[-0.02em] text-foreground">
+              {selectedTraining.title}
+            </h4>
+
             <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary" className="text-xs">
-                  {selectedTraining.category}
-                </Badge>
-                {selectedScheduleMeta && (
-                  <StatusBadge
-                    tone={selectedScheduleMeta.tone}
-                    label={selectedScheduleMeta.label}
-                  />
-                )}
-              </div>
-              <h4 className="text-base font-bold tracking-[-0.02em] text-foreground">
-                {selectedTraining.title}
-              </h4>
+              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                Deskripsi Program
+              </h5>
+              <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3.5 text-sm leading-relaxed text-muted-foreground">
+                {selectedTraining.description || 'Belum ada deskripsi program pelatihan.'}
+              </p>
             </div>
-
-            <Separator />
-
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Penyelenggara</dt>
-                <dd className="font-medium text-foreground">{selectedTraining.provider}</dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Durasi Pelatihan</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {Number(selectedTraining.duration_hours || 0).toFixed(1)} jam
-                </dd>
-              </div>
-              <div className="col-span-2 flex flex-col gap-0.5">
-                <dt className="text-xs text-muted-foreground">Jadwal Pelaksanaan</dt>
-                <dd className="font-medium text-foreground tabular-nums">
-                  {formatDate(selectedTraining.start_date)} s.d.{' '}
-                  {formatDate(selectedTraining.end_date)}
-                </dd>
-              </div>
-            </dl>
-
-            {selectedTraining.description && (
-              <>
-                <Separator />
-                <div className="flex flex-col gap-1.5">
-                  <h5 className="text-xs font-semibold text-foreground">Deskripsi Program</h5>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {selectedTraining.description}
-                  </p>
-                </div>
-              </>
-            )}
-
-            <Separator />
 
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h5 className="text-xs font-semibold text-foreground">Peserta Terdaftar</h5>
+                <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
+                  Peserta Terdaftar
+                </h5>
                 <Badge variant="outline" className="text-xs tabular-nums">
                   {selectedTraining.participations_count ??
                     selectedTraining.participations?.length ??
@@ -787,7 +809,7 @@ export default function TrainingsPage() {
 
               {selectedTraining.participations &&
               selectedTraining.participations.length > 0 ? (
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-border overflow-hidden rounded-[6px] border border-border bg-[var(--ds-surface)]">
                   {selectedTraining.participations.map((part) => {
                     const statusMeta = PARTICIPATION_STATUS_META[part.status] || {
                       status: part.status,
@@ -799,26 +821,28 @@ export default function TrainingsPage() {
                     return (
                       <li
                         key={part.id}
-                        className="flex items-center justify-between gap-3 py-2.5 text-xs first:pt-0 last:pb-0"
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <Avatar className="size-8 shrink-0 border border-border">
-                            <AvatarFallback className="bg-muted text-xs font-semibold text-foreground">
+                            <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
                               {getInitials(empName)}
                             </AvatarFallback>
                           </Avatar>
-                          <div className="flex min-w-0 flex-col">
+                          <div className="flex min-w-0 flex-col gap-0.5">
                             <span
                               className="truncate font-medium text-foreground"
                               title={empName}
                             >
                               {empName}
                             </span>
-                            <span
-                              className="truncate text-xs text-muted-foreground"
-                              title={deptName}
-                            >
-                              {deptName}
+                            <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                              {part.employee?.employee_code && (
+                                <IssueKeyChip code={part.employee.employee_code} size="sm" />
+                              )}
+                              <span className="truncate" title={deptName}>
+                                {deptName}
+                              </span>
                             </span>
                           </div>
                         </div>
@@ -832,7 +856,7 @@ export default function TrainingsPage() {
                   })}
                 </ul>
               ) : (
-                <p className="py-6 text-center text-xs text-muted-foreground">
+                <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] py-6 text-center text-xs text-muted-foreground">
                   Belum ada pegawai yang didaftarkan ke program pelatihan ini.
                 </p>
               )}
@@ -853,6 +877,9 @@ export default function TrainingsPage() {
             ? `Perbarui detail kurikulum dan jadwal untuk ${editingTraining.title}.`
             : 'Tambahkan program pelatihan baru ke katalog pengembangan kompetensi.'
         }
+        headerBadge={
+          editingTraining ? <IssueKeyChip prefix="TRN" id={editingTraining.id} /> : undefined
+        }
         size="md"
         footer={
           <>
@@ -861,16 +888,14 @@ export default function TrainingsPage() {
               variant="outline"
               onClick={() => setFormSheetOpen(false)}
               disabled={submitting}
-              className="rounded-xl"
             >
               Batal
             </Button>
             <Button
               type="submit"
-              variant="cta"
+              variant="default"
               form="training-form"
               disabled={submitting}
-              className="rounded-xl"
             >
               {submitting && <Spinner data-icon="inline-start" />}
               {submitting
@@ -892,7 +917,7 @@ export default function TrainingsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                 transition={{ duration: 0.16 }}
-                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
+                className="flex items-start gap-2 rounded-[6px] border border-danger-border bg-danger-subtle px-3.5 py-2.5 text-xs text-danger"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span>{formError}</span>
@@ -914,7 +939,7 @@ export default function TrainingsPage() {
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 placeholder="Contoh: Manajemen Beban Kerja & Kepatuhan K3"
-                className="h-10 rounded-xl bg-background"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -933,7 +958,7 @@ export default function TrainingsPage() {
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
                   placeholder="Teknis & Rekayasa"
-                  className="h-10 rounded-xl bg-background"
+                  className="h-9 rounded-[6px]"
                 />
                 <datalist id="training-category-options">
                   {categorySuggestions.map((cat) => (
@@ -956,7 +981,7 @@ export default function TrainingsPage() {
                   step="0.5"
                   value={form.duration_hours}
                   onChange={(e) => setForm({ ...form, duration_hours: e.target.value })}
-                  className="h-10 rounded-xl bg-background tabular-nums"
+                  className="h-9 rounded-[6px] tabular-nums"
                 />
               </div>
             </div>
@@ -974,7 +999,7 @@ export default function TrainingsPage() {
                 value={form.provider}
                 onChange={(e) => setForm({ ...form, provider: e.target.value })}
                 placeholder="Contoh: WorkBalance Tech Academy"
-                className="h-10 rounded-xl bg-background"
+                className="h-9 rounded-[6px]"
               />
             </div>
           </div>
@@ -991,7 +1016,7 @@ export default function TrainingsPage() {
                 value={form.start_date}
                 onChange={(val) => setForm({ ...form, start_date: val })}
                 ariaLabel="Tanggal Mulai"
-                className="h-10 rounded-xl"
+                className="h-9 rounded-[6px]"
               />
             </div>
 
@@ -1004,7 +1029,7 @@ export default function TrainingsPage() {
                 value={form.end_date}
                 onChange={(val) => setForm({ ...form, end_date: val })}
                 ariaLabel="Tanggal Selesai"
-                className="h-10 rounded-xl"
+                className="h-9 rounded-[6px]"
               />
             </div>
           </div>
@@ -1025,7 +1050,7 @@ export default function TrainingsPage() {
               <span className="font-semibold text-foreground">{deletingTraining.title}</span> akan
               dihapus dari katalog.
               {Number(deletingTraining.participations_count || 0) > 0 && (
-                <span className="mt-2.5 block rounded-xl border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
+                <span className="mt-2.5 block rounded-[6px] border border-warning-border bg-warning-subtle px-3.5 py-2.5 text-xs text-warning tabular-nums">
                   Perhatian: Program ini masih memiliki {deletingTraining.participations_count}{' '}
                   peserta terdaftar. Penghapusan akan ditolak sistem untuk menjaga integritas data.
                 </span>

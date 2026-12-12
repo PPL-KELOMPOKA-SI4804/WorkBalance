@@ -1,16 +1,17 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/manrope";
-@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: "Manrope Variable", "Manrope", system-ui, sans-serif;
-  --font-sans: "Manrope Variable", "Manrope", system-ui, sans-serif;
-  --font-mono: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  --font-heading: "Inter Variable", "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, "Segoe UI Mono", monospace;
 
+  /* WorkBalance Brand & Semantic Aliases mapped to Atlassian Design System (--ds-*) */
   --color-brand-blue: var(--brand-blue);
   --color-hero-primary: var(--hero-primary);
   --color-hero-primary-foreground: var(--hero-primary-foreground);
@@ -38,6 +39,19 @@
   --color-info-subtle: var(--info-subtle);
   --color-info-border: var(--info-border);
   --color-info-solid: var(--info-solid);
+
+  --color-discovery: var(--discovery);
+  --color-discovery-subtle: var(--discovery-subtle);
+  --color-discovery-border: var(--discovery-border);
+  --color-discovery-solid: var(--discovery-solid);
+
+  /* Direct ADS Surface & Selection Utilities */
+  --color-ds-surface: var(--ds-surface);
+  --color-ds-surface-sunken: var(--ds-surface-sunken);
+  --color-ds-surface-raised: var(--ds-surface-raised);
+  --color-ds-surface-overlay: var(--ds-surface-overlay);
+  --color-ds-selected: var(--ds-background-selected);
+  --color-ds-selected-text: var(--ds-text-selected);
 
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -73,181 +87,332 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* Concentric Radius Scale: inner = max(4px, outer - padding) */
-  --radius-sm: 0.25rem;   /* 4px: micro chips / inner elements inside 12px pad */
-  --radius-md: 0.375rem;  /* 6px: nested controls inside 6px pad */
-  --radius-lg: 0.5rem;    /* 8px: standard controls / inputs inside 8px pad */
-  --radius-xl: 0.75rem;   /* 12px: elevated controls, table header strip, inputs */
-  --radius-2xl: 1rem;     /* 16px: outer bento cards, tables, panels */
+  /* Atlassian Design System Radius Scale (crisp 2px-8px Jira geometry) */
+  --radius-xs: 0.125rem;  /* 2px */
+  --radius-sm: 0.25rem;   /* 4px */
+  --radius-md: 0.375rem;  /* 6px: buttons, inputs, sidebar nav items */
+  --radius-lg: 0.5rem;    /* 8px: cards, tables, board columns */
+  --radius-xl: 0.5rem;    /* 8px: tightened outer card panels to ADS shape */
+  --radius-2xl: 0.5rem;   /* 8px: unified Jira container geometry */
+
+  /* Atlassian Elevation Shadows */
+  --shadow-ds-raised: var(--ds-shadow-raised);
+  --shadow-ds-overlay: var(--ds-shadow-overlay);
+  --shadow-ds-overflow: var(--ds-shadow-overflow);
 }
 
-/* WorkBalance v3.0: HRDashboard Surfaces x WorkBalance Brand (OKLCH, WCAG AA+) */
+/* Layer 1 + Layer 2: Atlassian Design System Visual Refresh (Light Mode) */
 :root {
   color-scheme: light;
 
-  /* HRDashboard Light Canvas (#FAFAFA) & Pure White Cards/Sidebar (#FFFFFF) */
-  --background: oklch(0.985 0.002 250);
-  --foreground: oklch(0.215 0.028 260);
+  /* Live Verbatim --ds-* Surfaces */
+  --ds-surface: #FFFFFF;
+  --ds-surface-sunken: #F8F8F8;
+  --ds-surface-raised: #FFFFFF;
+  --ds-surface-overlay: #FFFFFF;
+  --ds-surface-hovered: #F0F1F2;
+  --ds-surface-pressed: #DDDEE1;
+  --ds-surface-raised-hovered: #F0F1F2;
+  --ds-surface-overlay-hovered: #F0F1F2;
+  --ds-surface-container: #17171708;
+  --ds-surface-container-hovered: #0515240F;
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.215 0.028 260);
+  /* Live Verbatim --ds-* Text & Links */
+  --ds-text: #292A2E;
+  --ds-text-subtle: #505258;
+  --ds-text-subtlest: #6B6E76;
+  --ds-text-inverse: #FFFFFF;
+  --ds-text-brand: #1868DB;
+  --ds-text-selected: #1868DB;
+  --ds-text-disabled: #080F214A;
+  --ds-text-danger: #AE2E24;
+  --ds-text-danger-bolder: #5D1F1A;
+  --ds-text-warning: #9E4C00;
+  --ds-text-warning-bolder: #693200;
+  --ds-text-warning-inverse: #292A2E;
+  --ds-text-success: #4C6B1F;
+  --ds-text-success-bolder: #37471F;
+  --ds-text-information: #1558BC;
+  --ds-text-information-bolder: #123263;
+  --ds-text-discovery: #803FA5;
+  --ds-text-discovery-bolder: #48245D;
+  --ds-link: #1868DB;
+  --ds-link-pressed: #1558BC;
 
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.215 0.028 260);
+  /* Live Verbatim --ds-* Icons */
+  --ds-icon: #292A2E;
+  --ds-icon-subtle: #505258;
+  --ds-icon-subtlest: #6B6E76;
+  --ds-icon-inverse: #FFFFFF;
+  --ds-icon-brand: #1868DB;
+  --ds-icon-selected: #1868DB;
+  --ds-icon-danger: #C9372C;
+  --ds-icon-warning: #E06C00;
+  --ds-icon-success: #6A9A23;
+  --ds-icon-information: #357DE8;
+  --ds-icon-discovery: #AF59E1;
 
-  /* WorkBalance Primary Blue (#0284C7 family) for active states, hero Dashboard & links */
-  --brand-blue: oklch(0.542 0.148 238);
-  --hero-primary: oklch(0.538 0.150 238);
-  --hero-primary-foreground: oklch(0.995 0.002 247);
-  --primary: oklch(0.538 0.150 238);
-  --primary-foreground: oklch(0.995 0.002 247);
+  /* Live Verbatim --ds-* Borders */
+  --ds-border: #0B120E24;
+  --ds-border-bold: #7D818A;
+  --ds-border-input: #8C8F97;
+  --ds-border-input-search: #0B120E24;
+  --ds-border-focused: #4688EC;
+  --ds-border-selected: #1868DB;
+  --ds-border-brand: #1868DB;
+  --ds-border-danger: #E2483D;
+  --ds-border-danger-subtle: #FD9891;
+  --ds-border-warning: #E06C00;
+  --ds-border-warning-subtle: #FBC828;
+  --ds-border-success: #6A9A23;
+  --ds-border-success-subtle: #B3DF72;
+  --ds-border-information: #357DE8;
+  --ds-border-information-subtle: #8FB8F6;
+  --ds-border-discovery: #AF59E1;
+  --ds-border-discovery-subtle: #D8A0F7;
 
-  --secondary: oklch(0.964 0.004 250);
-  --secondary-foreground: oklch(0.235 0.026 260);
+  /* Live Verbatim --ds-* Brand, Interactive & Status Backgrounds */
+  --ds-background-brand-bold: #1868DB;
+  --ds-background-brand-bold-hovered: #1558BC;
+  --ds-background-brand-bold-pressed: #144794;
+  --ds-background-brand-subtlest: #E9F2FE;
+  --ds-background-neutral: #0515240F;
+  --ds-background-neutral-hovered: #0B120E24;
+  --ds-background-neutral-pressed: #080F214A;
+  --ds-background-neutral-subtle: #00000000;
+  --ds-background-neutral-subtle-hovered: #0515240F;
+  --ds-background-neutral-bold: #292A2E;
+  --ds-background-selected: #E9F2FE;
+  --ds-background-selected-hovered: #CFE1FD;
+  --ds-background-input: #FFFFFF;
+  --ds-background-input-hovered: #F8F8F8;
+  --ds-background-danger: #FFECEB;
+  --ds-background-danger-subtler: #FFD5D2;
+  --ds-background-danger-bold: #C9372C;
+  --ds-background-danger-bold-hovered: #AE2E24;
+  --ds-background-warning: #FFF5DB;
+  --ds-background-warning-subtler: #FCE4A6;
+  --ds-background-warning-bold: #FBC828;
+  --ds-background-success: #EFFFD6;
+  --ds-background-success-subtler: #D3F1A7;
+  --ds-background-success-bold: #5B7F24;
+  --ds-background-information: #E9F2FE;
+  --ds-background-information-subtler: #CFE1FD;
+  --ds-background-information-bold: #1868DB;
+  --ds-background-discovery: #F8EEFE;
+  --ds-background-discovery-subtler: #EED7FC;
+  --ds-background-discovery-bold: #964AC0;
 
-  --muted: oklch(0.968 0.004 250);
-  --muted-foreground: oklch(0.455 0.022 256);
+  /* Live Verbatim --ds-* Chart Tokens */
+  --ds-chart-brand: #357DE8;
+  --ds-chart-blue-bold: #4688EC;
+  --ds-chart-green-bold: #22A06B;
+  --ds-chart-orange-bold: #E06C00;
+  --ds-chart-red-bold: #F15B50;
+  --ds-chart-purple-bold: #BF63F3;
+  --ds-chart-teal-bold: #2898BD;
+  --ds-chart-neutral: #8C8F97;
 
-  --accent: oklch(0.955 0.008 245);
-  --accent-foreground: oklch(0.215 0.028 260);
+  /* Live Verbatim --ds-* Shadows */
+  --ds-shadow-raised: 0px 1px 1px #1E1F2140, 0px 0px 1px #1E1F214F;
+  --ds-shadow-overlay: 0px 8px 12px #1E1F2126, 0px 0px 1px #1E1F214F;
+  --ds-shadow-overflow: 0px 0px 8px #1E1F2129, 0px 0px 1px #1E1F211F;
 
-  --destructive: oklch(0.560 0.215 26);
+  /* Layer 2: Semantic Mappings (shadcn & WorkBalance Domain) */
+  --background: var(--ds-surface-sunken);
+  --foreground: var(--ds-text);
 
-  --border: oklch(0.918 0.007 250);
-  --input: oklch(0.896 0.009 250);
-  --ring: oklch(0.538 0.150 238 / 42%);
-  --scrollbar-thumb: oklch(0.830 0.008 250);
+  --card: var(--ds-surface-raised);
+  --card-foreground: var(--ds-text);
 
-  /* Tactile Hover Tokens (Light: crisp cool slate-blue tint clearly visible on #FFFFFF cards) */
-  --hover-surface: oklch(0.924 0.018 244);
-  --hover-surface-strong: oklch(0.888 0.026 242);
-  --hover-border: oklch(0.755 0.058 240);
+  --popover: var(--ds-surface-overlay);
+  --popover-foreground: var(--ds-text);
 
-  /* Semantic Status Tokens (Light: >= 5.5:1 on subtle pill) */
-  --success: oklch(0.455 0.118 162);
-  --success-subtle: oklch(0.968 0.028 162);
-  --success-border: oklch(0.880 0.068 162);
-  --success-solid: oklch(0.648 0.155 162);
+  --brand-blue: var(--ds-text-brand);
+  --hero-primary: var(--ds-background-brand-bold);
+  --hero-primary-foreground: var(--ds-text-inverse);
+  --primary: var(--ds-background-brand-bold);
+  --primary-foreground: var(--ds-text-inverse);
 
-  --warning: oklch(0.470 0.115 62);
-  --warning-subtle: oklch(0.974 0.032 85);
-  --warning-border: oklch(0.885 0.078 85);
-  --warning-solid: oklch(0.755 0.165 76);
+  --secondary: var(--ds-background-neutral);
+  --secondary-foreground: var(--ds-text);
 
-  --danger: oklch(0.490 0.175 25);
-  --danger-subtle: oklch(0.968 0.022 20);
-  --danger-border: oklch(0.880 0.062 20);
-  --danger-solid: oklch(0.595 0.215 25);
+  --muted: var(--ds-surface-hovered);
+  --muted-foreground: var(--ds-text-subtle);
 
-  --info: oklch(0.465 0.125 240);
-  --info-subtle: oklch(0.966 0.022 238);
-  --info-border: oklch(0.878 0.060 238);
-  --info-solid: oklch(0.542 0.148 238);
+  --accent: var(--ds-background-selected);
+  --accent-foreground: var(--ds-text-selected);
 
-  /* WorkBalance Semantic Chart Tokens */
-  --chart-1: oklch(0.542 0.148 238); /* Primary Blue: Normal Hours / Workload */
-  --chart-2: oklch(0.648 0.155 162); /* Success Green: Good / Decent Work */
-  --chart-3: oklch(0.765 0.165 78);  /* Accent Gold-Orange: Overtime / Medium Risk */
-  --chart-4: oklch(0.585 0.190 286); /* Soft Indigo-Violet: Secondary Comparison */
-  --chart-5: oklch(0.595 0.215 25);  /* Danger Red: High Risk / PP 35 Override */
+  --destructive: var(--ds-background-danger-bold);
 
-  --radius: 0.625rem;
-  --radius-outer: 1rem;
-  --radius-control: 0.5rem;
+  --border: var(--ds-border);
+  --input: var(--ds-border-input);
+  --ring: var(--ds-border-focused);
+  --scrollbar-thumb: var(--ds-border-bold);
 
-  /* HRDashboard Light Sidebar (#FFFFFF with crisp border) */
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.370 0.024 258);
-  --sidebar-primary: oklch(0.538 0.150 238);
-  --sidebar-primary-foreground: oklch(0.995 0.002 247);
-  --sidebar-accent: oklch(0.960 0.006 248);
-  --sidebar-accent-foreground: oklch(0.215 0.028 260);
-  --sidebar-border: oklch(0.922 0.007 250);
-  --sidebar-ring: oklch(0.538 0.150 238 / 42%);
+  --hover-surface: var(--ds-background-neutral-subtle-hovered);
+  --hover-surface-strong: var(--ds-background-neutral-hovered);
+  --hover-border: var(--ds-border-bold);
+
+  --success: var(--ds-text-success-bolder);
+  --success-subtle: var(--ds-background-success-subtler);
+  --success-border: var(--ds-border-success-subtle);
+  --success-solid: var(--ds-background-success-bold);
+
+  --warning: var(--ds-text-warning-bolder);
+  --warning-subtle: var(--ds-background-warning-subtler);
+  --warning-border: var(--ds-border-warning-subtle);
+  --warning-solid: var(--ds-background-warning-bold);
+
+  --danger: var(--ds-text-danger-bolder);
+  --danger-subtle: var(--ds-background-danger-subtler);
+  --danger-border: var(--ds-border-danger-subtle);
+  --danger-solid: var(--ds-background-danger-bold);
+
+  --info: var(--ds-text-information-bolder);
+  --info-subtle: var(--ds-background-information-subtler);
+  --info-border: var(--ds-border-information-subtle);
+  --info-solid: var(--ds-background-information-bold);
+
+  --discovery: var(--ds-text-discovery-bolder);
+  --discovery-subtle: var(--ds-background-discovery-subtler);
+  --discovery-border: var(--ds-border-discovery-subtle);
+  --discovery-solid: var(--ds-background-discovery-bold);
+
+  --chart-1: var(--ds-chart-brand);
+  --chart-2: var(--ds-chart-green-bold);
+  --chart-3: var(--ds-chart-orange-bold);
+  --chart-4: var(--ds-chart-purple-bold);
+  --chart-5: var(--ds-chart-red-bold);
+
+  --radius: 0.375rem;
+  --radius-outer: 0.5rem;
+  --radius-control: 0.375rem;
+
+  --sidebar: var(--ds-surface);
+  --sidebar-foreground: var(--ds-text-subtle);
+  --sidebar-primary: var(--ds-text-selected);
+  --sidebar-primary-foreground: var(--ds-text-inverse);
+  --sidebar-accent: var(--ds-background-selected);
+  --sidebar-accent-foreground: var(--ds-text-selected);
+  --sidebar-border: var(--ds-border);
+  --sidebar-ring: var(--ds-border-focused);
 }
 
-/* HRDashboard Deep Navy-Slate Dark Theme (Canvas #12151E < Cards/Sidebar #1A1F2C < Popover #212737) */
+/* Atlassian Design System Visual Refresh (Dark Mode: #18191A sunken < #1F1F21 surface < #242528 raised < #2B2C2F overlay) */
 .dark {
   color-scheme: dark;
 
-  --background: oklch(0.172 0.018 262);
-  --foreground: oklch(0.958 0.006 250);
+  --ds-surface: #1F1F21;
+  --ds-surface-sunken: #18191A;
+  --ds-surface-raised: #242528;
+  --ds-surface-overlay: #2B2C2F;
+  --ds-surface-hovered: #242528;
+  --ds-surface-pressed: #2B2C2F;
+  --ds-surface-raised-hovered: #2B2C2F;
+  --ds-surface-overlay-hovered: #303134;
+  --ds-surface-container: #BDBDBD0A;
+  --ds-surface-container-hovered: #CECED912;
 
-  --card: oklch(0.218 0.022 262);
-  --card-foreground: oklch(0.958 0.006 250);
+  --ds-text: #CECFD2;
+  --ds-text-subtle: #A9ABAF;
+  --ds-text-subtlest: #96999E;
+  --ds-text-inverse: #1F1F21;
+  --ds-text-brand: #669DF1;
+  --ds-text-selected: #669DF1;
+  --ds-text-disabled: #E5E9F640;
+  --ds-text-danger: #FD9891;
+  --ds-text-danger-bolder: #FFD5D2;
+  --ds-text-warning: #FBC828;
+  --ds-text-warning-bolder: #FCE4A6;
+  --ds-text-warning-inverse: #1F1F21;
+  --ds-text-success: #B3DF72;
+  --ds-text-success-bolder: #D3F1A7;
+  --ds-text-information: #8FB8F6;
+  --ds-text-information-bolder: #CFE1FD;
+  --ds-text-discovery: #D8A0F7;
+  --ds-text-discovery-bolder: #EED7FC;
+  --ds-link: #669DF1;
+  --ds-link-pressed: #8FB8F6;
 
-  --popover: oklch(0.246 0.024 262);
-  --popover-foreground: oklch(0.958 0.006 250);
+  --ds-icon: #CECFD2;
+  --ds-icon-subtle: #A9ABAF;
+  --ds-icon-subtlest: #96999E;
+  --ds-icon-inverse: #1F1F21;
+  --ds-icon-brand: #669DF1;
+  --ds-icon-selected: #669DF1;
+  --ds-icon-danger: #F15B50;
+  --ds-icon-warning: #FBC828;
+  --ds-icon-success: #82B536;
+  --ds-icon-information: #4688EC;
+  --ds-icon-discovery: #BF63F3;
 
-  --brand-blue: oklch(0.745 0.132 237);
-  --hero-primary: oklch(0.538 0.152 238);
-  --hero-primary-foreground: oklch(0.995 0.002 247);
-  --primary: oklch(0.715 0.136 237);
-  --primary-foreground: oklch(0.168 0.020 262);
+  --ds-border: #E3E4F21F;
+  --ds-border-bold: #7E8188;
+  --ds-border-input: #7E8188;
+  --ds-border-input-search: #E3E4F21F;
+  --ds-border-focused: #8FB8F6;
+  --ds-border-selected: #669DF1;
+  --ds-border-brand: #669DF1;
+  --ds-border-danger: #F15B50;
+  --ds-border-danger-subtle: #AE2E24;
+  --ds-border-warning: #F68909;
+  --ds-border-warning-subtle: #9E4C00;
+  --ds-border-success: #82B536;
+  --ds-border-success-subtle: #4C6B1F;
+  --ds-border-information: #4688EC;
+  --ds-border-information-subtle: #1558BC;
+  --ds-border-discovery: #BF63F3;
+  --ds-border-discovery-subtle: #803FA5;
 
-  --secondary: oklch(0.264 0.024 262);
-  --secondary-foreground: oklch(0.940 0.008 250);
+  --ds-background-brand-bold: #669DF1;
+  --ds-background-brand-bold-hovered: #8FB8F6;
+  --ds-background-brand-bold-pressed: #ADCBFB;
+  --ds-background-brand-subtlest: #1C2B42;
+  --ds-background-neutral: #CECED912;
+  --ds-background-neutral-hovered: #E3E4F21F;
+  --ds-background-neutral-pressed: #E5E9F640;
+  --ds-background-neutral-subtle: #00000000;
+  --ds-background-neutral-subtle-hovered: #CECED912;
+  --ds-background-neutral-bold: #CECFD2;
+  --ds-background-selected: #1C2B42;
+  --ds-background-selected-hovered: #123263;
+  --ds-background-input: #242528;
+  --ds-background-input-hovered: #2B2C2F;
+  --ds-background-danger: #42221F;
+  --ds-background-danger-subtler: #5D1F1A;
+  --ds-background-danger-bold: #F87168;
+  --ds-background-danger-bold-hovered: #FD9891;
+  --ds-background-warning: #3A2C1F;
+  --ds-background-warning-subtler: #693200;
+  --ds-background-warning-bold: #FBC828;
+  --ds-background-success: #28311B;
+  --ds-background-success-subtler: #37471F;
+  --ds-background-success-bold: #94C748;
+  --ds-background-information: #1C2B42;
+  --ds-background-information-subtler: #123263;
+  --ds-background-information-bold: #669DF1;
+  --ds-background-discovery: #35243F;
+  --ds-background-discovery-subtler: #48245D;
+  --ds-background-discovery-bold: #C97CF4;
 
-  --muted: oklch(0.264 0.024 262);
-  --muted-foreground: oklch(0.742 0.018 256);
+  --ds-chart-brand: #4688EC;
+  --ds-chart-blue-bold: #357DE8;
+  --ds-chart-green-bold: #2ABB7F;
+  --ds-chart-orange-bold: #F68909;
+  --ds-chart-red-bold: #E2483D;
+  --ds-chart-purple-bold: #AF59E1;
+  --ds-chart-teal-bold: #42B2D7;
+  --ds-chart-neutral: #7E8188;
 
-  --accent: oklch(0.278 0.026 258);
-  --accent-foreground: oklch(0.958 0.006 250);
-
-  --destructive: oklch(0.680 0.190 25);
-
-  --border: oklch(0.305 0.022 262);
-  --input: oklch(0.332 0.022 262);
-  --ring: oklch(0.715 0.136 237 / 45%);
-  --scrollbar-thumb: oklch(0.355 0.022 262);
-
-  /* Tactile Hover Tokens (Dark: luminous slate-blue lift clearly visible on #1A1F2C cards) */
-  --hover-surface: oklch(0.304 0.032 254);
-  --hover-surface-strong: oklch(0.348 0.038 250);
-  --hover-border: oklch(0.475 0.065 245);
-
-  /* Semantic Status Tokens (Dark: verified >= 4.8:1 WCAG AA+ on dark card subtle pill) */
-  --success: oklch(0.850 0.125 162);
-  --success-subtle: oklch(0.805 0.130 162 / 14%);
-  --success-border: oklch(0.805 0.130 162 / 30%);
-  --success-solid: oklch(0.745 0.150 162);
-
-  --warning: oklch(0.868 0.125 82);
-  --warning-subtle: oklch(0.840 0.130 82 / 14%);
-  --warning-border: oklch(0.840 0.130 82 / 30%);
-  --warning-solid: oklch(0.815 0.150 78);
-
-  --danger: oklch(0.842 0.132 22);
-  --danger-subtle: oklch(0.785 0.145 22 / 14%);
-  --danger-border: oklch(0.785 0.145 22 / 30%);
-  --danger-solid: oklch(0.680 0.190 25);
-
-  --info: oklch(0.850 0.110 235);
-  --info-subtle: oklch(0.800 0.115 235 / 14%);
-  --info-border: oklch(0.800 0.115 235 / 30%);
-  --info-solid: oklch(0.715 0.136 237);
-
-  /* Chart Tokens tuned for >= 3:1 contrast against #1A1F2C dark cards */
-  --chart-1: oklch(0.715 0.136 237);
-  --chart-2: oklch(0.750 0.150 162);
-  --chart-3: oklch(0.820 0.150 82);
-  --chart-4: oklch(0.720 0.165 286);
-  --chart-5: oklch(0.685 0.190 25);
-
-  /* HRDashboard Elevated Dark Sidebar (#1A1F2C) */
-  --sidebar: oklch(0.218 0.022 262);
-  --sidebar-foreground: oklch(0.785 0.016 256);
-  --sidebar-primary: oklch(0.715 0.136 237);
-  --sidebar-primary-foreground: oklch(0.168 0.020 262);
-  --sidebar-accent: oklch(0.272 0.025 260);
-  --sidebar-accent-foreground: oklch(0.958 0.006 250);
-  --sidebar-border: oklch(0.295 0.022 262);
-  --sidebar-ring: oklch(0.715 0.136 237 / 45%);
+  --ds-shadow-raised: 0px 0px 0px 1px #00000000, 0px 1px 1px #01040480, 0px 0px 1px #01040480;
+  --ds-shadow-overlay: 0px 0px 0px 1px #BDBDBD1F, 0px 8px 12px #0104045C, 0px 0px 1px 1px #01040480;
+  --ds-shadow-overflow: 0px 0px 12px #0104048F, 0px 0px 1px #01040480;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring/60;
   }
 
   html {
@@ -258,11 +423,11 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground text-sm leading-5;
+    font-feature-settings: "cv05" 1;
     text-rendering: optimizeLegibility;
   }
 
-  /* Proper headline & prose wrapping */
   h1,
   h2,
   h3,
@@ -274,30 +439,27 @@
     text-wrap: pretty;
   }
 
-  /* Consistent refined stroke weight across all Lucide icons */
   .lucide {
     stroke-width: 1.75;
   }
 
-  /* Code/chip slot rendered in DM Sans Regular with tabular alignment */
   code,
   kbd,
   .font-mono {
-    font-weight: 400;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.015em;
+    letter-spacing: 0.01em;
   }
 
-  /* Curated browser surfaces */
   ::selection {
-    background-color: color-mix(in oklch, var(--primary) 22%, transparent);
-    color: var(--foreground);
+    background-color: var(--ds-background-selected);
+    color: var(--ds-text);
   }
 
   input,
   textarea,
   select {
-    caret-color: var(--primary);
+    caret-color: var(--ds-border-selected);
   }
 
   a {
@@ -309,7 +471,6 @@
     cursor: pointer;
   }
 
-  /* Enforce tabular-nums across all numerical surfaces */
   table,
   [data-slot="kpi-stat-card"],
   [data-slot="hero-bento-card"],
@@ -323,14 +484,12 @@
   }
 }
 
-/* Disable transitions for a single paint frame during theme switch */
 [data-theme-switching="true"] *,
 [data-theme-switching="true"] *::before,
 [data-theme-switching="true"] *::after {
   transition: none !important;
 }
 
-/* Concentric container helper: inner = max(4px, outer - padding) */
 .concentric-shell {
   --outer-radius: var(--radius-outer);
   --shell-pad: 0.5rem;
@@ -339,10 +498,9 @@
 }
 
 .concentric-inner {
-  border-radius: max(4px, calc(var(--outer-radius, 1rem) - var(--shell-pad, 0.5rem)));
+  border-radius: max(4px, calc(var(--outer-radius, 0.5rem) - var(--shell-pad, 0.5rem)));
 }
 
-/* Respect user reduced-motion preferences while keeping legible state feedback */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

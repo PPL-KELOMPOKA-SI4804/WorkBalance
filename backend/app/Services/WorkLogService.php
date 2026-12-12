@@ -262,9 +262,9 @@ class WorkLogService
         $workDate = Carbon::parse((string) $data['work_date'])->toDateString();
         $hoursSpent = round((float) $data['hours_spent'], 2);
 
-        $this->guardDailyHoursLimit($employee->id, $workDate, $hoursSpent);
-
         $workLog = DB::transaction(function () use ($data, $employee, $assignment, $workDate, $hoursSpent) {
+            $this->guardDailyHoursLimit($employee->id, $workDate, $hoursSpent);
+
             $created = WorkLog::create([
                 'employee_id' => $employee->id,
                 'task_assignment_id' => $assignment?->id,
@@ -325,9 +325,9 @@ class WorkLogService
             ? round((float) $data['hours_spent'], 2)
             : round((float) $workLog->hours_spent, 2);
 
-        $this->guardDailyHoursLimit($employee->id, $targetDate, $targetHours, $workLog->id);
+        DB::transaction(function () use ($workLog, $employee, $data, $assignment, $targetDate, $targetHours) {
+            $this->guardDailyHoursLimit($employee->id, $targetDate, $targetHours, $workLog->id);
 
-        DB::transaction(function () use ($workLog, $data, $assignment, $targetDate, $targetHours) {
             $fields = [];
 
             if (array_key_exists('task_assignment_id', $data)) {
@@ -398,12 +398,20 @@ class WorkLogService
         }
     }
 
+    /**
+     * Reject the entry when the employee's total logged hours on a date would exceed 24.
+     *
+     * Must run inside the write transaction: the employee row is locked so two
+     * concurrent submissions for the same employee cannot both pass the check.
+     */
     private function guardDailyHoursLimit(
         int $employeeId,
         string $workDate,
         float $newHours,
         ?int $ignoreWorkLogId = null
     ): void {
+        Employee::query()->whereKey($employeeId)->lockForUpdate()->first();
+
         $query = WorkLog::query()
             ->where('employee_id', $employeeId)
             ->whereDate('work_date', $workDate);

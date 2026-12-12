@@ -14,7 +14,7 @@ function BrandSymbol({ className, inverted = false }) {
         width="48"
         height="140"
         rx="24"
-        fill={inverted ? 'oklch(0.745 0.132 237)' : 'var(--brand-blue)'}
+        fill={inverted ? 'var(--ds-border-focused)' : 'var(--brand-blue)'}
       />
       <rect
         x="104"
@@ -54,17 +54,38 @@ export function BrandLogo({ variant = 'horizontal', inverted = false, className 
     );
   }
 
+  if (variant === 'compact') {
+    return (
+      <span
+        data-slot="brand-logo"
+        className={cn('inline-flex items-center gap-2 select-none', className)}
+      >
+        <BrandSymbol className="size-6" inverted={inverted} />
+        <span className="font-heading text-[15px] leading-none font-bold tracking-[-0.02em]">
+          <span className={inverted ? 'text-white' : 'text-foreground'}>Work</span>
+          <span
+            className={inverted ? 'text-[var(--ds-border-focused)]' : 'text-brand-blue'}
+          >
+            Balance
+          </span>
+        </span>
+      </span>
+    );
+  }
+
   if (variant === 'lockup') {
     return (
       <span
         data-slot="brand-logo"
         className={cn('inline-flex items-center gap-3 select-none', className)}
       >
-        <BrandSymbol className="size-11" inverted={inverted} />
+        <BrandSymbol className="size-10" inverted={inverted} />
         <span className="flex flex-col">
-          <span className="font-heading text-[28px] leading-[1.08] font-bold tracking-[-0.03em]">
+          <span className="font-heading text-[26px] leading-[1.08] font-bold tracking-[-0.025em]">
             <span className={inverted ? 'text-white' : 'text-foreground'}>Work</span>
-            <span className={inverted ? 'text-[oklch(0.78_0.12_237)]' : 'text-brand-blue'}>
+            <span
+              className={inverted ? 'text-[var(--ds-border-focused)]' : 'text-brand-blue'}
+            >
               Balance
             </span>
           </span>
@@ -86,10 +107,12 @@ export function BrandLogo({ variant = 'horizontal', inverted = false, className 
       data-slot="brand-logo"
       className={cn('inline-flex items-center gap-2.5 select-none', className)}
     >
-      <BrandSymbol className="size-8" inverted={inverted} />
-      <span className="font-heading text-[20px] leading-none font-bold tracking-[-0.03em]">
+      <BrandSymbol className="size-7" inverted={inverted} />
+      <span className="font-heading text-[18px] leading-none font-bold tracking-[-0.025em]">
         <span className={inverted ? 'text-white' : 'text-foreground'}>Work</span>
-        <span className={inverted ? 'text-[oklch(0.78_0.12_237)]' : 'text-brand-blue'}>
+        <span
+          className={inverted ? 'text-[var(--ds-border-focused)]' : 'text-brand-blue'}
+        >
           Balance
         </span>
       </span>

@@ -1,11 +1,18 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AnalyticsTrendController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CompetencyController;
 use App\Http\Controllers\Api\V1\DepartmentController;
+use App\Http\Controllers\Api\V1\EmployeeCompetencyController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\EmploymentTypeController;
+use App\Http\Controllers\Api\V1\ImprovementActionController;
 use App\Http\Controllers\Api\V1\ManagerDashboardController;
 use App\Http\Controllers\Api\V1\PositionController;
+use App\Http\Controllers\Api\V1\RecommendationController;
+use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\SafetyIncidentController;
 use App\Http\Controllers\Api\V1\SurveyController;
 use App\Http\Controllers\Api\V1\TaskAssignmentController;
 use App\Http\Controllers\Api\V1\TaskController;
@@ -141,6 +148,58 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('role:admin,manager')->group(function () {
             Route::post('/analytics/workload-risk', [WorkloadRiskController::class, 'calculate']);
+        });
+
+        // Competency Catalog & Employee Competency Gap Assessment (PBI-13: FR-16)
+        Route::middleware('role:admin,manager,employee')->group(function () {
+            Route::get('/competencies', [CompetencyController::class, 'index']);
+            Route::get('/competencies/{competency}', [CompetencyController::class, 'show']);
+
+            Route::get('/employee-competencies', [EmployeeCompetencyController::class, 'index']);
+            Route::post('/employee-competencies', [EmployeeCompetencyController::class, 'store']);
+            Route::get('/employee-competencies/{employeeCompetency}', [EmployeeCompetencyController::class, 'show']);
+            Route::put('/employee-competencies/{employeeCompetency}', [EmployeeCompetencyController::class, 'update']);
+            Route::delete('/employee-competencies/{employeeCompetency}', [EmployeeCompetencyController::class, 'destroy']);
+        });
+
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::post('/competencies', [CompetencyController::class, 'store']);
+            Route::put('/competencies/{competency}', [CompetencyController::class, 'update']);
+            Route::delete('/competencies/{competency}', [CompetencyController::class, 'destroy']);
+        });
+
+        // Safety Incidents Reporting & K3 Mitigation (PBI-14: FR-14)
+        Route::middleware('role:admin,manager,employee')->group(function () {
+            Route::get('/safety-incidents', [SafetyIncidentController::class, 'index']);
+            Route::post('/safety-incidents', [SafetyIncidentController::class, 'store']);
+            Route::get('/safety-incidents/{safetyIncident}', [SafetyIncidentController::class, 'show']);
+            Route::put('/safety-incidents/{safetyIncident}', [SafetyIncidentController::class, 'update']);
+            Route::delete('/safety-incidents/{safetyIncident}', [SafetyIncidentController::class, 'destroy']);
+        });
+
+        // Multi-Period Workload Risk & Decent Work Trends (PBI-15: FR-19)
+        Route::middleware(['survey.privacy', 'role:admin,manager'])->group(function () {
+            Route::get('/analytics/trends', [AnalyticsTrendController::class, 'index']);
+        });
+
+        // Periodic Work Condition Reports & Export (PBI-16: FR-22)
+        Route::middleware(['survey.privacy', 'role:admin,manager'])->group(function () {
+            Route::get('/reports/work-condition', [ReportController::class, 'index']);
+            Route::post('/reports/work-condition', [ReportController::class, 'generate']);
+        });
+
+        // Rule-Based Recommendations & Improvement Action Audit Monitoring (PBI-18: FR-20 & FR-21)
+        Route::middleware(['survey.privacy', 'role:admin,manager'])->group(function () {
+            Route::get('/recommendations', [RecommendationController::class, 'index']);
+            Route::post('/recommendations', [RecommendationController::class, 'generate']);
+        });
+
+        Route::middleware('role:admin,manager')->group(function () {
+            Route::get('/improvement-actions', [ImprovementActionController::class, 'index']);
+            Route::post('/improvement-actions', [ImprovementActionController::class, 'store']);
+            Route::get('/improvement-actions/{improvementAction}', [ImprovementActionController::class, 'show']);
+            Route::put('/improvement-actions/{improvementAction}', [ImprovementActionController::class, 'update']);
+            Route::delete('/improvement-actions/{improvementAction}', [ImprovementActionController::class, 'destroy']);
         });
     });
 });
