@@ -9,7 +9,6 @@ use App\Models\Position;
 use App\Models\UserAccount;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class Pbi01EmployeeManagementTest extends TestCase

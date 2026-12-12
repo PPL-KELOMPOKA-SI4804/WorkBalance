@@ -4,6 +4,7 @@ use App\Http\Middleware\RoleMiddleware;
 use App\Http\Middleware\SurveyPrivacyGuard;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -78,6 +79,21 @@ return Application::configure(basePath: dirname(__DIR__))
                     'message' => $e->getMessage(),
                     'data' => null,
                 ], 409);
+            }
+        });
+
+        $exceptions->render(function (QueryException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson()) {
+                $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+                $isConstraintViolation = in_array($sqlState, ['23000', '23503', '23505'], true);
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $isConstraintViolation
+                        ? 'Operasi ditolak karena konflik integritas atau duplikasi data.'
+                        : 'Terjadi kesalahan pemrosesan basis data.',
+                    'data' => null,
+                ], $isConstraintViolation ? 409 : 500);
             }
         });
     })->create();

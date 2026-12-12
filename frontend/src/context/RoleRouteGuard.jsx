@@ -4,6 +4,8 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Spinner } from '@/components/ui/spinner';
 import { BrandLogo } from '@/components/workbalance';
 
+const KNOWN_ROLES = ['admin', 'manager', 'employee'];
+
 export default function RoleRouteGuard({ allowedRoles = [], children }) {
   const { user, loading } = useAuth();
   useDocumentTitle(loading ? 'Memuat' : null);
@@ -22,7 +24,7 @@ export default function RoleRouteGuard({ allowedRoles = [], children }) {
     );
   }
 
-  if (!user) {
+  if (!user || user.is_active === false || !KNOWN_ROLES.includes(user.role)) {
     return <Navigate to="/login" replace />;
   }
 

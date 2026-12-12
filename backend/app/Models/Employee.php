@@ -52,6 +52,16 @@ class Employee extends Model
         return $this->hasMany(Department::class, 'manager_id');
     }
 
+    public function createdTasks(): HasMany
+    {
+        return $this->hasMany(Task::class, 'created_by');
+    }
+
+    public function assignedTasks(): HasMany
+    {
+        return $this->hasMany(TaskAssignment::class, 'assigned_by');
+    }
+
     public function taskAssignments(): HasMany
     {
         return $this->hasMany(TaskAssignment::class, 'employee_id');
@@ -72,8 +82,48 @@ class Employee extends Model
         return $this->hasMany(LeaveRequest::class, 'employee_id');
     }
 
+    public function compensations(): HasMany
+    {
+        return $this->hasMany(Compensation::class, 'employee_id');
+    }
+
+    public function surveyResponses(): HasMany
+    {
+        return $this->hasMany(SurveyResponse::class, 'employee_id');
+    }
+
+    public function workplaceIssues(): HasMany
+    {
+        return $this->hasMany(WorkplaceIssue::class, 'reported_by');
+    }
+
+    public function safetyIncidents(): HasMany
+    {
+        return $this->hasMany(SafetyIncident::class, 'reported_by');
+    }
+
+    public function trainingParticipations(): HasMany
+    {
+        return $this->hasMany(TrainingParticipation::class, 'employee_id');
+    }
+
+    public function employeeCompetencies(): HasMany
+    {
+        return $this->hasMany(EmployeeCompetency::class, 'employee_id');
+    }
+
     public function workloadRisks(): HasMany
     {
         return $this->hasMany(WorkloadRisk::class, 'employee_id');
+    }
+
+    public function improvementActions(): HasMany
+    {
+        return $this->hasMany(ImprovementAction::class, 'pic_employee_id');
+    }
+
+    public function actionUpdates(): HasMany
+    {
+        return $this->hasMany(ActionUpdate::class, 'updated_by');
     }
 }
