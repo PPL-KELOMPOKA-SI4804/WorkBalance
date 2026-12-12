@@ -16,9 +16,17 @@ export function DatePicker({
   size = 'default',
   ariaLabel,
   className,
+  minDate,
+  maxDate,
 }) {
   const [open, setOpen] = useState(false);
   const selectedDate = parseISODateLocal(value);
+  // minDate / maxDate accept YYYY-MM-DD strings; days outside the range cannot be picked.
+  const min = minDate ? parseISODateLocal(minDate) : null;
+  const max = maxDate ? parseISODateLocal(maxDate) : null;
+  const disabledDays = [min && { before: min }, max && { after: max }].filter(Boolean);
+  const today = parseISODateLocal(toISODateLocal());
+  const todayOutOfRange = (min && today < min) || (max && today > max);
 
   const handleSelect = (day) => {
     if (!day) return;
@@ -76,6 +84,7 @@ export function DatePicker({
           selected={selectedDate || undefined}
           defaultMonth={selectedDate || new Date()}
           onSelect={handleSelect}
+          disabled={disabledDays.length > 0 ? disabledDays : undefined}
         />
         <div className="flex items-center justify-between border-t border-border px-3 py-2">
           <Button
@@ -83,6 +92,7 @@ export function DatePicker({
             variant="ghost"
             size="xs"
             onClick={() => handleSelect(new Date())}
+            disabled={Boolean(todayOutOfRange)}
           >
             Hari ini
           </Button>

@@ -265,7 +265,7 @@ class DatabaseSeeder extends Seeder
                             ],
                             [
                                 'assigned_by' => $managerEmployee->id,
-                                'assigned_at' => now()->subDays(3),
+                                'assigned_at' => now()->subDays(10),
                                 'deadline' => $assignData['deadline'],
                                 'status' => $assignData['status'],
                             ]

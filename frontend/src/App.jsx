@@ -1,28 +1,42 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, getDefaultRouteForRole, useAuth } from './context/AuthContext';
 import RoleRouteGuard from './context/RoleRouteGuard';
-import LoginPage from './pages/LoginPage';
-import DepartmentsPage from './pages/admin/DepartmentsPage';
-import EmployeesPage from './pages/admin/EmployeesPage';
-import PositionsPage from './pages/admin/PositionsPage';
-import TrainingParticipationsPage from './pages/admin/TrainingParticipationsPage';
-import TrainingsPage from './pages/admin/TrainingsPage';
-import CompetenciesPage from './pages/employee/CompetenciesPage';
-import EmployeeDashboardPage from './pages/employee/EmployeeDashboardPage';
-import SafetyIncidentsPage from './pages/employee/SafetyIncidentsPage';
-import SurveysPage from './pages/employee/SurveysPage';
-import WorkLogsPage from './pages/employee/WorkLogsPage';
-import WorkplaceIssuesPage from './pages/employee/WorkplaceIssuesPage';
-import AnalyticsTrendsPage from './pages/manager/AnalyticsTrendsPage';
-import ManagerDashboardPage from './pages/manager/ManagerDashboardPage';
-import RecommendationsAndActionsPage from './pages/manager/RecommendationsAndActionsPage';
-import TaskAssignmentsPage from './pages/manager/TaskAssignmentsPage';
-import TasksPage from './pages/manager/TasksPage';
-import WorkConditionReportsPage from './pages/manager/WorkConditionReportsPage';
-import WorkloadRiskPage from './pages/manager/WorkloadRiskPage';
+
+// Pages are code-split so each role only downloads the screens it opens.
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const DepartmentsPage = lazy(() => import('./pages/admin/DepartmentsPage'));
+const EmployeesPage = lazy(() => import('./pages/admin/EmployeesPage'));
+const PositionsPage = lazy(() => import('./pages/admin/PositionsPage'));
+const TrainingParticipationsPage = lazy(() => import('./pages/admin/TrainingParticipationsPage'));
+const TrainingsPage = lazy(() => import('./pages/admin/TrainingsPage'));
+const CompetenciesPage = lazy(() => import('./pages/employee/CompetenciesPage'));
+const EmployeeDashboardPage = lazy(() => import('./pages/employee/EmployeeDashboardPage'));
+const SafetyIncidentsPage = lazy(() => import('./pages/employee/SafetyIncidentsPage'));
+const SurveysPage = lazy(() => import('./pages/employee/SurveysPage'));
+const WorkLogsPage = lazy(() => import('./pages/employee/WorkLogsPage'));
+const WorkplaceIssuesPage = lazy(() => import('./pages/employee/WorkplaceIssuesPage'));
+const AnalyticsTrendsPage = lazy(() => import('./pages/manager/AnalyticsTrendsPage'));
+const ManagerDashboardPage = lazy(() => import('./pages/manager/ManagerDashboardPage'));
+const RecommendationsAndActionsPage = lazy(() => import('./pages/manager/RecommendationsAndActionsPage'));
+const TaskAssignmentsPage = lazy(() => import('./pages/manager/TaskAssignmentsPage'));
+const TasksPage = lazy(() => import('./pages/manager/TasksPage'));
+const WorkConditionReportsPage = lazy(() => import('./pages/manager/WorkConditionReportsPage'));
+const WorkloadRiskPage = lazy(() => import('./pages/manager/WorkloadRiskPage'));
+
+function PageFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background" role="status" aria-live="polite">
+      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <span className="size-5 animate-spin rounded-full border-2 border-border border-t-primary" />
+        Memuat halaman...
+      </div>
+    </div>
+  );
+}
 
 function HomeRedirect() {
   const { user, loading } = useAuth();
@@ -44,6 +58,7 @@ export default function App() {
       <TooltipProvider delayDuration={150}>
         <AuthProvider>
           <BrowserRouter>
+        <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage />} />
@@ -464,6 +479,7 @@ export default function App() {
 
           <Route path="*" element={<HomeRedirect />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
       <Toaster position="top-right" richColors closeButton />
     </AuthProvider>

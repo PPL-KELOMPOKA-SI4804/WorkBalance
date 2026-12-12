@@ -1370,6 +1370,11 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
               <DatePicker
                 id="assignment-deadline"
                 value={form.deadline}
+                minDate={
+                  editingAssignment?.assigned_at
+                    ? toApiDate(editingAssignment.assigned_at)
+                    : toISODateLocal()
+                }
                 onChange={(val) => setForm((prev) => ({ ...prev, deadline: val }))}
                 placeholder="Pilih tanggal"
                 ariaLabel="Tenggat Penugasan"

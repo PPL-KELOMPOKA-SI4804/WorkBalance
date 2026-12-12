@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\UserAccount;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -161,13 +162,16 @@ class TaskAssignmentService
 
             $this->guardAssignmentTargets($task, $employee);
 
+            $assignedAt = ! empty($data['assigned_at']) ? Carbon::parse((string) $data['assigned_at']) : now();
+            $this->guardDeadlineNotBeforeAssignment($assignedAt, (string) $data['deadline']);
+
             $status = $data['status'] ?? 'assigned';
 
             $assignment = TaskAssignment::create([
                 'task_id' => $task->id,
                 'employee_id' => $employee->id,
                 'assigned_by' => $assignedBy,
-                'assigned_at' => $data['assigned_at'] ?? now(),
+                'assigned_at' => $assignedAt,
                 'deadline' => $data['deadline'],
                 'status' => $status,
             ]);
@@ -194,9 +198,20 @@ class TaskAssignmentService
             $newEmployeeId = array_key_exists('employee_id', $data) ? (int) $data['employee_id'] : $assignment->employee_id;
 
             if ($newTaskId !== $assignment->task_id || $newEmployeeId !== $assignment->employee_id) {
+                if ($assignment->workLogs()->exists()) {
+                    throw new ConflictHttpException('Pegawai atau tugas pada penugasan tidak dapat diubah karena sudah memiliki riwayat work log.');
+                }
+
                 $task = Task::findOrFail($newTaskId);
                 $employee = Employee::findOrFail($newEmployeeId);
                 $this->guardAssignmentTargets($task, $employee, $assignment->id);
+            }
+
+            if (array_key_exists('deadline', $data) || ! empty($data['assigned_at'])) {
+                $this->guardDeadlineNotBeforeAssignment(
+                    ! empty($data['assigned_at']) ? Carbon::parse((string) $data['assigned_at']) : $assignment->assigned_at,
+                    (string) ($data['deadline'] ?? $assignment->deadline?->format('Y-m-d'))
+                );
             }
 
             $fields = [];
@@ -248,6 +263,20 @@ class TaskAssignmentService
         DB::transaction(function () use ($assignment) {
             $assignment->delete();
         });
+    }
+
+    /**
+     * Ensure the assignment deadline does not fall before the day the task was assigned.
+     */
+    private function guardDeadlineNotBeforeAssignment(?Carbon $assignedAt, string $deadline): void
+    {
+        if ($assignedAt === null) {
+            return;
+        }
+
+        if (Carbon::parse($deadline)->startOfDay()->lt($assignedAt->copy()->startOfDay())) {
+            throw new ConflictHttpException('Tenggat penugasan tidak boleh lebih awal dari tanggal penugasan.');
+        }
     }
 
     /**
