@@ -307,8 +307,6 @@ Setiap anggota mengerjakan modulnya dari frontend sampai database, lalu bersama-
 - [Mockup di Figma](https://www.figma.com/design/15batg8EFT8DnA1zxrknv5/Untitled?node-id=0-1&t=cratz4PWHM0JLZpI-1)
 - [Prototype di Figma](https://www.figma.com/proto/15batg8EFT8DnA1zxrknv5/Untitled?node-id=1-2&p=f&t=iM0QWS7w0QdB36yM-1&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1)
 
-Proposal pengembangan produk (8 Oktober 2026) memuat use case description, arsitektur ArchiMate, dan ERD secara lengkap.
-
 ## Referensi
 
 - Badan Pusat Statistik (2025). [Indikator pekerjaan layak di Indonesia 2024](https://www.bps.go.id/id/publication/2025/04/28/1ecc9dec1ef7a591babf5962/indikator-pekerjaan-layak-di-indonesia-2024.html).
