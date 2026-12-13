@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\DecentWorkScore;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\EmploymentType;
+use App\Models\Position;
 use App\Models\Task;
 use App\Models\UserAccount;
 use Database\Seeders\DatabaseSeeder;
@@ -254,5 +257,106 @@ class Pbi02DepartmentManagementTest extends TestCase
             'name' => 'Blocked',
         ])->assertForbidden();
         $this->withToken($employeeToken)->deleteJson("/api/v1/departments/{$eng->id}")->assertForbidden();
+    }
+
+    public function test_department_validation_rejects_inactive_manager_and_normalizes_whitespace(): void
+    {
+        $token = $this->issueJwt($this->admin);
+        $ops = Department::where('code', 'OPS')->firstOrFail();
+        $position = Position::firstOrFail();
+        $employmentType = EmploymentType::firstOrFail();
+
+        $inactiveEmployee = Employee::create([
+            'department_id' => $ops->id,
+            'position_id' => $position->id,
+            'employment_type_id' => $employmentType->id,
+            'employee_code' => 'EMP-INACT-MGR',
+            'full_name' => 'Mantan Manajer Nonaktif',
+            'join_date' => '2026-01-10',
+            'status' => 'inactive',
+        ]);
+
+        // Assigning an inactive employee as department manager must return 422
+        $this->withToken($token)
+            ->postJson('/api/v1/departments', [
+                'code' => 'LEGAL',
+                'name' => 'Hukum & Kepatuhan',
+                'manager_id' => $inactiveEmployee->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('status', 'error')
+            ->assertJsonStructure(['status', 'message', 'data' => ['errors' => ['manager_id']]]);
+
+        // Trimmed whitespace duplicate code ('  ENG  ') must fail unique rule
+        $this->withToken($token)
+            ->postJson('/api/v1/departments', [
+                'code' => '  ENG  ',
+                'name' => '  Engineering   Duplicate  ',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['status', 'message', 'data' => ['errors' => ['code']]]);
+
+        // Invalid query filter param on index must fail 422
+        $this->withToken($token)
+            ->getJson('/api/v1/departments?has_manager=invalid_flag')
+            ->assertUnprocessable()
+            ->assertJsonPath('status', 'error')
+            ->assertJsonStructure(['status', 'message', 'data' => ['errors' => ['has_manager']]]);
+    }
+
+    public function test_admin_cannot_delete_department_referenced_by_decent_work_scores(): void
+    {
+        $token = $this->issueJwt($this->admin);
+
+        $scoredDept = Department::create([
+            'code' => 'AUDIT-DEPT',
+            'name' => 'Unit Audit Mutu',
+            'description' => 'Memiliki riwayat evaluasi skor kerja layak.',
+        ]);
+
+        DecentWorkScore::create([
+            'department_id' => $scoredDept->id,
+            'period_month' => '2026-11',
+            'dim_workload_score' => 80,
+            'dim_wlb_score' => 78,
+            'dim_compensation_score' => 75,
+            'dim_safety_score' => 90,
+            'dim_voice_score' => 82,
+            'dim_competency_score' => 79,
+            'final_score' => 80.5,
+            'status_category' => 'good',
+        ]);
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/departments/{$scoredDept->id}")
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->assertDatabaseHas('departments', ['id' => $scoredDept->id]);
+    }
+
+    public function test_department_show_returns_employees_and_standard_json_envelope(): void
+    {
+        $token = $this->issueJwt($this->admin);
+        $eng = Department::where('code', 'ENG')->firstOrFail();
+
+        $this->withToken($token)
+            ->getJson("/api/v1/departments/{$eng->id}")
+            ->assertOk()
+            ->assertJsonPath('status', 'success')
+            ->assertJsonStructure([
+                'status',
+                'message',
+                'data' => [
+                    'id',
+                    'code',
+                    'name',
+                    'employees_count',
+                    'active_employees_count',
+                    'tasks_count',
+                    'employees',
+                ],
+            ])
+            ->assertJsonCount(2, 'data.employees');
     }
 }

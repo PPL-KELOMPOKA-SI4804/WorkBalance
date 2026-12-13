@@ -211,4 +211,66 @@ class Pbi12PositionManagementTest extends TestCase
         ])->assertForbidden();
         $this->withToken($employeeToken)->deleteJson("/api/v1/positions/{$position->id}")->assertForbidden();
     }
+
+    public function test_position_validation_normalizes_whitespace_and_rejects_invalid_query_params(): void
+    {
+        $token = $this->issueJwt($this->admin);
+
+        // Whitespace-padded duplicate title collides after normalization
+        $this->withToken($token)
+            ->postJson('/api/v1/positions', [
+                'title' => '  Engineering   Manager  ',
+                'level' => 'Manager',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('status', 'error')
+            ->assertJsonStructure(['status', 'message', 'data' => ['errors' => ['title']]]);
+
+        // Valid input with extra internal whitespace is normalized cleanly
+        $created = $this->withToken($token)
+            ->postJson('/api/v1/positions', [
+                'title' => '  Security   Analyst  ',
+                'level' => '  Senior  ',
+                'description' => '   ',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.title', 'Security Analyst')
+            ->assertJsonPath('data.level', 'Senior')
+            ->assertJsonPath('data.description', null);
+
+        $this->assertDatabaseHas('positions', [
+            'id' => $created->json('data.id'),
+            'title' => 'Security Analyst',
+            'level' => 'Senior',
+        ]);
+
+        // Invalid oversized query parameter rejected cleanly
+        $tooLongLevel = str_repeat('X', 51);
+        $this->withToken($token)
+            ->getJson("/api/v1/positions?level={$tooLongLevel}")
+            ->assertUnprocessable()
+            ->assertJsonPath('status', 'error')
+            ->assertJsonStructure(['status', 'message', 'data' => ['errors' => ['level']]]);
+    }
+
+    public function test_position_not_found_returns_standard_error_envelope(): void
+    {
+        $token = $this->issueJwt($this->admin);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/positions/999999')
+            ->assertNotFound()
+            ->assertJsonPath('status', 'error')
+            ->assertJsonStructure(['status', 'message']);
+
+        $this->withToken($token)
+            ->putJson('/api/v1/positions/999999', ['title' => 'Ghost Position'])
+            ->assertNotFound()
+            ->assertJsonPath('status', 'error');
+
+        $this->withToken($token)
+            ->deleteJson('/api/v1/positions/999999')
+            ->assertNotFound()
+            ->assertJsonPath('status', 'error');
+    }
 }
