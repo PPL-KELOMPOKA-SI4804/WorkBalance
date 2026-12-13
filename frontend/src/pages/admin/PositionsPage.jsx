@@ -14,11 +14,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { formatDate } from '@/lib/format';
-import { getInitials } from '@/lib/navigation';
 import { extractApiError } from '@/services/api';
 import { positionService } from '@/services/positionService';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,6 +34,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  AssignedEmployeesList,
   ConfirmDialog,
   DataTable,
   FormSheet,
@@ -81,17 +81,20 @@ export default function PositionsPage({ readOnly = false }) {
 
   // Filters
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [levelFilter, setLevelFilter] = useState('');
 
   // Detail Slide-Over Sheet State
   const [detailPosition, setDetailPosition] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
 
   // Create/Edit Slide-Over Sheet State
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingPosition, setEditingPosition] = useState(null);
   const [form, setForm] = useState(emptyPositionForm());
   const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   // Delete Confirmation Dialog State
@@ -102,12 +105,12 @@ export default function PositionsPage({ readOnly = false }) {
     setLoading(true);
     setErrorMsg('');
 
-    const hasFilters = Boolean(search.trim() || levelFilter);
+    const hasFilters = Boolean(debouncedSearch.trim() || levelFilter);
 
     try {
       const [filteredPositions, unfilteredPositions] = await Promise.all([
         positionService.getPositions({
-          search: search.trim(),
+          search: debouncedSearch.trim(),
           level: levelFilter,
         }),
         hasFilters ? positionService.getPositions() : Promise.resolve(null),
@@ -122,7 +125,7 @@ export default function PositionsPage({ readOnly = false }) {
     } finally {
       setLoading(false);
     }
-  }, [search, levelFilter]);
+  }, [debouncedSearch, levelFilter]);
 
   useEffect(() => {
     loadAllData();
@@ -170,13 +173,14 @@ export default function PositionsPage({ readOnly = false }) {
   const openDetailSheet = useCallback(async (pos) => {
     setDetailPosition(pos);
     setDetailLoading(true);
+    setDetailError('');
     try {
       const fullDetail = await positionService.getPosition(pos.id);
       if (fullDetail) {
         setDetailPosition(fullDetail);
       }
-    } catch {
-      // Keep summary row details visible if detail refresh fails
+    } catch (err) {
+      setDetailError(extractApiError(err, 'Gagal memuat daftar pegawai pada jabatan ini.').message);
     } finally {
       setDetailLoading(false);
     }
@@ -186,6 +190,7 @@ export default function PositionsPage({ readOnly = false }) {
     setEditingPosition(null);
     setForm(emptyPositionForm());
     setFormError('');
+    setFieldErrors({});
     setSheetOpen(true);
   }, []);
 
@@ -197,18 +202,49 @@ export default function PositionsPage({ readOnly = false }) {
       description: pos.description || '',
     });
     setFormError('');
+    setFieldErrors({});
     setSheetOpen(true);
   }, []);
 
+  const updateField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setFormError('');
 
+    const nextFieldErrors = {};
+    const trimmedTitle = form.title.trim();
+    const trimmedLevel = form.level.trim();
+    const trimmedDescription = form.description.trim();
+
+    if (!trimmedTitle) {
+      nextFieldErrors.title = 'Nama jabatan wajib diisi.';
+    }
+    if (!trimmedLevel) {
+      nextFieldErrors.level = 'Level jabatan wajib diisi.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setFormError('Periksa kembali isian formulir yang ditandai.');
+      return;
+    }
+
+    setFieldErrors({});
+    setSubmitting(true);
+
     const payload = {
-      title: form.title.trim(),
-      level: form.level.trim(),
-      description: form.description.trim() || null,
+      title: trimmedTitle,
+      level: trimmedLevel,
+      description: trimmedDescription || null,
     };
 
     try {
@@ -222,7 +258,9 @@ export default function PositionsPage({ readOnly = false }) {
       setSheetOpen(false);
       await loadAllData();
     } catch (err) {
-      setFormError(extractApiError(err, 'Gagal menyimpan data jabatan.').message);
+      const apiErr = extractApiError(err, 'Gagal menyimpan data jabatan.');
+      setFormError(apiErr.message);
+      setFieldErrors(apiErr.errors || {});
     } finally {
       setSubmitting(false);
     }
@@ -680,50 +718,15 @@ export default function PositionsPage({ readOnly = false }) {
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5">
-              <h5 className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ds-text-subtlest)]">
-                Pegawai Pada Jabatan Ini
-              </h5>
-              {detailLoading ? (
-                <div className="flex flex-col gap-2">
-                  <Skeleton className="h-12 rounded-[6px]" />
-                  <Skeleton className="h-12 rounded-[6px]" />
-                </div>
-              ) : Array.isArray(detailPosition.employees) && detailPosition.employees.length > 0 ? (
-                <div className="flex max-h-60 flex-col gap-2 overflow-y-auto pr-1">
-                  {detailPosition.employees.map((emp) => (
-                    <div
-                      key={emp.id}
-                      className="flex items-center justify-between gap-3 rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] px-3.5 py-2.5"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <Avatar className="size-8 shrink-0 border border-border">
-                          <AvatarFallback className="bg-[var(--ds-background-selected)] text-xs font-semibold text-[var(--ds-text-selected)]">
-                            {getInitials(emp.full_name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="truncate text-sm font-medium text-foreground">
-                            {emp.full_name}
-                          </span>
-                          <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            {emp.employee_code && (
-                              <IssueKeyChip code={emp.employee_code} size="sm" />
-                            )}
-                            {emp.department?.name && <span>{emp.department.name}</span>}
-                          </span>
-                        </div>
-                      </div>
-                      <StatusBadge status={emp.status === 'active' ? 'active' : 'inactive'} />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="rounded-[6px] border border-border bg-[var(--ds-surface-sunken)] p-3 text-xs text-muted-foreground">
-                  Belum ada pegawai yang terdaftar dengan jabatan ini.
-                </p>
-              )}
-            </div>
+            <AssignedEmployeesList
+              title="Pegawai Pada Jabatan Ini"
+              employees={detailPosition.employees}
+              loading={detailLoading}
+              error={detailError}
+              onRetry={() => openDetailSheet(detailPosition)}
+              emptyText="Belum ada pegawai yang terdaftar dengan jabatan ini."
+              getSecondaryText={(emp) => emp.department?.name || ''}
+            />
           </div>
         )}
       </FormSheet>
@@ -800,10 +803,17 @@ export default function PositionsPage({ readOnly = false }) {
                 required
                 maxLength={150}
                 value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                onChange={(e) => updateField('title', e.target.value)}
                 placeholder="Contoh: Senior Software Engineer"
+                aria-invalid={Boolean(fieldErrors.title)}
+                aria-describedby={fieldErrors.title ? 'pos-title-error' : undefined}
                 className="h-9 rounded-[6px]"
               />
+              {fieldErrors.title && (
+                <p id="pos-title-error" role="alert" className="text-xs text-danger">
+                  {fieldErrors.title}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -817,18 +827,26 @@ export default function PositionsPage({ readOnly = false }) {
                 required
                 maxLength={50}
                 value={form.level}
-                onChange={(e) => setForm({ ...form, level: e.target.value })}
+                onChange={(e) => updateField('level', e.target.value)}
                 placeholder="Contoh: Staff, Senior, Lead, Manager"
+                aria-invalid={Boolean(fieldErrors.level)}
+                aria-describedby={fieldErrors.level ? 'pos-level-error' : undefined}
                 className="h-9 rounded-[6px]"
               />
-              <div className="flex flex-wrap items-center gap-1.5">
+              {fieldErrors.level && (
+                <p id="pos-level-error" role="alert" className="text-xs text-danger">
+                  {fieldErrors.level}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pilihan cepat level jabatan">
                 {COMMON_LEVELS.map((preset) => {
                   const selected = form.level.trim().toLowerCase() === preset.toLowerCase();
                   return (
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setForm({ ...form, level: preset })}
+                      aria-pressed={selected}
+                      onClick={() => updateField('level', preset)}
                       className={`rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                         selected
                           ? 'border-info-border bg-info-subtle text-info'
@@ -855,10 +873,17 @@ export default function PositionsPage({ readOnly = false }) {
               rows={3}
               maxLength={1000}
               value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              onChange={(e) => updateField('description', e.target.value)}
               placeholder="Ringkasan ruang lingkup peran dan tanggung jawab jabatan..."
+              aria-invalid={Boolean(fieldErrors.description)}
+              aria-describedby={fieldErrors.description ? 'pos-description-error' : undefined}
               className="rounded-[6px]"
             />
+            {fieldErrors.description && (
+              <p id="pos-description-error" role="alert" className="text-xs text-danger">
+                {fieldErrors.description}
+              </p>
+            )}
           </div>
         </form>
       </FormSheet>
