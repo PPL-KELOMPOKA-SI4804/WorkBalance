@@ -23,18 +23,26 @@ trait FiltersSearchableColumns
         }
 
         $term = trim($rawSearch);
-        $pattern = "%{$term}%";
+        // Escape SQL LIKE wildcards using '!' so '%' and '_' are matched literally on MySQL & SQLite.
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term);
+        $pattern = "%{$escaped}%";
 
         $query->where(function (Builder $q) use ($pattern, $columns, $relationColumns): void {
+            $grammar = $q->getGrammar();
+
             foreach ($columns as $column) {
-                $q->orWhere($column, 'like', $pattern);
+                $wrapped = $grammar->wrap($q->qualifyColumn($column));
+                $q->orWhereRaw("{$wrapped} LIKE ? ESCAPE '!'", [$pattern]);
             }
 
             foreach ($relationColumns as $relation => $relCols) {
                 $q->orWhereHas($relation, function (Builder $rq) use ($pattern, $relCols): void {
                     $rq->where(function (Builder $inner) use ($pattern, $relCols): void {
+                        $innerGrammar = $inner->getGrammar();
+
                         foreach ($relCols as $col) {
-                            $inner->orWhere($col, 'like', $pattern);
+                            $wrapped = $innerGrammar->wrap($inner->qualifyColumn($col));
+                            $inner->orWhereRaw("{$wrapped} LIKE ? ESCAPE '!'", [$pattern]);
                         }
                     });
                 });

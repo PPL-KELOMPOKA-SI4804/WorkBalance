@@ -1,13 +1,13 @@
 # Laporan Audit Keamanan & Kualitas Kode Berkala: Modul Master Data (PBI-01, PBI-02, PBI-12)
 
-**Tanggal Audit:** 10 Desember 2026  
-**Cabang Git:** `malfin` (`9451207`)  
+**Tanggal Audit:** 10 Desember 2026 (Baseline) - 13 Desember 2026 (Final)  
+**Cabang Git:** `malfin` (`9451207` -> `a74e84d`)  
 **Cakupan Modul:**
-- **PBI-01 (`PPLA-1`):** Pegawai (`/api/v1/employees`) & Jenis Kepegawaian (`/api/v1/employment-types`) — FR-02, FR-05
-- **PBI-02 (`PPLA-2`):** Departemen (`/api/v1/departments`) — FR-03
-- **PBI-12 (`PPLA-12`):** Jabatan/Posisi (`/api/v1/positions`) — FR-04
+- **PBI-01 (`PPLA-1`):** Pegawai (`/api/v1/employees`) & Jenis Kepegawaian (`/api/v1/employment-types`) - FR-02, FR-05
+- **PBI-02 (`PPLA-2`):** Departemen (`/api/v1/departments`) - FR-03
+- **PBI-12 (`PPLA-12`):** Jabatan/Posisi (`/api/v1/positions`) - FR-04
 
-**Acuan Standar:** `AGENTS.md`, `PRD.md`, `ARCHITECTURE.md` (v1.1), `DESIGN.md` (v3.2)
+**Acuan Standar:** `AGENTS.md`, `PRD.md`, `ARCHITECTURE.md` (v1.1), `DESIGN.md` (v4.0)
 
 ---
 
@@ -93,14 +93,56 @@ Audit statis dan peninjauan kode dilakukan pada lapisan **Backend (`backend/`)**
 
 ## 4. Roadmap Pelaksanaan (11 Fase)
 
-1. **Fase 1:** Audit Baseline & Dokumentasi Temuan (`docs/AUDIT_MASTER_DATA.md`) — *Selesai*
-2. **Fase 2:** Hardening RBAC, Self-Lockout Guard, & Mass-Assignment Protection
-3. **Fase 3:** Hardening Validasi Input PBI-01 (`Employees` & `EmploymentTypes`)
-4. **Fase 4:** Hardening Validasi Input PBI-02 & PBI-12 (`Departments` & `Positions`)
-5. **Fase 5:** Audit Integritas Data, `restrictOnDelete`, & Transaksi DB
-6. **Fase 6:** Refactoring Kualitas Kode, Exception Handling, Dead Code, & Pint Compliance
-7. **Fase 7:** Audit Keamanan Layanan API Frontend & `RoleRouteGuard`
-8. **Fase 8:** Audit Kualitas UI, State Handling, & Aksesibilitas PBI-01 Frontend (`EmployeesPage`)
-9. **Fase 9:** Audit Kualitas UI, State Handling, & Aksesibilitas PBI-02 & PBI-12 Frontend (`DepartmentsPage` & `PositionsPage`)
-10. **Fase 10:** Penguatan Automated Security & Regression Tests (`Pbi01`, `Pbi02`, `Pbi12`)
-11. **Fase 11:** Sanitasi Wildcard Pencarian `LIKE` & Finalisasi Checklist Audit Berkala
+1. **Fase 1 (`b705a54`):** Audit Baseline & Dokumentasi Temuan (`docs/AUDIT_MASTER_DATA.md`) - *Selesai*
+2. **Fase 2 (`bc70d75`):** Hardening RBAC, Self-Lockout Guard, & Mass-Assignment Protection - *Selesai*
+3. **Fase 3 (`c788363`):** Hardening Validasi Input PBI-01 (`Employees` & `EmploymentTypes`) - *Selesai*
+4. **Fase 4 (`1b20388`):** Hardening Validasi Input PBI-02 & PBI-12 (`Departments` & `Positions`) - *Selesai*
+5. **Fase 5 (`45a4809`):** Audit Integritas Data, `restrictOnDelete`, & Transaksi DB - *Selesai*
+6. **Fase 6 (`b505737`):** Refactoring Kualitas Kode, Exception Handling, Dead Code, & Pint Compliance - *Selesai*
+7. **Fase 7 (`378b87e`):** Audit Keamanan Layanan API Frontend & `RoleRouteGuard` - *Selesai*
+8. **Fase 8 (`231afc8`):** Audit Kualitas UI, State Handling, & Aksesibilitas PBI-01 Frontend (`EmployeesPage`) - *Selesai*
+9. **Fase 9 (`65ce53a`):** Audit Kualitas UI, State Handling, & Aksesibilitas PBI-02 & PBI-12 Frontend (`DepartmentsPage` & `PositionsPage`) - *Selesai*
+10. **Fase 10 (`a74e84d`):** Penguatan Automated Security & Regression Tests (`Pbi01`, `Pbi02`, `Pbi12`) - *Selesai*
+11. **Fase 11:** Sanitasi Wildcard Pencarian `LIKE` & Finalisasi Checklist Audit Berkala - *Selesai*
+
+---
+
+## 5. Status Akhir Perbaikan (16 Temuan)
+
+| ID | Keparahan | Status | Ringkasan Perbaikan & Bukti Implementasi |
+| :--- | :--- | :--- | :--- |
+| **S-01** | **High** | **Resolved** | Penjagaan self-delete, self-deactivation, dan self-role-demotion (`409 Conflict`) di `EmployeeService` & `EmployeeController` (`bc70d75`). |
+| **S-02** | **Medium** | **Resolved** | `password` wajib (`required_with:email` dan `after()` hook saat provisioning akun baru); fallback statis diganti `Str::password(16)` di `EmployeeService` (`c788363`). |
+| **S-03** | **Medium** | **Resolved** | Sanitasi wildcard SQL `LIKE` (`!`, `%`, `_` dengan `ESCAPE '!'`) terpusat pada `FiltersSearchableColumns::applySearchFilter` + uji regresi di `Pbi01`, `Pbi02`, `Pbi12` (Fase 11). |
+| **S-04** | **Medium** | **Resolved** | `user_account_id` dihapus dari `Employee::$fillable` (`bc70d75`); `ListEmployeesRequest`, `ListDepartmentsRequest`, dan `ListPositionsRequest` memvalidasi seluruh query param (`c788363`, `1b20388`). |
+| **S-05** | **Low** | **Resolved** | Trait Sanctum `HasApiTokens` dihapus dari `UserAccount`, pembersihan `$userAccount->tokens()->delete()` (`bc70d75`), dan penghapusan dead code `MasterLookupController` (`b505737`). |
+| **S-06** | **Low** | **Resolved** | Renderer `QueryException` ditambahkan di `bootstrap/app.php` (`409` untuk constraint violation, `500` generik tanpa kebocoran SQL/stack trace) (`b505737`). |
+| **V-01** | **Medium** | **Resolved** | `prepareForValidation()` normalisasi trim + lowercase email dan aturan `date_format:Y-m-d` diterapkan pada `StoreEmployeeRequest` & `UpdateEmployeeRequest` (`c788363`). |
+| **V-02** | **Medium** | **Resolved** | Normalisasi whitespace `name` pada `StoreEmploymentTypeRequest`/`UpdateEmploymentTypeRequest` (`c788363`) serta transaksi `DB::transaction(...)` & `find()` pada `EmploymentTypeService` (`45a4809`). |
+| **V-03** | **Medium** | **Resolved** | `prepareForValidation()` trim/normalize pada `Store/UpdateDepartmentRequest` dan `Store/UpdatePositionRequest` serta `Rule::exists('employees', 'id')->where('status', 'active')` untuk `manager_id` (`1b20388`). |
+| **D-01** | **Medium** | **Resolved** | `EmployeeService::find()`, guard `hasOperationalHistory()` (15 relasi operasional/wellbeing/audit) saat hapus pegawai (`409`), dan cek `decentWorkScores()` + `DB::transaction` pada `DepartmentService::delete()` (`45a4809`). |
+| **Q-01** | **Low** | **Resolved** | Seluruh pelanggaran style Laravel Pint diperbaiki; `php vendor/bin/pint --test` lulus bersih (`b505737`). |
+| **Q-02** | **Medium** | **Resolved** | Trait bersama `FiltersSearchableColumns` digunakan oleh `EmployeeService`, `DepartmentService`, dan `PositionService` (`b505737`), ditambah escaping wildcard aman di Fase 11. |
+| **F-01** | **Medium** | **Resolved** | `api.js` dilengkapi `timeout: 15000`, `buildQueryParams`, `normalizeResourceId`, `extractApiError` status-aware; delegasi service dirapikan; `RoleRouteGuard` memeriksa `KNOWN_ROLES` & `is_active === false` (`378b87e`). |
+| **F-02** | **Medium** | **Resolved** | `useDebouncedValue` (300ms), lookup service terpisah, penghapusan placeholder `password123`, validasi klien & error `422` per-field dengan atribut ARIA di `EmployeesPage.jsx` (`231afc8`). |
+| **F-03** | **Medium** | **Resolved** | Ekstraksi komponen `AssignedEmployeesList`, debounce pencarian, fetch detail departemen + error handling eksplisit, validasi klien & ARIA di `DepartmentsPage.jsx` & `PositionsPage.jsx`, selaras dengan ADS Visual Refresh `DESIGN.md` v4.0 (`65ce53a`). |
+| **F-04** | **Medium** | **Resolved** | Penambahan automated security, RBAC, integritas relasi, validasi query/payload, dan wildcard search regression tests pada `Pbi01EmployeeManagementTest`, `Pbi02DepartmentManagementTest`, dan `Pbi12PositionManagementTest` (`a74e84d`, Fase 11). |
+
+---
+
+## 6. Hasil Verifikasi Akhir & Checklist Audit Berkala
+
+### Verifikasi Akhir (13 Desember 2026)
+- **Laravel Pint (`php vendor/bin/pint --test`):** **Lulus** (`{"tool":"pint","result":"passed"}`).
+- **Master Data Feature & Security Suite (`php artisan test --filter="Pbi01|Pbi02|Pbi12"`):** **Lulus** (`34 passed`, `358 assertions`).
+- **Full Backend Test Suite (`php artisan test`):** `161 passed, 2 failed` dari `163` test (`1739` assertions). Dua kegagalan hanya berasal dari baseline pra-ada di luar cakupan Master Data pada `Tests\Feature\Pbi10ManagerDashboardTest`.
+- **Frontend Production Build (`npm run build`):** **Lulus** (`3576 modules transformed`, selesai dalam `20.82s`).
+
+### Checklist Audit Berkala Modul Master Data
+Jalankan checklist berikut setiap kali ada perubahan skema, API, atau UI pada modul Master Data (`PBI-01`, `PBI-02`, `PBI-12`):
+- [ ] **RBAC & Auth:** Verifikasi rute `GET` (`role:admin,manager`), rute tulis/hapus (`role:admin`), blokir `employee` (`403`), blokir `guest` (`401`), dan guard *self-lockout* admin (`409`).
+- [ ] **Mass-Assignment & FK:** Pastikan kolom sensitif (`user_account_id`, `role`, status internal) tidak terbuka di `$fillable`, dan FK `manager_id` memvalidasi pegawai berstatus `active`.
+- [ ] **Normalisasi & Sanitasi:** Pastikan semua `FormRequest` (create, update, dan list query) memakai `prepareForValidation()` untuk trim/normalize serta pencarian memakai `FiltersSearchableColumns` (wildcard `LIKE` ter-escape).
+- [ ] **Transaksi & Integritas Hapus:** Pastikan operasi multi-tabel memakai `DB::transaction(...)` dan penghapusan master yang masih direferensikan pegawai, tugas, atau catatan audit mengembalikan `409 Conflict` tanpa error SQL `500`.
+- [ ] **Frontend State, Tokens & Aksesibilitas:** Pastikan 4 state UI (`Loading`, `Empty`, `Error`, `Success`) tertangani, error `422` dipetakan ke field dengan `aria-invalid`/`aria-describedby`/`role="alert"`, tanpa warna hex mentah maupun em-dash (`DESIGN.md` v4.0).
+- [ ] **Automated Gates:** Jalankan `php vendor/bin/pint --test`, `php artisan test --filter="Pbi01|Pbi02|Pbi12"`, dan `npm run build` hingga seluruhnya lulus bersih.
