@@ -32,7 +32,6 @@ Proyek ini dikerjakan oleh Kelompok A-A untuk mata kuliah PPL (SI4804).
 - [Product backlog](#product-backlog)
 - [Endpoint API](#endpoint-api)
 - [Tim](#tim)
-- [Desain dan dokumen](#desain-dan-dokumen)
 - [Referensi](#referensi)
 
 ## Latar belakang
