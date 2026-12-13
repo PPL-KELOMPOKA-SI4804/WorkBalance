@@ -528,4 +528,48 @@ class Pbi01EmployeeManagementTest extends TestCase
         $this->withToken($managerToken)->putJson("/api/v1/employment-types/{$usedType->id}", ['name' => 'Denied'])->assertForbidden();
         $this->withToken($managerToken)->deleteJson("/api/v1/employment-types/{$usedType->id}")->assertForbidden();
     }
+
+    public function test_employee_search_escapes_sql_like_wildcards(): void
+    {
+        $department = Department::where('code', 'ENG')->firstOrFail();
+        $position = Position::where('title', 'Senior Software Engineer')->firstOrFail();
+        $employmentType = EmploymentType::where('name', 'Tetap (PKWTT)')->firstOrFail();
+
+        $token = $this->issueJwt($this->admin);
+
+        // '%' and '_' alone must NOT act as wildcards matching all employees
+        $this->withToken($token)
+            ->getJson('/api/v1/employees?search='.urlencode('%'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data.employees');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/employees?search='.urlencode('___'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data.employees');
+
+        // Literal '%' and '_' in an employee record must still be matched accurately
+        $this->withToken($token)
+            ->postJson('/api/v1/employees', [
+                'employee_code' => 'EMP_SPEC-1',
+                'full_name' => 'Adi Target 100%',
+                'department_id' => $department->id,
+                'position_id' => $position->id,
+                'employment_type_id' => $employmentType->id,
+                'join_date' => '2026-11-12',
+            ])
+            ->assertCreated();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/employees?search='.urlencode('100%'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.employees')
+            ->assertJsonPath('data.employees.0.employee_code', 'EMP_SPEC-1');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/employees?search='.urlencode('EMP_SPEC'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.employees')
+            ->assertJsonPath('data.employees.0.employee_code', 'EMP_SPEC-1');
+    }
 }

@@ -273,4 +273,19 @@ class Pbi12PositionManagementTest extends TestCase
             ->assertNotFound()
             ->assertJsonPath('status', 'error');
     }
+
+    public function test_position_search_escapes_sql_like_wildcards(): void
+    {
+        $token = $this->issueJwt($this->admin);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/positions?search='.urlencode('%'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/positions?search='.urlencode('_____'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
 }

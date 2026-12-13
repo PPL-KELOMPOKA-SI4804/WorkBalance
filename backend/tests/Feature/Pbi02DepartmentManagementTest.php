@@ -359,4 +359,19 @@ class Pbi02DepartmentManagementTest extends TestCase
             ])
             ->assertJsonCount(2, 'data.employees');
     }
+
+    public function test_department_search_escapes_sql_like_wildcards(): void
+    {
+        $token = $this->issueJwt($this->admin);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/departments?search='.urlencode('%'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/departments?search='.urlencode('___'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
 }
