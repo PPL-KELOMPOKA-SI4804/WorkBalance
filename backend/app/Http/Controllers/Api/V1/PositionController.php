@@ -3,23 +3,20 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\ListPositionsRequest;
 use App\Http\Requests\Api\V1\StorePositionRequest;
 use App\Http\Requests\Api\V1\UpdatePositionRequest;
 use App\Models\Position;
 use App\Services\PositionService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class PositionController extends Controller
 {
     public function __construct(private readonly PositionService $positionService) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(ListPositionsRequest $request): JsonResponse
     {
-        $positions = $this->positionService->list($request->only([
-            'search',
-            'level',
-        ]));
+        $positions = $this->positionService->list($request->validated());
 
         return $this->successResponse($positions, 'Daftar jabatan berhasil diambil.');
     }

@@ -22,6 +22,7 @@ export function clearStoredAuthTokens() {
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 15000,
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',
@@ -131,30 +132,75 @@ api.interceptors.response.use(
 );
 
 /**
- * Extract readable error message and field errors from Laravel API responses.
+ * Strip empty query values and trim string filters before sending API requests.
+ */
+export function buildQueryParams(params = {}) {
+  const cleaned = {};
+  for (const [key, value] of Object.entries(params || {})) {
+    if (value === null || value === undefined) continue;
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed !== '') {
+        cleaned[key] = trimmed;
+      }
+      continue;
+    }
+    cleaned[key] = value;
+  }
+  return cleaned;
+}
+
+/**
+ * Validate and normalize a positive numeric route parameter ID to prevent path injection.
+ */
+export function normalizeResourceId(id) {
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw new Error('ID sumber daya tidak valid.');
+  }
+  return numericId;
+}
+
+const DEFAULT_STATUS_MESSAGES = {
+  401: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+  403: 'Anda tidak memiliki hak akses untuk melakukan operasi ini.',
+  404: 'Data yang diminta tidak ditemukan.',
+  409: 'Operasi ditolak karena konflik integritas atau relasi data.',
+  422: 'Validasi input gagal. Periksa kembali data yang dimasukkan.',
+  500: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.',
+};
+
+/**
+ * Extract readable error message, HTTP status flags, and field errors from Laravel API responses.
  */
 export function extractApiError(
   error,
   fallbackMessage = 'Terjadi kesalahan saat memproses permintaan.'
 ) {
+  const status = error?.response?.status ?? null;
+  const isNetworkError = !error?.response;
   const responseData = error?.response?.data;
-  const fieldErrors = responseData?.data?.errors;
+  const fieldErrors =
+    responseData?.data?.errors && typeof responseData.data.errors === 'object'
+      ? responseData.data.errors
+      : {};
 
-  if (fieldErrors && typeof fieldErrors === 'object') {
-    const firstKey = Object.keys(fieldErrors)[0];
-    const firstMsg =
-      firstKey && Array.isArray(fieldErrors[firstKey]) ? fieldErrors[firstKey][0] : null;
-    if (firstMsg) {
-      return {
-        message: firstMsg,
-        errors: fieldErrors,
-      };
-    }
-  }
+  const firstKey = Object.keys(fieldErrors)[0];
+  const firstMsg =
+    firstKey && Array.isArray(fieldErrors[firstKey]) ? fieldErrors[firstKey][0] : null;
+
+  const statusFallback = isNetworkError
+    ? 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.'
+    : DEFAULT_STATUS_MESSAGES[status] || fallbackMessage;
 
   return {
-    message: responseData?.message || fallbackMessage,
-    errors: {},
+    message: firstMsg || responseData?.message || statusFallback,
+    errors: fieldErrors,
+    status,
+    isForbidden: status === 403,
+    isConflict: status === 409,
+    isValidation: status === 422,
+    isNetworkError,
   };
 }
 

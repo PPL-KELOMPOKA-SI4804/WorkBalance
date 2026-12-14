@@ -301,18 +301,19 @@ class MidSizeCompanySeeder extends Seeder
                 ]
             );
 
-            Employee::firstOrCreate(
-                ['employee_code' => $code],
-                [
-                    'user_account_id' => $account->id,
+            $employee = Employee::firstOrNew(['employee_code' => $code]);
+            if (! $employee->exists) {
+                $employee->fill([
                     'department_id' => $departments[$deptCode]->id,
                     'position_id' => $positions[$posKey]->id,
                     'employment_type_id' => $employmentTypes[$typeKey]->id,
                     'full_name' => $name,
                     'join_date' => $joinDate,
                     'status' => $status,
-                ]
-            );
+                ]);
+                $employee->userAccount()->associate($account);
+                $employee->save();
+            }
         }
 
         return Employee::query()

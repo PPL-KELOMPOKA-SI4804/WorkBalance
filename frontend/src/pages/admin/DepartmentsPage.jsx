@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { formatDate } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
 import { extractApiError } from '@/services/api';
@@ -36,6 +37,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  AssignedEmployeesList,
   ConfirmDialog,
   DataTable,
   FormSheet,
@@ -70,16 +72,20 @@ export default function DepartmentsPage({ readOnly = false }) {
 
   // Filters
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [managerFilter, setManagerFilter] = useState('');
 
   // Detail Slide-Over Sheet State
   const [detailDepartment, setDetailDepartment] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
 
   // Create/Edit Slide-Over Sheet State
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState(null);
   const [form, setForm] = useState(emptyDepartmentForm());
   const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   // Delete Confirmation Dialog State
@@ -93,12 +99,12 @@ export default function DepartmentsPage({ readOnly = false }) {
       setErrorMsg('');
     }
 
-    const hasFilters = Boolean(search.trim() || managerFilter);
+    const hasFilters = Boolean(debouncedSearch.trim() || managerFilter);
 
     try {
       const [filteredDepts, unfilteredDepts, empRes] = await Promise.all([
         departmentService.getDepartments({
-          search: search.trim(),
+          search: debouncedSearch.trim(),
           has_manager: managerFilter,
         }),
         hasFilters ? departmentService.getDepartments() : Promise.resolve(null),
@@ -121,7 +127,7 @@ export default function DepartmentsPage({ readOnly = false }) {
         setLoading(false);
       }
     }
-  }, [search, managerFilter, readOnly]);
+  }, [debouncedSearch, managerFilter, readOnly]);
 
   useEffect(() => {
     loadAllData();
@@ -172,10 +178,29 @@ export default function DepartmentsPage({ readOnly = false }) {
     return [editingDepartment.manager, ...activeEmployees];
   }, [activeEmployees, editingDepartment]);
 
+  const openDetailSheet = useCallback(async (dept) => {
+    setDetailDepartment(dept);
+    setDetailLoading(true);
+    setDetailError('');
+    try {
+      const fullDetail = await departmentService.getDepartment(dept.id);
+      if (fullDetail) {
+        setDetailDepartment(fullDetail);
+      }
+    } catch (err) {
+      setDetailError(
+        extractApiError(err, 'Gagal memuat daftar pegawai pada departemen ini.').message
+      );
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
   const openCreateSheet = useCallback(() => {
     setEditingDepartment(null);
     setForm(emptyDepartmentForm());
     setFormError('');
+    setFieldErrors({});
     setSheetOpen(true);
   }, []);
 
@@ -188,19 +213,50 @@ export default function DepartmentsPage({ readOnly = false }) {
       description: dept.description || '',
     });
     setFormError('');
+    setFieldErrors({});
     setSheetOpen(true);
   }, []);
 
+  const updateField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setFormError('');
 
+    const nextFieldErrors = {};
+    const trimmedCode = form.code.trim();
+    const trimmedName = form.name.trim();
+    const trimmedDescription = form.description.trim();
+
+    if (!trimmedCode) {
+      nextFieldErrors.code = 'Kode departemen wajib diisi.';
+    }
+    if (!trimmedName) {
+      nextFieldErrors.name = 'Nama departemen wajib diisi.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setFormError('Periksa kembali isian formulir yang ditandai.');
+      return;
+    }
+
+    setFieldErrors({});
+    setSubmitting(true);
+
     const payload = {
-      code: form.code.trim(),
-      name: form.name.trim(),
+      code: trimmedCode,
+      name: trimmedName,
       manager_id: form.manager_id ? Number(form.manager_id) : null,
-      description: form.description.trim() || null,
+      description: trimmedDescription || null,
     };
 
     try {
@@ -215,7 +271,9 @@ export default function DepartmentsPage({ readOnly = false }) {
       markWorkspaceMutated('departments');
       await loadAllData({ silent: true });
     } catch (err) {
-      setFormError(extractApiError(err, 'Gagal menyimpan data departemen.').message);
+      const apiErr = extractApiError(err, 'Gagal menyimpan data departemen.');
+      setFormError(apiErr.message);
+      setFieldErrors(apiErr.errors || {});
     } finally {
       setSubmitting(false);
     }
@@ -497,7 +555,7 @@ export default function DepartmentsPage({ readOnly = false }) {
           onSearchChange={setSearch}
           searchPlaceholder="Cari kode, nama, atau manajer..."
           pageSize={10}
-          onRowClick={(dept) => setDetailDepartment(dept)}
+          onRowClick={openDetailSheet}
           emptyTitle={
             hasActiveFilters
               ? 'Tidak ada departemen yang sesuai filter'
@@ -737,6 +795,27 @@ export default function DepartmentsPage({ readOnly = false }) {
                 </div>
               )}
             </div>
+
+            <Separator />
+
+            <div className="flex flex-col gap-1.5">
+              <h5 className="text-xs font-semibold text-foreground">Deskripsi Unit / Fungsi</h5>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {detailDepartment.description || 'Belum ada deskripsi departemen.'}
+              </p>
+            </div>
+
+            <Separator />
+
+            <AssignedEmployeesList
+              title="Pegawai Pada Departemen Ini"
+              employees={detailDepartment.employees}
+              loading={detailLoading}
+              error={detailError}
+              onRetry={() => openDetailSheet(detailDepartment)}
+              emptyText="Belum ada pegawai yang terdaftar di departemen ini."
+              getSecondaryText={(emp) => emp.position?.title || ''}
+            />
           </div>
         )}
       </FormSheet>
@@ -813,10 +892,17 @@ export default function DepartmentsPage({ readOnly = false }) {
                 required
                 maxLength={30}
                 value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                onChange={(e) => updateField('code', e.target.value)}
                 placeholder="FIN"
+                aria-invalid={Boolean(fieldErrors.code)}
+                aria-describedby={fieldErrors.code ? 'dept-code-error' : undefined}
                 className="h-9 rounded-[6px] tabular-nums"
               />
+              {fieldErrors.code && (
+                <p id="dept-code-error" role="alert" className="text-xs text-danger">
+                  {fieldErrors.code}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -830,10 +916,17 @@ export default function DepartmentsPage({ readOnly = false }) {
                 required
                 maxLength={150}
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => updateField('name', e.target.value)}
                 placeholder="Keuangan & Akuntansi"
+                aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={fieldErrors.name ? 'dept-name-error' : undefined}
                 className="h-9 rounded-[6px]"
               />
+              {fieldErrors.name && (
+                <p id="dept-name-error" role="alert" className="text-xs text-danger">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
           </div>
 
@@ -848,11 +941,13 @@ export default function DepartmentsPage({ readOnly = false }) {
                 name="manager_id"
                 value={form.manager_id || NO_MANAGER_VALUE}
                 onValueChange={(val) =>
-                  setForm({ ...form, manager_id: val === NO_MANAGER_VALUE ? '' : val })
+                  updateField('manager_id', val === NO_MANAGER_VALUE ? '' : val)
                 }
               >
                 <SelectTrigger
                   id="dept-manager"
+                  aria-invalid={Boolean(fieldErrors.manager_id)}
+                  aria-describedby={fieldErrors.manager_id ? 'dept-manager-error' : undefined}
                   className="h-9 w-full rounded-[6px] data-[size=default]:h-9"
                 >
                   <SelectValue placeholder="Belum Ditentukan" />
@@ -869,6 +964,11 @@ export default function DepartmentsPage({ readOnly = false }) {
                   </SelectGroup>
                 </SelectContent>
               </Select>
+              {fieldErrors.manager_id && (
+                <p id="dept-manager-error" role="alert" className="text-xs text-danger">
+                  {fieldErrors.manager_id}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -881,10 +981,17 @@ export default function DepartmentsPage({ readOnly = false }) {
                 rows={3}
                 maxLength={1000}
                 value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                onChange={(e) => updateField('description', e.target.value)}
                 placeholder="Ringkasan ruang lingkup tanggung jawab departemen..."
+                aria-invalid={Boolean(fieldErrors.description)}
+                aria-describedby={fieldErrors.description ? 'dept-description-error' : undefined}
                 className="rounded-[6px]"
               />
+              {fieldErrors.description && (
+                <p id="dept-description-error" role="alert" className="text-xs text-danger">
+                  {fieldErrors.description}
+                </p>
+              )}
             </div>
           </div>
         </form>

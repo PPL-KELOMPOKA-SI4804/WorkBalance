@@ -15,6 +15,7 @@ export { MonthPicker } from './MonthPicker';
 export { WeekPicker } from './WeekPicker';
 export { FormSheet } from './FormSheet';
 export { ConfirmDialog } from './ConfirmDialog';
+export { AssignedEmployeesList } from './AssignedEmployeesList';
 export { CommandMenu } from './CommandMenu';
 export { TruncatedText } from './TruncatedText';
 export {

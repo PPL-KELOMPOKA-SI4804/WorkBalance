@@ -2,19 +2,27 @@
 
 namespace App\Services;
 
-use App\Models\ActionUpdate;
 use App\Models\Employee;
 use App\Models\EmploymentType;
-use App\Models\ImprovementAction;
-use App\Models\Task;
-use App\Models\TaskAssignment;
 use App\Models\UserAccount;
+use App\Services\Concerns\FiltersSearchableColumns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class EmployeeService
 {
+    use FiltersSearchableColumns;
+
+    /**
+     * Load complete profile details for a single employee without N+1 queries.
+     */
+    public function find(Employee $employee): Employee
+    {
+        return $employee->load(['userAccount', 'department', 'position', 'employmentType']);
+    }
+
     /**
      * Retrieve filtered employee records alongside master summary metrics.
      *
@@ -26,14 +34,12 @@ class EmployeeService
         $query = Employee::query()
             ->with(['userAccount', 'department', 'position', 'employmentType']);
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('full_name', 'like', "%{$search}%")
-                    ->orWhere('employee_code', 'like', "%{$search}%")
-                    ->orWhereHas('userAccount', fn ($uq) => $uq->where('email', 'like', "%{$search}%"));
-            });
-        }
+        $this->applySearchFilter(
+            $query,
+            $filters['search'] ?? null,
+            ['full_name', 'employee_code'],
+            ['userAccount' => ['email']]
+        );
 
         if (! empty($filters['department_id'])) {
             $query->where('department_id', (int) $filters['department_id']);
@@ -76,20 +82,18 @@ class EmployeeService
     {
         return DB::transaction(function () use ($data) {
             $status = $data['status'] ?? 'active';
-            $userAccountId = null;
+            $userAccount = null;
 
             if (! empty($data['email'])) {
                 $userAccount = UserAccount::create([
                     'email' => $data['email'],
-                    'password_hash' => Hash::make($data['password'] ?? 'password123'),
+                    'password_hash' => Hash::make($data['password'] ?? Str::password(16)),
                     'role' => $data['role'] ?? 'employee',
                     'is_active' => $status === 'active',
                 ]);
-                $userAccountId = $userAccount->id;
             }
 
-            $employee = Employee::create([
-                'user_account_id' => $userAccountId,
+            $employee = new Employee([
                 'department_id' => $data['department_id'],
                 'position_id' => $data['position_id'],
                 'employment_type_id' => $data['employment_type_id'],
@@ -98,6 +102,12 @@ class EmployeeService
                 'join_date' => $data['join_date'],
                 'status' => $status,
             ]);
+
+            if ($userAccount !== null) {
+                $employee->userAccount()->associate($userAccount);
+            }
+
+            $employee->save();
 
             return $employee->load(['userAccount', 'department', 'position', 'employmentType']);
         });
@@ -108,8 +118,18 @@ class EmployeeService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Employee $employee, array $data): Employee
+    public function update(Employee $employee, array $data, ?UserAccount $actor = null): Employee
     {
+        if ($actor !== null && $employee->user_account_id !== null && $actor->id === $employee->user_account_id) {
+            if (array_key_exists('status', $data) && $data['status'] !== 'active') {
+                throw new ConflictHttpException('Anda tidak dapat menonaktifkan akun pegawai Anda sendiri.');
+            }
+
+            if (array_key_exists('role', $data) && $data['role'] !== $actor->role) {
+                throw new ConflictHttpException('Anda tidak dapat mengubah peran akses akun Anda sendiri.');
+            }
+        }
+
         return DB::transaction(function () use ($employee, $data) {
             $employeeFields = array_intersect_key($data, array_flip([
                 'department_id',
@@ -147,11 +167,12 @@ class EmployeeService
             } elseif (! empty($data['email'])) {
                 $newAccount = UserAccount::create([
                     'email' => $data['email'],
-                    'password_hash' => Hash::make($data['password'] ?? 'password123'),
+                    'password_hash' => Hash::make($data['password'] ?? Str::password(16)),
                     'role' => $data['role'] ?? 'employee',
                     'is_active' => $isActive,
                 ]);
-                $employee->update(['user_account_id' => $newAccount->id]);
+                $employee->userAccount()->associate($newAccount);
+                $employee->save();
             }
 
             return $employee->fresh(['userAccount', 'department', 'position', 'employmentType']);
@@ -159,21 +180,20 @@ class EmployeeService
     }
 
     /**
-     * Delete an employee safely while guarding active operational references.
+     * Delete an employee safely while guarding active operational references and self-deletion.
      */
-    public function delete(Employee $employee): void
+    public function delete(Employee $employee, ?UserAccount $actor = null): void
     {
+        if ($actor !== null && $employee->user_account_id !== null && $actor->id === $employee->user_account_id) {
+            throw new ConflictHttpException('Anda tidak dapat menghapus data pegawai untuk akun Anda sendiri.');
+        }
+
         if ($employee->managedDepartments()->exists()) {
             throw new ConflictHttpException('Pegawai tidak dapat dihapus karena masih ditunjuk sebagai manajer departemen.');
         }
 
-        $hasOperationalRefs = Task::where('created_by', $employee->id)->exists()
-            || TaskAssignment::where('assigned_by', $employee->id)->exists()
-            || ImprovementAction::where('pic_employee_id', $employee->id)->exists()
-            || ActionUpdate::where('updated_by', $employee->id)->exists();
-
-        if ($hasOperationalRefs) {
-            throw new ConflictHttpException('Pegawai tidak dapat dihapus karena masih memiliki riwayat referensi operasional.');
+        if ($this->hasOperationalHistory($employee)) {
+            throw new ConflictHttpException('Pegawai tidak dapat dihapus karena masih memiliki riwayat referensi atau aktivitas operasional.');
         }
 
         DB::transaction(function () use ($employee) {
@@ -181,9 +201,40 @@ class EmployeeService
             $employee->delete();
 
             if ($userAccount) {
-                $userAccount->tokens()->delete();
                 $userAccount->delete();
             }
         });
+    }
+
+    /**
+     * Check whether an employee is referenced by operational, wellbeing, or audit records.
+     */
+    private function hasOperationalHistory(Employee $employee): bool
+    {
+        $relations = [
+            'createdTasks',
+            'assignedTasks',
+            'taskAssignments',
+            'workLogs',
+            'overtimes',
+            'leaveRequests',
+            'compensations',
+            'surveyResponses',
+            'workplaceIssues',
+            'safetyIncidents',
+            'trainingParticipations',
+            'employeeCompetencies',
+            'workloadRisks',
+            'improvementActions',
+            'actionUpdates',
+        ];
+
+        foreach ($relations as $relation) {
+            if ($employee->{$relation}()->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

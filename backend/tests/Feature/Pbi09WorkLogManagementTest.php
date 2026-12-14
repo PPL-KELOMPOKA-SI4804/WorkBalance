@@ -349,4 +349,60 @@ class Pbi09WorkLogManagementTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_work_log_cannot_be_recorded_or_moved_to_a_future_date(): void
+    {
+        $token = $this->issueJwt($this->employee1);
+        $tomorrow = now()->addDay()->toDateString();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/work-logs', [
+                'work_date' => $tomorrow,
+                'hours_spent' => 2,
+                'activity_description' => 'Mencatat pekerjaan untuk hari esok harus ditolak.',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('status', 'error')
+            ->assertJsonPath('data.errors.work_date.0', 'Tanggal kerja tidak boleh melebihi hari ini.');
+
+        $ownLog = WorkLog::where('employee_id', $this->employee1->employee->id)->firstOrFail();
+
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$ownLog->id}", [
+                'work_date' => $tomorrow,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonStructure(['data' => ['errors' => ['work_date']]]);
+
+        $this->assertNotSame($tomorrow, $ownLog->fresh()->work_date->format('Y-m-d'));
+    }
+
+    public function test_updating_work_log_hours_beyond_24_hours_per_day_is_rejected(): void
+    {
+        $token = $this->issueJwt($this->employee1);
+        $today = now()->toDateString(); // EMP-003 already has 4.0h seeded on today
+
+        $logId = $this->withToken($token)
+            ->postJson('/api/v1/work-logs', [
+                'work_date' => $today,
+                'hours_spent' => 10,
+                'activity_description' => 'Sesi kerja tambahan pada hari yang sama.',
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        // 4h seeded + 21h updated = 25h, must be rejected
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$logId}", ['hours_spent' => 21])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->assertEquals(10.0, (float) WorkLog::findOrFail($logId)->hours_spent);
+
+        // 4h seeded + 20h updated = exactly 24h, still allowed
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$logId}", ['hours_spent' => 20])
+            ->assertOk()
+            ->assertJsonPath('data.hours_spent', '20.00');
+    }
 }

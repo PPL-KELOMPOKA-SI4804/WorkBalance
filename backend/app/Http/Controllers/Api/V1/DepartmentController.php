@@ -3,23 +3,20 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\ListDepartmentsRequest;
 use App\Http\Requests\Api\V1\StoreDepartmentRequest;
 use App\Http\Requests\Api\V1\UpdateDepartmentRequest;
 use App\Models\Department;
 use App\Services\DepartmentService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class DepartmentController extends Controller
 {
     public function __construct(private readonly DepartmentService $departmentService) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(ListDepartmentsRequest $request): JsonResponse
     {
-        $departments = $this->departmentService->list($request->only([
-            'search',
-            'has_manager',
-        ]));
+        $departments = $this->departmentService->list($request->validated());
 
         return $this->successResponse($departments, 'Daftar departemen berhasil diambil.');
     }

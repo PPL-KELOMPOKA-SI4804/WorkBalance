@@ -18,7 +18,7 @@ class UpdateWorkLogRequest extends FormRequest
     {
         return [
             'task_assignment_id' => ['sometimes', 'nullable', 'integer', 'exists:task_assignments,id'],
-            'work_date' => ['sometimes', 'required', 'date', 'date_format:Y-m-d'],
+            'work_date' => ['sometimes', 'required', 'date', 'date_format:Y-m-d', 'before_or_equal:today'],
             'hours_spent' => ['sometimes', 'required', 'numeric', 'min:0.25', 'max:24'],
             'activity_description' => ['sometimes', 'required', 'string', 'min:5', 'max:2000'],
         ];
@@ -35,6 +35,7 @@ class UpdateWorkLogRequest extends FormRequest
             'work_date.required' => 'Tanggal kerja tidak boleh kosong.',
             'work_date.date' => 'Format tanggal kerja tidak valid.',
             'work_date.date_format' => 'Tanggal kerja harus berformat YYYY-MM-DD.',
+            'work_date.before_or_equal' => 'Tanggal kerja tidak boleh melebihi hari ini.',
             'hours_spent.required' => 'Durasi jam kerja aktual tidak boleh kosong.',
             'hours_spent.numeric' => 'Durasi jam kerja aktual harus berupa angka.',
             'hours_spent.min' => 'Durasi jam kerja aktual minimal 0.25 jam (15 menit).',

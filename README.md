@@ -32,7 +32,6 @@ Proyek ini dikerjakan oleh Kelompok A-A untuk mata kuliah PPL (SI4804).
 - [Product backlog](#product-backlog)
 - [Endpoint API](#endpoint-api)
 - [Tim](#tim)
-- [Desain dan dokumen](#desain-dan-dokumen)
 - [Referensi](#referensi)
 
 ## Latar belakang
@@ -162,11 +161,9 @@ ERD terdiri atas 24 entitas dalam lima kelompok.
 
 Prasyarat: PHP dan Composer, Node.js dan npm, MySQL, Git.
 
-<!-- Sesuaikan nama folder dengan struktur repo yang sebenarnya. -->
-
 ```bash
 git clone <url-repo>
-cd workbalance
+cd WorkBalance
 
 # backend
 cd backend
@@ -174,19 +171,26 @@ composer install
 cp .env.example .env
 php artisan key:generate
 # isi koneksi MySQL di .env (variabel DB_*)
+# APP_TIMEZONE bawaan Asia/Jakarta agar "hari ini" sesuai WIB
 php artisan migrate --seed
 php artisan serve
 
-# frontend (terminal lain)
-cd frontend
+# frontend (terminal lain, dari root repo)
+cd ../frontend
 npm install
 npm run dev
 ```
 
-Menjalankan pengujian backend:
+Menjalankan pengujian backend (dari folder `backend`, memakai SQLite in-memory sehingga tidak menyentuh database MySQL):
 
 ```bash
 php artisan test
+```
+
+Memeriksa build frontend (dari folder `frontend`):
+
+```bash
+npm run build
 ```
 
 ## Product backlog
@@ -256,6 +260,34 @@ Semua endpoint berada di bawah `/api/v1`. Resource pengelolaan data memakai `POS
 | PBI-17 | `/analytics/decent-work-score` | POST (hitung), GET                          |
 | PBI-18 | `/recommendations`             | GET                                         |
 
+### Aturan bisnis tugas, penugasan, dan work log
+
+Aturan berikut ditegakkan di service backend dan dicakup oleh pengujian `Pbi03`, `Pbi04`, dan `Pbi09`.
+
+**Tugas (`/tasks`, PBI-03)**
+
+- Estimasi waktu 0,5 sampai 500 jam; prioritas `low`, `medium`, `high`, atau `critical`.
+- Tugas tidak dapat dihapus bila sudah punya penugasan berstatus `in_progress`/`completed` atau riwayat work log.
+- Filter `due_filter=overdue` menampilkan tugas aktif yang lewat tenggat; `due_filter=due_soon` menampilkan tugas aktif dengan tenggat dalam 7 hari.
+
+**Penugasan (`/task-assignments`, PBI-04)**
+
+- Hanya pegawai berstatus aktif yang dapat ditugaskan, dan tugas berstatus `cancelled` tidak dapat ditugaskan.
+- Satu tugas hanya dapat ditugaskan sekali ke pegawai yang sama.
+- Tenggat penugasan tidak boleh lebih awal dari tanggal penugasan (tenggat pada hari yang sama diperbolehkan).
+- Pegawai atau tugas pada penugasan tidak dapat diganti setelah ada work log, agar jam yang tercatat tetap milik pegawai yang mengerjakannya.
+- Penugasan yang sudah selesai atau punya work log tidak dapat dihapus.
+- Pegawai hanya dapat melihat penugasan miliknya sendiri.
+
+**Work log (`/work-logs`, PBI-09)**
+
+- Durasi per catatan 0,25 sampai 24 jam, dan total per pegawai per tanggal tidak boleh melebihi 24 jam.
+- Tanggal kerja tidak boleh melebihi hari ini.
+- Pegawai hanya dapat mencatat pada penugasan miliknya, dan tidak pada tugas berstatus `cancelled`.
+- Work log pertama pada penugasan `assigned` mengubah penugasan menjadi `in_progress`, dan tugas `open` menjadi `in_progress`.
+- Batas jam harian untuk penanda lembur mengikuti `employment_types.work_days_per_week`: 5 hari kerja berarti 8 jam per hari, 6 hari kerja berarti 7 jam per hari.
+- Pegawai dan admin dapat menambah atau mengubah work log; manajer hanya dapat melihat.
+
 ## Tim
 
 | Nama                         | Peran                                                                    | PBI                    |
@@ -268,13 +300,6 @@ Semua endpoint berada di bawah `/api/v1`. Resource pengelolaan data memakai `POS
 | Sabila Martasyah             | Full Stack Developer, fitur pelatihan dan kompetensi                     | PBI-05, PBI-06, PBI-13 |
 
 Setiap anggota mengerjakan modulnya dari frontend sampai database, lalu bersama-sama mengintegrasikan dan menguji sistem.
-
-## Desain dan dokumen
-
-- [Mockup di Figma](https://www.figma.com/design/15batg8EFT8DnA1zxrknv5/Untitled?node-id=0-1&t=cratz4PWHM0JLZpI-1)
-- [Prototype di Figma](https://www.figma.com/proto/15batg8EFT8DnA1zxrknv5/Untitled?node-id=1-2&p=f&t=iM0QWS7w0QdB36yM-1&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1)
-
-Proposal pengembangan produk (8 Oktober 2026) memuat use case description, arsitektur ArchiMate, dan ERD secara lengkap.
 
 ## Referensi
 

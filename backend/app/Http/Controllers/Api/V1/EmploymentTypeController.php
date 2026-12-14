@@ -30,7 +30,7 @@ class EmploymentTypeController extends Controller
     public function show(EmploymentType $employmentType): JsonResponse
     {
         return $this->successResponse(
-            $employmentType->loadCount('employees'),
+            $this->employmentTypeService->find($employmentType),
             'Detail jenis kepegawaian berhasil diambil.'
         );
     }
