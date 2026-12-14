@@ -51,7 +51,6 @@ import {
   FormSheet,
   HeroBentoCard,
   IssueKeyChip,
-  PageHeader,
   StatusBadge,
   WorkHoursBarChart,
 } from '@/components/workbalance';
@@ -455,30 +454,29 @@ export default function EmployeeDashboardPage() {
     : [];
 
   return (
-    <AppShell title="Beranda" breadcrumb="Ruang Kerja" hidePageHeader>
+    <AppShell
+      title="Beranda"
+      pageTitle={`Halo, ${firstName}`}
+      breadcrumb="Ruang Kerja"
+      headerExtra={<StatusBadge status="active" />}
+      description={`${employee?.position?.title || 'Pegawai'} · ${employee?.department?.name || '-'}`}
+      actions={
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <IssueKeyChip code={employee?.employee_code} icon={Building2} />
+          <div className="inline-flex items-center gap-1.5">
+            <Briefcase aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            <span>{employee?.employment_type?.name || 'Tetap'}</span>
+          </div>
+          <div className="inline-flex items-center gap-1.5 tabular-nums">
+            <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            <span>
+              {workDaysPerWeek} hari · {normalWeeklyHours}j/minggu
+            </span>
+          </div>
+        </div>
+      }
+    >
       <div className="flex flex-col gap-6">
-        {/* Top Greeting & Compact Employee Identity Meta (Atlassian PageHeader) */}
-        <PageHeader
-          breadcrumbs={['WorkBalance', 'Ruang Kerja']}
-          title={`Halo, ${firstName}`}
-          badge={<StatusBadge status="active" />}
-          description={`${employee?.position?.title || 'Pegawai'} · ${employee?.department?.name || '-'}`}
-          actions={
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-              <IssueKeyChip code={employee?.employee_code} icon={Building2} />
-              <div className="inline-flex items-center gap-1.5">
-                <Briefcase aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                <span>{employee?.employment_type?.name || 'Tetap'}</span>
-              </div>
-              <div className="inline-flex items-center gap-1.5 tabular-nums">
-                <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                <span>
-                  {workDaysPerWeek} hari · {normalWeeklyHours}j/minggu
-                </span>
-              </div>
-            </div>
-          }
-        />
 
         {/* Error State */}
         {errorMsg && (
