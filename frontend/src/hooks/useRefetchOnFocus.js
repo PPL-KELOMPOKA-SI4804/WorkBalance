@@ -1,19 +1,37 @@
 import { useEffect, useRef } from 'react';
+import {
+  getLastWorkspaceMutationAt,
+  useKeepAliveRoute,
+} from '@/context/WorkspaceShellContext';
 
 /**
- * Silently triggers a refetch callback when the browser tab regains focus,
- * throttled to avoid redundant API requests.
+ * Silently triggers a refetch callback when the browser tab regains focus
+ * or when a kept-alive route becomes active again after becoming stale or
+ * after another page mutates shared workspace data.
  */
-export function useRefetchOnFocus(callback, { minIntervalMs = 60000, enabled = true } = {}) {
+export function useRefetchOnFocus(
+  callback,
+  {
+    minIntervalMs = 60000,
+    staleOnReactivateMs = 30000,
+    enabled = true,
+    refetchOnReactivate = true,
+    scope = 'all',
+  } = {}
+) {
+  const { isActive, activationCount } = useKeepAliveRoute();
   const callbackRef = useRef(callback);
   const lastRunRef = useRef(Date.now());
+  const prevActivationCountRef = useRef(activationCount);
 
   useEffect(() => {
     callbackRef.current = callback;
   }, [callback]);
 
   useEffect(() => {
-    if (!enabled || typeof window === 'undefined') return undefined;
+    if (!enabled || !isActive || typeof window === 'undefined') {
+      return undefined;
+    }
 
     const triggerIfStale = () => {
       if (document.visibilityState && document.visibilityState !== 'visible') {
@@ -40,5 +58,37 @@ export function useRefetchOnFocus(callback, { minIntervalMs = 60000, enabled = t
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', triggerIfStale);
     };
-  }, [enabled, minIntervalMs]);
+  }, [enabled, isActive, minIntervalMs]);
+
+  useEffect(() => {
+    if (!isActive || activationCount <= 1) {
+      prevActivationCountRef.current = activationCount;
+      return;
+    }
+
+    if (prevActivationCountRef.current === activationCount) {
+      return;
+    }
+    prevActivationCountRef.current = activationCount;
+
+    if (!enabled || !refetchOnReactivate) {
+      return;
+    }
+
+    const now = Date.now();
+    const isTimeStale = now - lastRunRef.current >= staleOnReactivateMs;
+    const hasRecentMutation = getLastWorkspaceMutationAt(scope) > lastRunRef.current;
+
+    if (isTimeStale || hasRecentMutation) {
+      lastRunRef.current = now;
+      callbackRef.current?.();
+    }
+  }, [
+    isActive,
+    activationCount,
+    enabled,
+    refetchOnReactivate,
+    staleOnReactivateMs,
+    scope,
+  ]);
 }
