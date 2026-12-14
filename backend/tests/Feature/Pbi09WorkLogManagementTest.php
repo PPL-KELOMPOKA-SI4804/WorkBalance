@@ -405,4 +405,70 @@ class Pbi09WorkLogManagementTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.hours_spent', '20.00');
     }
+
+    public function test_work_log_cannot_be_dated_before_the_assignment_date(): void
+    {
+        $token = $this->issueJwt($this->employee1);
+        $emp3 = $this->employee1->employee;
+
+        $assignment = TaskAssignment::where('employee_id', $emp3->id)
+            ->where('status', 'assigned')
+            ->firstOrFail();
+        $assignment->update(['assigned_at' => now()->subDays(3)->setTime(14, 0)]);
+
+        $beforeAssignment = now()->subDays(4)->toDateString();
+        $assignmentDay = now()->subDays(3)->toDateString();
+
+        // Dated one day before the assignment: rejected, assignment stays 'assigned'
+        $this->withToken($token)
+            ->postJson('/api/v1/work-logs', [
+                'task_assignment_id' => $assignment->id,
+                'work_date' => $beforeAssignment,
+                'hours_spent' => 2,
+                'activity_description' => 'Pekerjaan sebelum tugas diberikan harus ditolak.',
+            ])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->assertDatabaseMissing('work_logs', [
+            'task_assignment_id' => $assignment->id,
+            'work_date' => $beforeAssignment,
+        ]);
+        $this->assertSame('assigned', $assignment->fresh()->status);
+
+        // Same day as the assignment (even though assigned_at is 14:00): allowed
+        $logId = $this->withToken($token)
+            ->postJson('/api/v1/work-logs', [
+                'task_assignment_id' => $assignment->id,
+                'work_date' => $assignmentDay,
+                'hours_spent' => 2,
+                'activity_description' => 'Mulai mengerjakan tugas di hari penugasan.',
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        // Moving the log to before the assignment date: rejected
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$logId}", ['work_date' => $beforeAssignment])
+            ->assertConflict()
+            ->assertJsonPath('status', 'error');
+
+        $this->assertSame($assignmentDay, WorkLog::findOrFail($logId)->work_date->format('Y-m-d'));
+
+        // Linking an older unlinked log to the assignment: rejected
+        $olderLogId = $this->withToken($token)
+            ->postJson('/api/v1/work-logs', [
+                'work_date' => $beforeAssignment,
+                'hours_spent' => 1,
+                'activity_description' => 'Catatan umum tanpa penugasan.',
+            ])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->withToken($token)
+            ->putJson("/api/v1/work-logs/{$olderLogId}", ['task_assignment_id' => $assignment->id])
+            ->assertConflict();
+
+        $this->assertNull(WorkLog::findOrFail($olderLogId)->task_assignment_id);
+    }
 }

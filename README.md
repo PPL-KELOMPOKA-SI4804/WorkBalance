@@ -284,6 +284,7 @@ Aturan berikut ditegakkan di service backend dan dicakup oleh pengujian `Pbi03`,
 
 - Durasi per catatan 0,25 sampai 24 jam, dan total per pegawai per tanggal tidak boleh melebihi 24 jam.
 - Tanggal kerja tidak boleh melebihi hari ini.
+- Tanggal kerja pada work log yang terhubung ke penugasan tidak boleh lebih awal dari tanggal penugasan (hari yang sama diperbolehkan).
 - Pegawai hanya dapat mencatat pada penugasan miliknya, dan tidak pada tugas berstatus `cancelled`.
 - Work log pertama pada penugasan `assigned` mengubah penugasan menjadi `in_progress`, dan tugas `open` menjadi `in_progress`.
 - Batas jam harian untuk penanda lembur mengikuti `employment_types.work_days_per_week`: 5 hari kerja berarti 8 jam per hari, 6 hari kerja berarti 7 jam per hari.
