@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import {
   daysUntilDate,
@@ -51,7 +52,6 @@ import {
   FormSheet,
   HeroBentoCard,
   IssueKeyChip,
-  PageHeader,
   StatusBadge,
   WorkHoursBarChart,
 } from '@/components/workbalance';
@@ -153,9 +153,12 @@ export default function EmployeeDashboardPage() {
     activity_description: '',
   });
 
-  const loadWorkspace = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadWorkspace = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const [logsRes, assignRes, riskRes, trainingRes, surveyRes] = await Promise.allSettled([
@@ -168,9 +171,11 @@ export default function EmployeeDashboardPage() {
 
       const allFailed = [logsRes, assignRes, riskRes].every((r) => r.status === 'rejected');
       if (allFailed) {
-        setErrorMsg(
-          extractApiError(logsRes.reason, 'Gagal memuat ringkasan ruang kerja pegawai.').message
-        );
+        if (!silent) {
+          setErrorMsg(
+            extractApiError(logsRes.reason, 'Gagal memuat ringkasan ruang kerja pegawai.').message
+          );
+        }
         return;
       }
 
@@ -206,7 +211,9 @@ export default function EmployeeDashboardPage() {
         setPendingSurveysCount(pending);
       }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -214,7 +221,7 @@ export default function EmployeeDashboardPage() {
     loadWorkspace();
   }, [loadWorkspace]);
 
-  useRefetchOnFocus(loadWorkspace);
+  useRefetchOnFocus(() => loadWorkspace({ silent: true }));
 
   const activeAssignments = useMemo(
     () => assignments.filter((a) => a.status !== 'completed' && a.status !== 'cancelled'),
@@ -336,7 +343,8 @@ export default function EmployeeDashboardPage() {
       });
       toast.success('Log kerja tersimpan.');
       setLogSheetOpen(false);
-      await loadWorkspace();
+      markWorkspaceMutated('work-logs');
+      await loadWorkspace({ silent: true });
     } catch (err) {
       setLogFormError(
         extractApiError(err, 'Gagal menyimpan log kerja. Periksa isian Anda.').message
@@ -455,30 +463,29 @@ export default function EmployeeDashboardPage() {
     : [];
 
   return (
-    <AppShell title="Beranda" breadcrumb="Ruang Kerja" hidePageHeader>
+    <AppShell
+      title="Beranda"
+      pageTitle={`Halo, ${firstName}`}
+      breadcrumb="Ruang Kerja"
+      headerExtra={<StatusBadge status="active" />}
+      description={`${employee?.position?.title || 'Pegawai'} · ${employee?.department?.name || '-'}`}
+      actions={
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <IssueKeyChip code={employee?.employee_code} icon={Building2} />
+          <div className="inline-flex items-center gap-1.5">
+            <Briefcase aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            <span>{employee?.employment_type?.name || 'Tetap'}</span>
+          </div>
+          <div className="inline-flex items-center gap-1.5 tabular-nums">
+            <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+            <span>
+              {workDaysPerWeek} hari · {normalWeeklyHours}j/minggu
+            </span>
+          </div>
+        </div>
+      }
+    >
       <div className="flex flex-col gap-6">
-        {/* Top Greeting & Compact Employee Identity Meta (Atlassian PageHeader) */}
-        <PageHeader
-          breadcrumbs={['WorkBalance', 'Ruang Kerja']}
-          title={`Halo, ${firstName}`}
-          badge={<StatusBadge status="active" />}
-          description={`${employee?.position?.title || 'Pegawai'} · ${employee?.department?.name || '-'}`}
-          actions={
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-              <IssueKeyChip code={employee?.employee_code} icon={Building2} />
-              <div className="inline-flex items-center gap-1.5">
-                <Briefcase aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                <span>{employee?.employment_type?.name || 'Tetap'}</span>
-              </div>
-              <div className="inline-flex items-center gap-1.5 tabular-nums">
-                <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                <span>
-                  {workDaysPerWeek} hari · {normalWeeklyHours}j/minggu
-                </span>
-              </div>
-            </div>
-          }
-        />
 
         {/* Error State */}
         {errorMsg && (

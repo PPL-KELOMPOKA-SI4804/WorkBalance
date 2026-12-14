@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -131,9 +132,12 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
   const [deletingParticipation, setDeletingParticipation] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const [partRes, trainingsRes, empRes, deptRes] = await Promise.all([
@@ -166,11 +170,15 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
         setDepartments(deptRes || []);
       }
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat data keikutsertaan pelatihan.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat data keikutsertaan pelatihan.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, statusFilter, trainingFilter, departmentFilter, readOnly]);
 
@@ -178,7 +186,7 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || statusFilter || trainingFilter || departmentFilter),
@@ -298,7 +306,8 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
         );
       }
       setFormSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('training-participations');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(
         extractApiError(err, 'Gagal menyimpan data keikutsertaan pelatihan.').message
@@ -319,7 +328,8 @@ export default function TrainingParticipationsPage({ readOnly = false }) {
       );
       toast.success(res.message || 'Data keikutsertaan pelatihan berhasil dihapus.');
       setDeletingParticipation(null);
-      await loadAllData();
+      markWorkspaceMutated('training-participations');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(
         extractApiError(err, 'Data keikutsertaan pelatihan tidak dapat dihapus.').message

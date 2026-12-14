@@ -9,6 +9,7 @@ export function PageHeader({
   description,
   actions,
   filters,
+  tabs,
   headingAs = 'h1',
   className,
 }) {
@@ -90,6 +91,8 @@ export function PageHeader({
           {filters}
         </div>
       )}
+
+      {tabs && <div className="pt-1">{tabs}</div>}
     </div>
   );
 }

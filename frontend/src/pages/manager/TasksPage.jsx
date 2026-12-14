@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { daysUntilDate, formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -172,9 +173,11 @@ export default function TasksPage({ readOnly = false }) {
   const [deletingTask, setDeletingTask] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const [tasksRes, deptsRes] = await Promise.all([
@@ -215,9 +218,13 @@ export default function TasksPage({ readOnly = false }) {
       }
       setHasLoadedOnce(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data tugas organisasi.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data tugas organisasi.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, statusFilter, priorityFilter, departmentFilter, dueFilter, readOnly]);
 
@@ -225,7 +232,7 @@ export default function TasksPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }), { scope: 'tasks' });
 
   const hasActiveFilters = useMemo(
     () =>
@@ -328,7 +335,8 @@ export default function TasksPage({ readOnly = false }) {
         toast.success(res.message || 'Tugas baru berhasil ditambahkan.');
       }
       setFormSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('tasks');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(extractApiError(err, 'Gagal menyimpan data tugas.').message);
     } finally {
@@ -345,7 +353,8 @@ export default function TasksPage({ readOnly = false }) {
       const res = await taskService.deleteTask(deletingTask.id);
       toast.success(res.message || 'Tugas berhasil dihapus.');
       setDeletingTask(null);
-      await loadAllData();
+      markWorkspaceMutated('tasks');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Tugas tidak dapat dihapus.').message);
       setDeletingTask(null);
@@ -357,12 +366,32 @@ export default function TasksPage({ readOnly = false }) {
   const handleMoveTaskStatus = useCallback(
     async (task, nextStatus) => {
       if (readOnly || !task || task.status === nextStatus) return;
+
+      const previousStatus = task.status;
       setMovingTaskId(task.id);
+      setTasks((prev) =>
+        prev.map((item) =>
+          item.id === task.id ? { ...item, status: nextStatus } : item
+        )
+      );
+      setSelectedTask((prev) =>
+        prev?.id === task.id ? { ...prev, status: nextStatus } : prev
+      );
+
       try {
         const res = await taskService.updateTask(task.id, { status: nextStatus });
+        markWorkspaceMutated('tasks');
         toast.success(res.message || 'Status tugas berhasil diperbarui.');
-        await loadAllData();
+        await loadAllData({ silent: true });
       } catch (err) {
+        setTasks((prev) =>
+          prev.map((item) =>
+            item.id === task.id ? { ...item, status: previousStatus } : item
+          )
+        );
+        setSelectedTask((prev) =>
+          prev?.id === task.id ? { ...prev, status: previousStatus } : prev
+        );
         toast.error(extractApiError(err, 'Gagal memperbarui status tugas.').message);
       } finally {
         setMovingTaskId(null);

@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
-  BookOpen,
   Calendar,
   Edit3,
   Plus,
   RotateCcw,
-  Target,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated, useRouteIsActive } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -36,7 +36,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {
   ConfirmDialog,
@@ -130,8 +129,25 @@ export default function CompetenciesPage({ readOnly = false }) {
   const { user } = useAuth();
   const prefersReducedMotion = useReducedMotion();
   const isEmployeeMode = readOnly || user?.role === 'employee';
+  const [searchParams] = useSearchParams();
+  const isRouteActive = useRouteIsActive();
 
-  const [activeTab, setActiveTab] = useState('assessments');
+  const [activeTab, setActiveTab] = useState(() =>
+    !isEmployeeMode && searchParams.get('tab') === 'catalog'
+      ? 'catalog'
+      : 'assessments'
+  );
+
+  useEffect(() => {
+    if (isEmployeeMode) {
+      setActiveTab('assessments');
+      return;
+    }
+    if (!isRouteActive) return;
+    setActiveTab(
+      searchParams.get('tab') === 'catalog' ? 'catalog' : 'assessments'
+    );
+  }, [isEmployeeMode, isRouteActive, searchParams]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -197,9 +213,12 @@ export default function CompetenciesPage({ readOnly = false }) {
   const [deletingCatalog, setDeletingCatalog] = useState(null);
   const [deleteCatalogLoading, setDeleteCatalogLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     const hasCatalogFilters = Boolean(catalogSearch.trim() || catalogCategoryFilter);
 
@@ -259,11 +278,15 @@ export default function CompetenciesPage({ readOnly = false }) {
         setDepartments(deptRes || []);
       }
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat data kompetensi dan kesenjangan pegawai.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat data kompetensi dan kesenjangan pegawai.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [
     search,
@@ -280,7 +303,7 @@ export default function CompetenciesPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasAssessmentFilters = useMemo(
     () =>
@@ -414,7 +437,8 @@ export default function CompetenciesPage({ readOnly = false }) {
         toast.success(res.message || 'Penilaian kompetensi pegawai berhasil disimpan.');
       }
       setAssessmentSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       setAssessmentFormError(
         extractApiError(err, 'Gagal menyimpan penilaian kompetensi pegawai.').message
@@ -437,7 +461,8 @@ export default function CompetenciesPage({ readOnly = false }) {
         setDetailSheetOpen(false);
         setSelectedAssessment(null);
       }
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(
         extractApiError(err, 'Catatan kompetensi pegawai tidak dapat dihapus.').message
@@ -498,7 +523,8 @@ export default function CompetenciesPage({ readOnly = false }) {
         toast.success(res.message || 'Kompetensi baru berhasil ditambahkan.');
       }
       setCatalogSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       setCatalogFormError(
         extractApiError(err, 'Gagal menyimpan data katalog kompetensi.').message
@@ -516,7 +542,8 @@ export default function CompetenciesPage({ readOnly = false }) {
       const res = await competencyService.deleteCompetency(deletingCatalog.id);
       toast.success(res.message || 'Data kompetensi berhasil dihapus.');
       setDeletingCatalog(null);
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Kompetensi tidak dapat dihapus.').message);
       setDeletingCatalog(null);
@@ -1048,7 +1075,13 @@ export default function CompetenciesPage({ readOnly = false }) {
 
   return (
     <AppShell
-      title={isEmployeeMode ? 'Kompetensi Saya' : 'Kompetensi & Kesenjangan'}
+      title={
+        isEmployeeMode
+          ? 'Kompetensi Saya'
+          : activeTab === 'catalog'
+            ? 'Katalog Kompetensi'
+            : 'Kompetensi & Kesenjangan'
+      }
       breadcrumb="Kesejahteraan"
     >
       <div className="flex flex-col gap-6">
@@ -1098,125 +1131,108 @@ export default function CompetenciesPage({ readOnly = false }) {
         )}
 
         {/* Row 2: Tabbed Assessment & Catalog View (Admin/Manager) or Direct Assessment View (Employee) */}
-        {isEmployeeMode ? (
+        {isEmployeeMode || activeTab === 'assessments' ? (
           assessmentsPanel
         ) : (
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-5">
-            <TabsList>
-              <TabsTrigger value="assessments" className="gap-1.5">
-                <Target className="size-4" />
-                <span>Penilaian Pegawai</span>
-              </TabsTrigger>
-              <TabsTrigger value="catalog" className="gap-1.5">
-                <BookOpen className="size-4" />
-                <span>Katalog Kompetensi</span>
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="assessments">{assessmentsPanel}</TabsContent>
-
-            <TabsContent value="catalog">
-              <DataTable
-                title="Katalog Master Kompetensi"
-                countLabel="kompetensi"
-                columns={catalogColumns}
-                data={competencies}
-                loading={loading}
-                error={errorMsg}
-                onRetry={loadAllData}
-                searchable
-                searchValue={catalogSearch}
-                onSearchChange={setCatalogSearch}
-                searchPlaceholder="Cari nama, kategori, atau deskripsi kompetensi..."
-                pageSize={10}
-                emptyTitle={
-                  hasCatalogFilters
-                    ? 'Tidak ada kompetensi sesuai filter'
-                    : 'Belum ada katalog kompetensi'
-                }
-                emptyDescription={
-                  hasCatalogFilters
-                    ? 'Ubah kata kunci pencarian atau pilih kategori lain.'
-                    : 'Tambahkan daftar kompetensi standar organisasi sebagai acuan penilaian.'
-                }
-                emptyAction={
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {hasCatalogFilters && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={resetCatalogFilters}
-                      >
-                        <RotateCcw className="size-4" data-icon="inline-start" />
-                        Reset Filter
-                      </Button>
-                    )}
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={openCreateCatalogSheet}
-                    >
-                      <Plus className="size-4" data-icon="inline-start" />
-                      Tambah Kompetensi
-                    </Button>
-                  </div>
-                }
-                filterSlot={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      name="catalog_filter_category"
-                      value={catalogCategoryFilter || ALL_VALUE}
-                      onValueChange={(val) =>
-                        setCatalogCategoryFilter(val === ALL_VALUE ? '' : val)
-                      }
-                    >
-                      <SelectTrigger
-                        id="catalog-filter-category"
-                        size="sm"
-                        aria-label="Filter Kategori Katalog"
-                        className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
-                      >
-                        <SelectValue placeholder="Semua Kategori" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value={ALL_VALUE}>Semua Kategori</SelectItem>
-                          {categories.map((cat) => (
-                            <SelectItem key={cat} value={cat}>
-                              {cat}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-
-                    {hasCatalogFilters && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 rounded-[6px] text-xs"
-                        onClick={resetCatalogFilters}
-                      >
-                        <RotateCcw className="size-4" data-icon="inline-start" />
-                        Reset
-                      </Button>
-                    )}
-                  </div>
-                }
-                actionsSlot={
+          <DataTable
+            title="Katalog Master Kompetensi"
+            countLabel="kompetensi"
+            columns={catalogColumns}
+            data={competencies}
+            loading={loading}
+            error={errorMsg}
+            onRetry={loadAllData}
+            searchable
+            searchValue={catalogSearch}
+            onSearchChange={setCatalogSearch}
+            searchPlaceholder="Cari nama, kategori, atau deskripsi kompetensi..."
+            pageSize={10}
+            emptyTitle={
+              hasCatalogFilters
+                ? 'Tidak ada kompetensi sesuai filter'
+                : 'Belum ada katalog kompetensi'
+            }
+            emptyDescription={
+              hasCatalogFilters
+                ? 'Ubah kata kunci pencarian atau pilih kategori lain.'
+                : 'Tambahkan daftar kompetensi standar organisasi sebagai acuan penilaian.'
+            }
+            emptyAction={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {hasCatalogFilters && (
                   <Button
-                    variant="default"
+                    variant="outline"
+                    size="sm"
+                    onClick={resetCatalogFilters}
+                  >
+                    <RotateCcw className="size-4" data-icon="inline-start" />
+                    Reset Filter
+                  </Button>
+                )}
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={openCreateCatalogSheet}
+                >
+                  <Plus className="size-4" data-icon="inline-start" />
+                  Tambah Kompetensi
+                </Button>
+              </div>
+            }
+            filterSlot={
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  name="catalog_filter_category"
+                  value={catalogCategoryFilter || ALL_VALUE}
+                  onValueChange={(val) =>
+                    setCatalogCategoryFilter(val === ALL_VALUE ? '' : val)
+                  }
+                >
+                  <SelectTrigger
+                    id="catalog-filter-category"
+                    size="sm"
+                    aria-label="Filter Kategori Katalog"
+                    className="h-8 w-44 rounded-[6px] text-xs data-[size=default]:h-8"
+                  >
+                    <SelectValue placeholder="Semua Kategori" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value={ALL_VALUE}>Semua Kategori</SelectItem>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+
+                {hasCatalogFilters && (
+                  <Button
+                    variant="ghost"
                     size="sm"
                     className="h-8 rounded-[6px] text-xs"
-                    onClick={openCreateCatalogSheet}
+                    onClick={resetCatalogFilters}
                   >
-                    <Plus className="size-4" data-icon="inline-start" />
-                    Tambah Kompetensi
+                    <RotateCcw className="size-4" data-icon="inline-start" />
+                    Reset
                   </Button>
-                }
-              />
-            </TabsContent>
-          </Tabs>
+                )}
+              </div>
+            }
+            actionsSlot={
+              <Button
+                variant="default"
+                size="sm"
+                className="h-8 rounded-[6px] text-xs"
+                onClick={openCreateCatalogSheet}
+              >
+                <Plus className="size-4" data-icon="inline-start" />
+                Tambah Kompetensi
+              </Button>
+            }
+          />
         )}
       </div>
 

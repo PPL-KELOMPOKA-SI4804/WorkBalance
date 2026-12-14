@@ -53,7 +53,6 @@ import {
   HeroBentoCard,
   IssueKeyChip,
   MonthPicker,
-  PageHeader,
   PerformanceLineChart,
   StatusBadge,
   TruncatedText,
@@ -105,9 +104,12 @@ export default function ManagerDashboardPage() {
   // Slide-over detail sheet for single employee 4 sub-indicators
   const [selectedEmployee, setSelectedEmployee] = useState(null);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadDashboard = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await managerDashboardService.getDashboardSummary({
@@ -117,14 +119,18 @@ export default function ManagerDashboardPage() {
       });
       setDashboard(data);
     } catch (err) {
-      setErrorMsg(
-        extractApiError(
-          err,
-          'Gagal memuat ringkasan kondisi kerja tim.'
-        ).message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(
+            err,
+            'Gagal memuat ringkasan kondisi kerja tim.'
+          ).message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [departmentFilter, periodMonth, search]);
 
@@ -132,7 +138,7 @@ export default function ManagerDashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
-  useRefetchOnFocus(loadDashboard);
+  useRefetchOnFocus(() => loadDashboard({ silent: true }));
 
   const departments = dashboard?.departments || [];
   const kpi = dashboard?.kpi_summary || {};
@@ -371,80 +377,79 @@ export default function ManagerDashboardPage() {
   );
 
   return (
-    <AppShell title="Kondisi Kerja Tim" breadcrumb="Analitik" hidePageHeader>
-      <div className="flex flex-col gap-6">
-        {/* Top Greeting & Compact Jira Filter Row */}
-        <PageHeader
-          breadcrumbs={['WorkBalance', 'Analitik']}
-          title={`Halo, ${greetingName}`}
-          badge={
-            <span className="inline-flex h-6 items-center gap-1.5 rounded-[4px] border border-border bg-[var(--ds-surface-raised)] px-2 text-xs font-medium text-muted-foreground tabular-nums">
-              <Clock className="size-3.5 text-[var(--ds-icon-brand)]" aria-hidden="true" />
-              <span>
-                {formatDate(activeFiltersMeta.week_start)} s.d.{' '}
-                {formatDate(activeFiltersMeta.week_end)}
-              </span>
-            </span>
-          }
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                value={departmentFilter || ALL_VALUE}
-                onValueChange={(val) => setDepartmentFilter(val === ALL_VALUE ? '' : val)}
+    <AppShell
+      title="Kondisi Kerja Tim"
+      pageTitle={`Halo, ${greetingName}`}
+      breadcrumb="Analitik"
+      headerExtra={
+        <span className="inline-flex h-6 items-center gap-1.5 rounded-[4px] border border-border bg-[var(--ds-surface-raised)] px-2 text-xs font-medium text-muted-foreground tabular-nums">
+          <Clock className="size-3.5 text-[var(--ds-icon-brand)]" aria-hidden="true" />
+          <span>
+            {formatDate(activeFiltersMeta.week_start)} s.d.{' '}
+            {formatDate(activeFiltersMeta.week_end)}
+          </span>
+        </span>
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={departmentFilter || ALL_VALUE}
+            onValueChange={(val) => setDepartmentFilter(val === ALL_VALUE ? '' : val)}
+          >
+            <SelectTrigger
+              id="mgr-dept-filter"
+              size="sm"
+              className="h-8 w-48 rounded-[6px] text-xs"
+            >
+              <SelectValue placeholder="Semua Departemen" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value={ALL_VALUE}>Semua Departemen</SelectItem>
+                {departments.map((dept) => (
+                  <SelectItem key={dept.id} value={String(dept.id)}>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {dept.code}
+                      </span>
+                      <span>{dept.name}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+
+          <MonthPicker
+            id="mgr-period-month"
+            size="sm"
+            value={periodMonth || activeFiltersMeta.period_month || ''}
+            onChange={setPeriodMonth}
+            clearable={Boolean(periodMonth)}
+            placeholder="Pilih bulan"
+            ariaLabel="Filter periode bulan"
+            className="w-44"
+          />
+
+          <AnimatePresence initial={false}>
+            {hasActiveFilters && (
+              <motion.div
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.14 }}
               >
-                <SelectTrigger
-                  id="mgr-dept-filter"
-                  size="sm"
-                  className="h-8 w-48 rounded-[6px] text-xs"
-                >
-                  <SelectValue placeholder="Semua Departemen" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={ALL_VALUE}>Semua Departemen</SelectItem>
-                    {departments.map((dept) => (
-                      <SelectItem key={dept.id} value={String(dept.id)}>
-                        <span className="inline-flex items-center gap-2">
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {dept.code}
-                          </span>
-                          <span>{dept.name}</span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-
-              <MonthPicker
-                id="mgr-period-month"
-                size="sm"
-                value={periodMonth || activeFiltersMeta.period_month || ''}
-                onChange={setPeriodMonth}
-                clearable={Boolean(periodMonth)}
-                placeholder="Pilih bulan"
-                ariaLabel="Filter periode bulan"
-                className="w-44"
-              />
-
-              <AnimatePresence initial={false}>
-                {hasActiveFilters && (
-                  <motion.div
-                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                    transition={{ duration: 0.14 }}
-                  >
-                    <Button variant="ghost" size="sm" onClick={resetFilters}>
-                      <RotateCcw data-icon="inline-start" />
-                      Reset
-                    </Button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          }
-        />
+                <Button variant="ghost" size="sm" onClick={resetFilters}>
+                  <RotateCcw data-icon="inline-start" />
+                  Reset
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-6">
 
         {/* Error State */}
         {errorMsg && (

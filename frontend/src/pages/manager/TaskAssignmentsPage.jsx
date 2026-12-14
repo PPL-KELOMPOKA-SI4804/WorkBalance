@@ -19,6 +19,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { daysUntilDate, formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -174,9 +175,11 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
   const [deletingAssignment, setDeletingAssignment] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const [assignRes, tasksRes, empRes, deptRes] = await Promise.all([
@@ -225,9 +228,13 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
       }
       setHasLoadedOnce(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data penugasan pekerjaan.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data penugasan pekerjaan.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, statusFilter, employeeFilter, departmentFilter, deadlineFilter, readOnly]);
 
@@ -235,7 +242,9 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }), {
+    scope: 'task-assignments',
+  });
 
   const hasActiveFilters = useMemo(
     () =>
@@ -362,7 +371,8 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
         toast.success(res.message || 'Penugasan pegawai berhasil ditambahkan.');
       }
       setFormSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('task-assignments');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(extractApiError(err, 'Gagal menyimpan penugasan pegawai.').message);
     } finally {
@@ -379,7 +389,8 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
       const res = await taskAssignmentService.deleteTaskAssignment(deletingAssignment.id);
       toast.success(res.message || 'Data penugasan berhasil dihapus.');
       setDeletingAssignment(null);
-      await loadAllData();
+      markWorkspaceMutated('task-assignments');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Penugasan tidak dapat dihapus.').message);
       setDeletingAssignment(null);
@@ -391,14 +402,34 @@ export default function TaskAssignmentsPage({ readOnly = false }) {
   const handleMoveAssignmentStatus = useCallback(
     async (assignment, nextStatus) => {
       if (readOnly || !assignment || assignment.status === nextStatus) return;
+
+      const previousStatus = assignment.status;
       setMovingAssignmentId(assignment.id);
+      setAssignments((prev) =>
+        prev.map((item) =>
+          item.id === assignment.id ? { ...item, status: nextStatus } : item
+        )
+      );
+      setSelectedAssignment((prev) =>
+        prev?.id === assignment.id ? { ...prev, status: nextStatus } : prev
+      );
+
       try {
         const res = await taskAssignmentService.updateTaskAssignment(assignment.id, {
           status: nextStatus,
         });
+        markWorkspaceMutated('task-assignments');
         toast.success(res.message || 'Status penugasan berhasil diperbarui.');
-        await loadAllData();
+        await loadAllData({ silent: true });
       } catch (err) {
+        setAssignments((prev) =>
+          prev.map((item) =>
+            item.id === assignment.id ? { ...item, status: previousStatus } : item
+          )
+        );
+        setSelectedAssignment((prev) =>
+          prev?.id === assignment.id ? { ...prev, status: previousStatus } : prev
+        );
         toast.error(extractApiError(err, 'Gagal memperbarui status penugasan.').message);
       } finally {
         setMovingAssignmentId(null);

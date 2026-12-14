@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   Briefcase,
@@ -13,6 +14,10 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import {
+  markWorkspaceMutated,
+  useRouteIsActive,
+} from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
@@ -36,7 +41,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ConfirmDialog,
   DataTable,
@@ -82,8 +86,21 @@ function getDailyOvertimeThreshold(typeItem) {
 
 export default function EmployeesPage({ readOnly = false }) {
   const shouldReduceMotion = useReducedMotion();
+  const [searchParams] = useSearchParams();
+  const isRouteActive = useRouteIsActive();
 
-  const [activeTab, setActiveTab] = useState('employees');
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get('tab') === 'employment-types' ? 'employment-types' : 'employees'
+  );
+
+  useEffect(() => {
+    if (!isRouteActive) return;
+    setActiveTab(
+      searchParams.get('tab') === 'employment-types'
+        ? 'employment-types'
+        : 'employees'
+    );
+  }, [isRouteActive, searchParams]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -135,9 +152,12 @@ export default function EmployeesPage({ readOnly = false }) {
   const [deletingType, setDeletingType] = useState(null);
   const [deleteTypeLoading, setDeleteTypeLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const [empRes, typesRes, deptRes, posRes] = await Promise.all([
@@ -166,9 +186,13 @@ export default function EmployeesPage({ readOnly = false }) {
       setPositions(posRes || []);
       setHasLoaded(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data master pegawai.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data master pegawai.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [debouncedSearch, statusFilter, departmentFilter, typeFilter]);
 
@@ -176,7 +200,7 @@ export default function EmployeesPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || statusFilter || departmentFilter || typeFilter),
@@ -305,7 +329,8 @@ export default function EmployeesPage({ readOnly = false }) {
         toast.success(res.message || 'Data pegawai berhasil ditambahkan.');
       }
       setEmployeeSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       const apiErr = extractApiError(err, 'Gagal menyimpan data pegawai.');
       setEmployeeFormError(apiErr.message);
@@ -325,7 +350,8 @@ export default function EmployeesPage({ readOnly = false }) {
       toast.success(res.message || 'Data pegawai berhasil dihapus.');
       setDeletingEmployee(null);
       setDetailEmployee((prev) => (prev?.id === targetId ? null : prev));
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal menghapus pegawai.').message);
       setDeletingEmployee(null);
@@ -404,7 +430,8 @@ export default function EmployeesPage({ readOnly = false }) {
         toast.success(res.message || 'Jenis kepegawaian berhasil ditambahkan.');
       }
       setTypeSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       const apiErr = extractApiError(err, 'Gagal menyimpan jenis kepegawaian.');
       setTypeFormError(apiErr.message);
@@ -424,7 +451,8 @@ export default function EmployeesPage({ readOnly = false }) {
       toast.success(res.message || 'Jenis kepegawaian berhasil dihapus.');
       setDeletingType(null);
       setDetailType((prev) => (prev?.id === targetId ? null : prev));
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Jenis kepegawaian tidak dapat dihapus.').message);
       setDeletingType(null);
@@ -813,7 +841,13 @@ export default function EmployeesPage({ readOnly = false }) {
 
   return (
     <AppShell
-      title={readOnly ? 'Direktori Pegawai' : 'Pegawai'}
+      title={
+        activeTab === 'employment-types'
+          ? 'Jenis Kepegawaian'
+          : readOnly
+            ? 'Direktori Pegawai'
+            : 'Pegawai'
+      }
       breadcrumb={readOnly ? 'Organisasi' : 'Master Data'}
     >
       <div className="flex flex-col gap-6">
@@ -862,23 +896,52 @@ export default function EmployeesPage({ readOnly = false }) {
           </section>
         )}
 
-        {/* Row 2: Tabs (Pegawai / Jenis Kepegawaian) */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList>
-              <TabsTrigger value="employees" className="px-3">
-                Pegawai
-              </TabsTrigger>
-              <TabsTrigger value="employment-types" className="px-3">
-                Jenis Kepegawaian
-              </TabsTrigger>
-            </TabsList>
-          </div>
-
-          {/* Tab 1: Pegawai */}
-          <TabsContent value="employees">
-            <DataTable
-              title="Pegawai"
+        {/* Row 2: Active Module View synced with WorkspaceNavTabs */}
+        {activeTab === 'employment-types' ? (
+          <DataTable
+            title="Jenis Kepegawaian"
+            countLabel="kategori"
+            columns={typeColumns}
+            data={employmentTypes}
+            loading={loading}
+            error={errorMsg}
+            onRetry={loadAllData}
+            searchable
+            searchPlaceholder="Cari jenis kepegawaian..."
+            pageSize={10}
+            onRowClick={(typeItem) => setDetailType(typeItem)}
+            emptyTitle="Belum ada jenis kepegawaian"
+            emptyDescription="Tambahkan kategori hubungan kerja untuk menetapkan standar hari dan jam kerja normal."
+            emptyAction={
+              !readOnly ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={openCreateTypeSheet}
+                  className="h-8 rounded-[6px] px-3 text-xs"
+                >
+                  <Plus data-icon="inline-start" className="size-4" />
+                  Tambah Jenis Kepegawaian
+                </Button>
+              ) : undefined
+            }
+            actionsSlot={
+              !readOnly ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={openCreateTypeSheet}
+                  className="h-8 rounded-[6px] px-3 text-xs"
+                >
+                  <Plus data-icon="inline-start" className="size-4" />
+                  Tambah Jenis Kepegawaian
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <DataTable
+            title="Pegawai"
               countLabel="pegawai"
               columns={employeeColumns}
               data={employees}

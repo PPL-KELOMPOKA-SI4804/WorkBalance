@@ -501,6 +501,52 @@
   border-radius: max(4px, calc(var(--outer-radius, 0.5rem) - var(--shell-pad, 0.5rem)));
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.wb-header-band {
+  background-color: var(--ds-surface);
+  border-bottom: 1px solid var(--ds-border);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ds-text) 4%, transparent);
+}
+
+.wb-workspace-canvas {
+  background-color: var(--ds-surface-sunken);
+  background-image:
+    radial-gradient(
+      ellipse 80% 340px at 50% -40px,
+      color-mix(in srgb, var(--ds-background-brand-bold) 5.5%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ds-text-subtlest) 15%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 100% 100%, 20px 20px;
+  background-position: 0 0, 10px 10px;
+}
+
+.dark .wb-workspace-canvas {
+  background-image:
+    radial-gradient(
+      ellipse 80% 360px at 50% -40px,
+      color-mix(in srgb, var(--ds-background-brand-bold) 8%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--ds-text-subtlest) 17%, transparent) 1px,
+      transparent 1px
+    );
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

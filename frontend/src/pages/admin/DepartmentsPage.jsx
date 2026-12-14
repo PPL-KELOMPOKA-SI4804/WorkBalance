@@ -12,6 +12,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { formatDate } from '@/lib/format';
@@ -91,9 +92,12 @@ export default function DepartmentsPage({ readOnly = false }) {
   const [deletingDepartment, setDeletingDepartment] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     const hasFilters = Boolean(debouncedSearch.trim() || managerFilter);
 
@@ -115,9 +119,13 @@ export default function DepartmentsPage({ readOnly = false }) {
       setActiveEmployees(empRes?.employees || []);
       setHasLoaded(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data departemen organisasi.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data departemen organisasi.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [debouncedSearch, managerFilter, readOnly]);
 
@@ -125,7 +133,7 @@ export default function DepartmentsPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || managerFilter),
@@ -260,7 +268,8 @@ export default function DepartmentsPage({ readOnly = false }) {
         toast.success(res.message || 'Data departemen berhasil ditambahkan.');
       }
       setSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('departments');
+      await loadAllData({ silent: true });
     } catch (err) {
       const apiErr = extractApiError(err, 'Gagal menyimpan data departemen.');
       setFormError(apiErr.message);
@@ -280,7 +289,8 @@ export default function DepartmentsPage({ readOnly = false }) {
       toast.success(res.message || 'Data departemen berhasil dihapus.');
       setDeletingDepartment(null);
       setDetailDepartment((prev) => (prev?.id === targetId ? null : prev));
-      await loadAllData();
+      markWorkspaceMutated('departments');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Departemen tidak dapat dihapus.').message);
       setDeletingDepartment(null);

@@ -11,6 +11,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -178,9 +179,12 @@ export default function WorkplaceIssuesPage() {
   const [deletingIssue, setDeletingIssue] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await workplaceIssueService.getIssues({
@@ -203,11 +207,15 @@ export default function WorkplaceIssuesPage() {
         }
       );
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat daftar laporan permasalahan kerja.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat daftar laporan permasalahan kerja.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, statusFilter, categoryFilter, departmentFilter]);
 
@@ -215,7 +223,7 @@ export default function WorkplaceIssuesPage() {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const categoryOptions = useMemo(
     () => Array.from(new Set([...PRESET_CATEGORIES, ...apiCategories])),
@@ -309,7 +317,8 @@ export default function WorkplaceIssuesPage() {
         toast.success(res.message || 'Laporan permasalahan kerja berhasil dikirim.');
       }
       setFormSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('workplace-issues');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(
         extractApiError(err, 'Gagal menyimpan laporan permasalahan kerja.').message
@@ -352,7 +361,8 @@ export default function WorkplaceIssuesPage() {
       });
       toast.success(res.message || 'Status tindak lanjut laporan berhasil diperbarui.');
       setFollowUpSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('workplace-issues');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFollowUpError(
         extractApiError(err, 'Gagal memperbarui status penanganan laporan.').message
@@ -370,7 +380,8 @@ export default function WorkplaceIssuesPage() {
       const res = await workplaceIssueService.deleteIssue(deletingIssue.id);
       toast.success(res.message || 'Laporan permasalahan kerja berhasil dihapus.');
       setDeletingIssue(null);
-      await loadAllData();
+      markWorkspaceMutated('workplace-issues');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Laporan tidak dapat dihapus.').message);
       setDeletingIssue(null);

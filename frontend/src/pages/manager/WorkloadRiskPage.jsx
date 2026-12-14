@@ -15,6 +15,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from 
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatWeek, formatWeekStart } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -101,9 +102,12 @@ export default function WorkloadRiskPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [selectedRisk, setSelectedRisk] = useState(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await workloadRiskService.getWorkloadRisks({
@@ -120,9 +124,13 @@ export default function WorkloadRiskPage() {
       setDepartments(data?.departments || []);
       setFiltersMeta(data?.filters || {});
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data Workload Risk.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data Workload Risk.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [periodWeek, departmentFilter, riskCategory, overrideFilter, search]);
 
@@ -130,7 +138,7 @@ export default function WorkloadRiskPage() {
     loadData();
   }, [loadData]);
 
-  useRefetchOnFocus(loadData);
+  useRefetchOnFocus(() => loadData({ silent: true }));
 
   const handleRecalculate = async () => {
     if (!canRecalculate) return;
@@ -144,7 +152,8 @@ export default function WorkloadRiskPage() {
       toast.success(
         res?.message || `Kalkulasi ulang tersimpan untuk ${count} pegawai aktif.`
       );
-      await loadData();
+      markWorkspaceMutated('workload-risk');
+      await loadData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal menghitung ulang Workload Risk.').message);
     } finally {

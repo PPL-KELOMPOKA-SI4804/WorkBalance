@@ -1,7 +1,7 @@
 # UI/UX & Brand Identity Design System (DESIGN.md): WorkBalance
 
-**Versi Dokumen:** 4.0 (Atlassian Design System Visual Refresh - Jira 2025/2026)  
-**Tanggal:** 11 Desember 2026  
+**Versi Dokumen:** 4.1 (Atlassian Design System Visual Refresh - Persistent Shell, Nav Tabs, Kanban DnD & Canvas)  
+**Tanggal:** 15 Desember 2026  
 **Mode Permukaan:** `Operate` (Enterprise Workforce & SDG 8 Decision Support System)  
 **Referensi Produk & Teknis:** `PRD.md` & `ARCHITECTURE.md`  
 **Tagline Merek:** "Decent Work, Better Life"
@@ -206,33 +206,53 @@ Nilai token berikut diekstrak langsung via Chrome DevTools dari live CSS cascade
 
 ## 5. Arsitektur Jira Cloud App Shell, Pola Halaman, & Katalog Komponen
 
-### 5.1 Global Top Bar `56px` & Collapsible Left Sidebar ([AppShell.jsx](file:///c:/Kuliah/PPL/WorkBalance/frontend/src/components/AppShell.jsx))
+### 5.1 Persistent Jira Cloud App Shell, Keep-Alive Cache, & Atmosfer Kanvas ([AppShell.jsx](file:///c:/Kuliah/PPL/WorkBalance/frontend/src/components/AppShell.jsx), [KeepAliveRoutes.jsx](file:///c:/Kuliah/PPL/WorkBalance/frontend/src/components/KeepAliveRoutes.jsx))
+- **`PersistentAppShell` (Mount Tunggal di Level Router `App.jsx`):**
+  - Top Bar `56px` dan Left Sidebar hanya di-mount **1 kali** sepanjang sesi pengguna. Perpindahan halaman tidak me-reset `scrollTop` sidebar maupun state buka/tutup akordeon grup navigasi.
 - **Full-Width Sticky Global Top Bar (`h-14` / `56px`):**
   - **Kiri:** Pemicu navigasi mobile + tombol collapse sidebar (`Ctrl [`) + `<BrandLogo variant="compact" />`.
   - **Tengah:** Search bar trigger kompak `h-8` (`Ctrl K` membuka `CommandMenu`) + tombol primer biru **`+ Buat`** (`Button variant="default" size="sm"`) dengan dropdown kontekstual per peran (`admin`, `manager`, `employee`).
-  - **Kanan:** Slot aksi halaman (`actions`), **`ThemeSwitch`**, ikon tooltip regulasi **`PP No. 35/2021`**, dan menu profil pengguna (nama, peran, tautan cepat, keluar).
+  - **Kanan:** **`ThemeSwitch`**, ikon tooltip regulasi **`PP No. 35/2021`**, dan menu profil pengguna (nama, peran, kode/departemen, keluar).
 - **Collapsible Left Sidebar (`w-60` `240px` expanded / `w-14` `56px` icon rail collapsed):**
   - Persisten di `localStorage` key `wb_sidebar_collapsed` dengan shortcut `Ctrl + [`.
-  - Header konteks workspace (`Administrasi Sistem` / `Ruang Kerja Manajer` / `Ruang Kerja Pegawai`), grup navigasi `h-8 rounded-[6px]`, item aktif memakai latar `--ds-background-selected`, teks `--ds-text-selected`, serta garis indikator vertikal `--ds-border-selected` di tepi kiri.
-- **Konten Utama `<main>`:** Default merender `<PageHeader />` (dapat di-opt-out lewat prop `hidePageHeader` untuk halaman yang merender `<PageHeader />` kustom di dalam body seperti `EmployeeDashboardPage`).
+  - Saat diciutkan (`collapsed === true`), rail ikon menggunakan utilitas `.no-scrollbar` serta jarak rapat `size-8` (`gap-0.5` / `pt-1.5`) agar tidak menampilkan batang scrollbar.
+  - Header konteks workspace (`Administrasi Sistem` / `Ruang Kerja Manajer` / `Ruang Kerja Pegawai`), item aktif berlatar `--ds-background-selected`, teks `--ds-text-selected`, dan garis indikator vertikal `--ds-border-selected` di tepi kiri (`motion.span` `layoutId`).
+- **Keep-Alive Route Cache & Silent Background Refresh (`KeepAliveRoutes.jsx`, `WorkspaceShellContext.jsx`):**
+  - Rute terautentikasi yang sudah pernah dikunjungi tetap ter-mount (`hidden={!isActive}` + `className={isActive ? 'contents' : 'hidden'}`) dan menyimpan `window.scrollY` per rute, sehingga kembali ke halaman sebelumnya tampil instan 0ms dengan state filter, tab, dan gulir yang utuh.
+  - `useDocumentTitle` dan `useRefetchOnFocus` hanya aktif pada rute yang sedang tampil (`isRouteActive`). Saat halaman kembali aktif setelah melewati batas stale atau pasca mutasi (`markWorkspaceMutated`), refresh berjalan diam-diam (`{ silent: true }`) tanpa menampilkan skeleton maupun meredupkan data.
+  - Seluruh cache rute, riwayat gulir, dan bus mutasi otomatis dibersihkan ketika `logout` atau berpindah `user.id`/`user.role` (keamanan NFR-01).
+- **Atmosfer Ruang Kerja (`.wb-header-band`, `.wb-workspace-canvas`, & `WorkspaceFooter`):**
+  - **Jira Full-Bleed Header Band (`.wb-header-band`):** Pita permukaan `--ds-surface` penuh (`border-bottom: 1px solid var(--ds-border)`) untuk `<PageHeader>` dan `<WorkspaceNavTabs>` sebelum kanvas konten.
+  - **Workspace Canvas (`.wb-workspace-canvas`):** Kanvas `--ds-surface-sunken` dengan lapisan gradien ambient biru Atlassian lembut di bagian atas dan tekstur dot-grid mikro `20px x 20px` berbasis `color-mix` dari token `--ds-*` untuk Light & Dark Mode.
+  - **Contextual `WorkspaceFooter`:** Footer non-sticky di akhir kanvas berisi identitas workspace peran, pengingat regulasi `PP No. 35/2021 · NFR-02`, dan keycap pintasan `Ctrl K` / `Ctrl [`.
 
-### 5.2 Pola Halaman & Komponen Jira WorkBalance
-- **`PageHeader` (`PageHeader.jsx`):** Breadcrumb `12px`, judul `H1` `24px/28px font-semibold tracking-[-0.02em]`, slot `badge` Lozenge, `description`, slot `actions` kanan, dan slot `filters` bawah.
-- **`KanbanBoard` & `KanbanIssueCard` (`KanbanBoard.jsx`):**
-  - Kolom board memakai latar `--ds-surface-sunken` (`rounded-[8px]`), header kolom status uppercase + hitungan item + titik indikator warna ADS.
-  - Kartu isu (`KanbanIssueCard`) memakai latar `--ds-surface-raised`, `shadow-[var(--ds-shadow-raised)]`, `rounded-[6px]`, `IssueKeyChip`, Lozenge status/prioritas, avatar assignee (`--ds-background-selected`), tenggat waktu, tombol aksi cepat pindah status (inklusif keyboard & tanpa drag-and-drop yang rapuh), serta klik kartu untuk membuka `FormSheet`.
-  - Diterapkan dengan switcher **`Daftar | Papan`** (`ToggleGroup`) pada `TasksPage` (4 kolom: `open`, `in_progress`, `completed`, `cancelled`), `TaskAssignmentsPage` (3 kolom: `assigned`, `in_progress`, `completed`), dan tab Monitoring Tindak Lanjut pada `RecommendationsAndActionsPage` (4 kolom: `planned`, `in_progress`, `completed`, `cancelled`).
+### 5.2 Pola Halaman, `WorkspaceNavTabs`, & `KanbanBoard` Drag & Drop
+- **`PageHeader` (`PageHeader.jsx`):** Breadcrumb `12px`, judul `H1` `24px/28px font-semibold tracking-[-0.02em]`, slot `badge` Lozenge, `description`, slot `actions` kanan, slot `filters` bawah, serta slot `tabs` flush di bagian paling bawah.
+- **`WorkspaceNavTabs` ([WorkspaceNavTabs.jsx](file:///c:/Kuliah/PPL/WorkBalance/frontend/src/components/workbalance/WorkspaceNavTabs.jsx) & [navigation.js](file:///c:/Kuliah/PPL/WorkBalance/frontend/src/lib/navigation.js)):**
+  - Tab navigasi horizontal bergaya Jira (`-mb-px`, underline biru `2px` `--ds-border-selected`) yang terhubung langsung ke URL/routing dan sinkron dua arah dengan highlight Sidebar untuk kelompok halaman alami:
+    - **Operasional Kerja** (`admin`, `manager`, `employee`): `Tugas` | `Penugasan` | `Log Kerja`
+    - **Masalah & Keselamatan K3** (`admin`, `manager`, `employee`): `Masalah Kerja` | `Insiden K3`
+    - **Pelatihan** (`admin`, `manager`): `Katalog Pelatihan` | `Partisipasi Pelatihan`
+    - **Kompetensi & Kesenjangan** (`admin`, `manager`): `Penilaian Pegawai` (`?tab=assessments`) | `Katalog Kompetensi` (`?tab=catalog`)
+    - **Organisasi / Struktur Tim** (`admin`, `manager`): `Pegawai` / `Direktori Tim` | `Jenis Kepegawaian` (`?tab=employment-types`) | `Departemen` | `Jabatan`
+    - **Analitik & Tindak Lanjut** (`admin`, `manager`): `Risiko Beban Kerja` | `Tren Analitik` | `Laporan`, serta `Rekomendasi` (`/recommendations`) | `Tindak Lanjut` (`/improvement-actions`).
+  - Halaman standalone (`Dashboard`, `Survei`, `Risiko Saya`, dan `Pelatihan`/`Kompetensi Saya` pada Employee) tetap tanpa tab paksaan.
+- **`KanbanBoard` & `KanbanIssueCard` ([KanbanBoard.jsx](file:///c:/Kuliah/PPL/WorkBalance/frontend/src/components/workbalance/KanbanBoard.jsx)):**
+  - Didukung **`@dnd-kit/core`** (`PointerSensor` `activationConstraint: { distance: 6 }`, `KeyboardSensor`, dan `closestCorners`) sehingga klik normal kartu tetap membuka `FormSheet`, sementara seret memindahkan status kartu secara mulus.
+  - `DroppableKanbanColumn`: latar `--ds-surface-sunken` (`rounded-[8px]`) dengan highlight border dashed biru `--ds-border-selected` dan cue *"Lepaskan untuk pindah ke {Kolom}"* saat kartu diseret ke kolom lain.
+  - `DraggableKanbanCard` & `<DragOverlay>`: kartu isu `--ds-surface-raised` (`shadow-[var(--ds-shadow-raised)]`, `rounded-[6px]`), grip handle `GripVertical` saat hover, placeholder putus-putus saat diseret, serta floating `<DragOverlay>` miring (`rotate-[1.25deg]`, `shadow-[var(--ds-shadow-overlay)]`).
+  - Mutasi status pada `TasksPage` (4 kolom), `TaskAssignmentsPage` (3 kolom), dan `RecommendationsAndActionsPage` (4 kolom) menggunakan **Optimistic UI Update**, sinkronisasi diam-diam (`silent: true`), rollback otomatis jika API gagal, invalidasi cache `markWorkspaceMutated`, pencatatan audit NFR-08 (`action_updates`), serta tetap mempertahankan menu fallback `ArrowRightLeft`.
 - **2-Column Jira Issue Detail Drawer (`FormSheet.jsx`):**
   - Mendukung prop `headerBadge`, `metaTitle`, dan `metaPanel`. Ketika `metaPanel` diberikan, drawer otomatis melebar (`xl`) dalam grid `lg:grid-cols-12`: `col-span-7` berisi deskripsi/rencana/timeline audit NFR-08 dalam panel sunken, sedangkan `col-span-5` berisi panel metadata sticky kanan (`rounded-[8px] border border-border bg-[var(--ds-surface-sunken)] p-4`).
   - Form tambah/ubah tetap 1-kolom rapi (`input`/`select` `h-9 rounded-[6px]`); drawer `Agregat Departemen` pada `SurveysPage` dipertahankan `size="xl"` 1-kolom penuh agar `<DataTable>` agregat departemen tetap lapang.
 - **Dasbor & Grafik (`HeroBentoCard`, `KpiStatCard`, `Charts.jsx`):**
-  - `ManagerDashboardPage`: `<HeroBentoCard>` (KPI 2x2 kiri + `WorkHoursBarChart` kanan), tabel 8 baris **`Prioritas Redistribusi`** dengan `IssueKeyChip` + `StatusBadge` Lozenge + klik baris buka drawer 2-kolom, dan `DecentWorkDonutChart` 6 dimensi.
-  - `EmployeeDashboardPage`: `<PageHeader>` sapaan + `<IssueKeyChip>`, `<HeroBentoCard>` profil beban kerja & jam kerja, `Aksi Cepat`, dan `Penugasan Aktif`.
+  - `ManagerDashboardPage`: `<AppShell pageTitle=...>` pada header band penuh, `<HeroBentoCard>` (KPI 2x2 kiri + `PerformanceLineChart`/`BarChart` kanan), tabel 8 baris **`Prioritas Redistribusi`** dengan `IssueKeyChip` + `StatusBadge` Lozenge + klik baris buka drawer 2-kolom, dan `DecentWorkDonutChart` 6 dimensi.
+  - `EmployeeDashboardPage`: `<AppShell pageTitle=...>` pada header band penuh dengan `<IssueKeyChip>`, `<HeroBentoCard>` profil beban kerja & jam kerja, `Aksi Cepat`, dan `Penugasan Aktif`.
   - Seluruh grafik Recharts (`DecentWorkDonutChart`, `WorkHoursBarChart`, `WorkloadTrendAreaChart`, `PerformanceLineChart`, `DepartmentComparisonBarChart`) dibungkus `ResponsiveContainer` dan menggunakan `--ds-chart-*` + `ChartTooltipContent` bergaya overlay ADS.
 - **Halaman Login (`LoginPage.jsx`):** Split-screen 50/50 dengan carousel 3 foto editorial (rotasi 3 detik, jeda hover, klik dot) di kiri dan kartu form ADS (`--ds-surface-raised`, border input `#8C8F97`, tombol primer `variant="default"`, akun demo cepat) di kanan.
 
-### 5.3 Katalog Ekspor `src/components/workbalance/index.js` (22 Ekspor)
-`AnimatedNumber`, `BrandLogo`, `ThemeSwitch`, `HeroBentoCard`, `PageHeader`, `KpiStatCard`, `StatusBadge`, `IssueKeyChip`, `DataTable`, `KanbanBoard`, `KanbanIssueCard`, `RowActionsMenu`, `DatePicker`, `MonthPicker`, `WeekPicker`, `FormSheet`, `ConfirmDialog`, `CommandMenu`, `TruncatedText`, `DecentWorkDonutChart`, `WorkHoursBarChart`, `WorkloadTrendAreaChart`, `PerformanceLineChart`, `DepartmentComparisonBarChart`.
+### 5.3 Katalog Ekspor `src/components/workbalance/index.js` (25 Ekspor)
+`AnimatedNumber`, `BrandLogo`, `ThemeSwitch`, `HeroBentoCard`, `PageHeader`, `WorkspaceNavTabs`, `KpiStatCard`, `StatusBadge`, `IssueKeyChip`, `DataTable`, `KanbanBoard`, `KanbanIssueCard`, `RowActionsMenu`, `DatePicker`, `MonthPicker`, `WeekPicker`, `FormSheet`, `ConfirmDialog`, `CommandMenu`, `TruncatedText`, `DecentWorkDonutChart`, `WorkHoursBarChart`, `WorkloadTrendAreaChart`, `PerformanceLineChart`, `DepartmentComparisonBarChart`.
 
 ---
 

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDateTime, formatMonth, toISODateLocal } from '@/lib/format';
 import { extractApiError } from '@/services/api';
@@ -79,9 +80,12 @@ export default function WorkConditionReportsPage() {
     ]
   );
 
-  const loadPreview = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadPreview = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await reportService.getWorkConditionReport({
@@ -93,11 +97,15 @@ export default function WorkConditionReportsPage() {
       });
       setReport(data);
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat pratinjau laporan kondisi kerja.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat pratinjau laporan kondisi kerja.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [
     periodMonth,
@@ -112,7 +120,7 @@ export default function WorkConditionReportsPage() {
     loadPreview();
   }, [loadPreview]);
 
-  useRefetchOnFocus(loadPreview);
+  useRefetchOnFocus(() => loadPreview({ silent: true }));
 
   const handleGenerateReport = async (e) => {
     e.preventDefault();
@@ -122,6 +130,7 @@ export default function WorkConditionReportsPage() {
     try {
       const data = await reportService.generateWorkConditionReport(buildPayload());
       setReport(data);
+      markWorkspaceMutated('reports');
       toast.success('Laporan evaluasi kondisi kerja periodik berhasil disusun.');
     } catch (err) {
       const msg = extractApiError(err, 'Gagal menyusun laporan kondisi kerja.').message;

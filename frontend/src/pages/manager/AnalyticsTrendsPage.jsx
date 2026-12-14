@@ -82,9 +82,12 @@ export default function AnalyticsTrendsPage() {
   // Detail Drawer
   const [selectedDeptRow, setSelectedDeptRow] = useState(null);
 
-  const loadTrends = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadTrends = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await analyticsTrendService.getTrends({
@@ -96,11 +99,15 @@ export default function AnalyticsTrendsPage() {
       });
       setPayload(data);
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat data tren analitik antar-periode.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat data tren analitik antar-periode.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [departmentFilter, monthsCount, periodFrom, periodTo, granularity]);
 
@@ -108,7 +115,7 @@ export default function AnalyticsTrendsPage() {
     loadTrends();
   }, [loadTrends]);
 
-  useRefetchOnFocus(loadTrends);
+  useRefetchOnFocus(() => loadTrends({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () =>

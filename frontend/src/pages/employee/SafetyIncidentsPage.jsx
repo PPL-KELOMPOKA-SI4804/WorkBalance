@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatDateTime, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -203,9 +204,12 @@ export default function SafetyIncidentsPage() {
   const [deletingIncident, setDeletingIncident] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await safetyIncidentService.getSafetyIncidents({
@@ -232,11 +236,15 @@ export default function SafetyIncidentsPage() {
         }
       );
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat data laporan insiden K3.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat data laporan insiden K3.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, statusFilter, severityFilter, departmentFilter]);
 
@@ -244,7 +252,7 @@ export default function SafetyIncidentsPage() {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || statusFilter || severityFilter || departmentFilter),
@@ -342,7 +350,8 @@ export default function SafetyIncidentsPage() {
         toast.success(res.message || 'Laporan insiden K3 berhasil dikirim.');
       }
       setFormSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('safety-incidents');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(
         extractApiError(err, 'Gagal menyimpan laporan insiden K3.').message
@@ -383,7 +392,8 @@ export default function SafetyIncidentsPage() {
       );
       toast.success(res.message || 'Status penanganan insiden K3 berhasil diperbarui.');
       setMitigationSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('safety-incidents');
+      await loadAllData({ silent: true });
     } catch (err) {
       setMitigationError(
         extractApiError(err, 'Gagal memperbarui status penanganan insiden K3.').message
@@ -407,7 +417,8 @@ export default function SafetyIncidentsPage() {
         setDetailSheetOpen(false);
         setDetailIncident(null);
       }
-      await loadAllData();
+      markWorkspaceMutated('safety-incidents');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(
         extractApiError(err, 'Laporan insiden K3 tidak dapat dihapus.').message

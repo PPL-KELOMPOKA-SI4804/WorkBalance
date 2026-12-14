@@ -1,6 +1,7 @@
 import {
   Activity,
   Award,
+  BookOpen,
   Briefcase,
   Building2,
   ClipboardCheck,
@@ -408,4 +409,265 @@ export function getDashboardItemForRole(role) {
 
 export function getNavGroupsForRole(role) {
   return NAV_GROUPS_BY_ROLE[role] || [];
+}
+
+function buildManagementTabGroups(prefix, isAdmin) {
+  return [
+    {
+      id: 'operations',
+      label: 'Operasional Kerja',
+      tabs: [
+        {
+          id: 'tasks',
+          label: 'Tugas',
+          to: `${prefix}/tasks`,
+          matchPath: `${prefix}/tasks`,
+          icon: ClipboardList,
+        },
+        {
+          id: 'assignments',
+          label: 'Penugasan',
+          to: `${prefix}/task-assignments`,
+          matchPath: `${prefix}/task-assignments`,
+          icon: ClipboardCheck,
+        },
+        {
+          id: 'work-logs',
+          label: 'Log Kerja',
+          to: `${prefix}/work-logs`,
+          matchPath: `${prefix}/work-logs`,
+          icon: Clock,
+        },
+      ],
+    },
+    {
+      id: 'issues-safety',
+      label: 'Masalah & Keselamatan K3',
+      tabs: [
+        {
+          id: 'issues',
+          label: 'Masalah Kerja',
+          to: `${prefix}/workplace-issues`,
+          matchPath: `${prefix}/workplace-issues`,
+          icon: MessageSquareWarning,
+        },
+        {
+          id: 'safety-incidents',
+          label: 'Insiden K3',
+          to: `${prefix}/safety-incidents`,
+          matchPath: `${prefix}/safety-incidents`,
+          icon: ShieldAlert,
+        },
+      ],
+    },
+    {
+      id: 'training',
+      label: 'Pelatihan',
+      tabs: [
+        {
+          id: 'trainings',
+          label: 'Katalog Pelatihan',
+          to: `${prefix}/trainings`,
+          matchPath: `${prefix}/trainings`,
+          icon: GraduationCap,
+        },
+        {
+          id: 'participations',
+          label: 'Partisipasi Pelatihan',
+          to: `${prefix}/training-participations`,
+          matchPath: `${prefix}/training-participations`,
+          icon: Award,
+        },
+      ],
+    },
+    {
+      id: 'competencies',
+      label: 'Kompetensi & Kesenjangan',
+      tabs: [
+        {
+          id: 'assessments',
+          label: 'Penilaian Pegawai',
+          to: `${prefix}/competencies`,
+          matchPath: `${prefix}/competencies`,
+          matchTab: 'assessments',
+          defaultTab: true,
+          icon: Target,
+        },
+        {
+          id: 'catalog',
+          label: 'Katalog Kompetensi',
+          to: `${prefix}/competencies?tab=catalog`,
+          matchPath: `${prefix}/competencies`,
+          matchTab: 'catalog',
+          icon: BookOpen,
+        },
+      ],
+    },
+    {
+      id: 'organization',
+      label: isAdmin ? 'Organisasi' : 'Struktur Tim',
+      tabs: [
+        {
+          id: 'employees',
+          label: isAdmin ? 'Pegawai' : 'Direktori Tim',
+          to: `${prefix}/employees`,
+          matchPath: `${prefix}/employees`,
+          matchTab: 'employees',
+          defaultTab: true,
+          icon: Users,
+        },
+        {
+          id: 'employment-types',
+          label: 'Jenis Kepegawaian',
+          to: `${prefix}/employees?tab=employment-types`,
+          matchPath: `${prefix}/employees`,
+          matchTab: 'employment-types',
+          icon: Briefcase,
+        },
+        {
+          id: 'departments',
+          label: 'Departemen',
+          to: `${prefix}/departments`,
+          matchPath: `${prefix}/departments`,
+          icon: Building2,
+        },
+        {
+          id: 'positions',
+          label: 'Jabatan',
+          to: `${prefix}/positions`,
+          matchPath: `${prefix}/positions`,
+          icon: Layers,
+        },
+      ],
+    },
+    {
+      id: 'analytics-eval',
+      label: 'Analitik & Evaluasi',
+      tabs: [
+        {
+          id: 'workload-risk',
+          label: 'Risiko Beban Kerja',
+          to: `${prefix}/workload-risk`,
+          matchPath: `${prefix}/workload-risk`,
+          icon: Activity,
+        },
+        {
+          id: 'trends',
+          label: 'Tren Analitik',
+          to: `${prefix}/analytics-trends`,
+          matchPath: `${prefix}/analytics-trends`,
+          icon: TrendingUp,
+        },
+        {
+          id: 'reports',
+          label: 'Laporan',
+          to: `${prefix}/reports`,
+          matchPath: `${prefix}/reports`,
+          icon: FileText,
+        },
+      ],
+    },
+    {
+      id: 'recommendations-actions',
+      label: 'Rekomendasi & Tindak Lanjut',
+      tabs: [
+        {
+          id: 'recommendations',
+          label: 'Rekomendasi',
+          to: `${prefix}/recommendations`,
+          matchPath: `${prefix}/recommendations`,
+          icon: Sparkles,
+        },
+        {
+          id: 'improvement-actions',
+          label: 'Tindak Lanjut',
+          to: `${prefix}/improvement-actions`,
+          matchPath: `${prefix}/improvement-actions`,
+          icon: ListChecks,
+        },
+      ],
+    },
+  ];
+}
+
+export const NAV_TAB_GROUPS_BY_ROLE = {
+  admin: buildManagementTabGroups('/admin', true),
+  manager: buildManagementTabGroups('/manager', false),
+  employee: [
+    {
+      id: 'operations',
+      label: 'Aktivitas Kerja',
+      tabs: [
+        {
+          id: 'tasks',
+          label: 'Tugas',
+          to: '/employee/tasks',
+          matchPath: '/employee/tasks',
+          icon: ClipboardList,
+        },
+        {
+          id: 'assignments',
+          label: 'Penugasan',
+          to: '/employee/task-assignments',
+          matchPath: '/employee/task-assignments',
+          icon: ClipboardCheck,
+        },
+        {
+          id: 'work-logs',
+          label: 'Log Kerja',
+          to: '/employee/work-logs',
+          matchPath: '/employee/work-logs',
+          icon: Clock,
+        },
+      ],
+    },
+    {
+      id: 'issues-safety',
+      label: 'Masalah & Keselamatan K3',
+      tabs: [
+        {
+          id: 'issues',
+          label: 'Masalah Kerja',
+          to: '/employee/workplace-issues',
+          matchPath: '/employee/workplace-issues',
+          icon: MessageSquareWarning,
+        },
+        {
+          id: 'safety-incidents',
+          label: 'Insiden K3',
+          to: '/employee/safety-incidents',
+          matchPath: '/employee/safety-incidents',
+          icon: ShieldAlert,
+        },
+      ],
+    },
+  ],
+};
+
+export function isNavTabActive(tab, pathname, search = '') {
+  if (!tab || !pathname) return false;
+  const targetPath = tab.matchPath || tab.to.split('?')[0];
+  if (pathname !== targetPath) return false;
+
+  if (!tab.matchTab) return true;
+
+  const params = new URLSearchParams(search || '');
+  const currentTab = params.get('tab');
+  if (!currentTab) {
+    return Boolean(tab.defaultTab);
+  }
+  return currentTab === tab.matchTab;
+}
+
+export function getNavTabGroupForLocation(role, pathname, search = '') {
+  const groups = NAV_TAB_GROUPS_BY_ROLE[role];
+  if (!Array.isArray(groups) || !pathname) {
+    return null;
+  }
+
+  return (
+    groups.find((group) =>
+      group.tabs.some((tab) => isNavTabActive(tab, pathname, search))
+    ) || null
+  );
 }

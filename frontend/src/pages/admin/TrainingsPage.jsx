@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import {
   formatDate,
@@ -141,9 +142,12 @@ export default function TrainingsPage() {
   const [deletingTraining, setDeletingTraining] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await trainingService.getTrainings({
@@ -166,9 +170,13 @@ export default function TrainingsPage() {
       );
       setHasLoaded(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat katalog pelatihan.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat katalog pelatihan.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, scheduleFilter, categoryFilter]);
 
@@ -176,7 +184,7 @@ export default function TrainingsPage() {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || scheduleFilter || categoryFilter),
@@ -269,7 +277,8 @@ export default function TrainingsPage() {
         toast.success(res.message || 'Program pelatihan berhasil ditambahkan.');
       }
       setFormSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('trainings');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(extractApiError(err, 'Gagal menyimpan program pelatihan.').message);
     } finally {
@@ -291,7 +300,8 @@ export default function TrainingsPage() {
         setDetailSheetOpen(false);
         setSelectedTraining(null);
       }
-      await loadAllData();
+      markWorkspaceMutated('trainings');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Program pelatihan tidak dapat dihapus.').message);
       setDeletingTraining(null);

@@ -1,8 +1,20 @@
-import { isValidElement } from 'react';
+import { isValidElement, useState } from 'react';
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
 import {
   AlertCircle,
   ArrowRightLeft,
   CalendarClock,
+  GripVertical,
   Inbox,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -44,6 +56,11 @@ const COLUMN_DOT_CLASSES = {
   neutral: 'bg-[var(--ds-icon-subtlest)]',
 };
 
+const OVERLAY_DROP_ANIMATION = {
+  duration: 160,
+  easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)',
+};
+
 export function KanbanIssueCard({
   issueKey,
   keyPrefix,
@@ -62,46 +79,91 @@ export function KanbanIssueCard({
   columns = [],
   canMove = false,
   isMoving = false,
+  isDraggable = false,
+  isDragging = false,
+  isDragOverlay = false,
+  dragRef,
+  dragAttributes,
+  dragListeners,
   onClick,
   onMoveStatus,
   className,
 }) {
   const targetColumns = columns.filter((col) => col.id !== currentColumnId);
-  const showMoveMenu = canMove && typeof onMoveStatus === 'function' && targetColumns.length > 0;
+  const showMoveMenu =
+    !isDragOverlay &&
+    canMove &&
+    typeof onMoveStatus === 'function' &&
+    targetColumns.length > 0;
   const isInteractive = typeof onClick === 'function';
+
+  const handleKeyDown = (event) => {
+    if (isDraggable && dragListeners?.onKeyDown) {
+      dragListeners.onKeyDown(event);
+    }
+    if (event.defaultPrevented || !isInteractive) return;
+    if (event.target !== event.currentTarget) return;
+
+    const openWithKey = isDraggable
+      ? event.key === 'Enter'
+      : event.key === 'Enter' || event.key === ' ';
+    if (openWithKey) {
+      event.preventDefault();
+      onClick(event);
+    }
+  };
 
   return (
     <div
+      ref={dragRef}
       data-slot="kanban-issue-card"
-      role={isInteractive ? 'button' : undefined}
-      tabIndex={isInteractive ? 0 : undefined}
-      onClick={isInteractive ? onClick : undefined}
-      onKeyDown={
-        isInteractive
-          ? (event) => {
-              if (event.target !== event.currentTarget) return;
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onClick(event);
-              }
-            }
+      data-dragging={isDragging ? 'true' : undefined}
+      role={isInteractive && !isDraggable ? 'button' : undefined}
+      tabIndex={isInteractive && !isDraggable ? 0 : undefined}
+      {...(isDraggable ? dragAttributes : {})}
+      {...(isDraggable ? dragListeners : {})}
+      onClick={
+        isInteractive && !isDragging && !isDragOverlay
+          ? onClick
           : undefined
       }
+      onKeyDown={
+        isInteractive || isDraggable ? handleKeyDown : undefined
+      }
       className={cn(
-        'group relative flex flex-col gap-2.5 rounded-[6px] border border-border bg-[var(--ds-surface-raised)] p-3 text-left shadow-[var(--ds-shadow-raised)] transition-colors duration-150 hover:bg-[var(--ds-surface-raised-hovered)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-focused)]',
-        isInteractive && 'cursor-pointer',
-        isMoving && 'opacity-70',
+        'group relative flex flex-col gap-2.5 rounded-[6px] border border-border bg-[var(--ds-surface-raised)] p-3 text-left shadow-[var(--ds-shadow-raised)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ds-border-focused)]',
+        !isDragging && !isDragOverlay && 'hover:bg-[var(--ds-surface-raised-hovered)]',
+        isDraggable && !isDragOverlay && 'cursor-grab touch-none active:cursor-grabbing',
+        !isDraggable && isInteractive && !isDragOverlay && 'cursor-pointer',
+        isDragging && 'border-dashed border-[var(--ds-border-selected)] opacity-35',
+        isDragOverlay &&
+          'pointer-events-none rotate-[1.25deg] cursor-grabbing shadow-[var(--ds-shadow-overlay)] ring-2 ring-[var(--ds-border-selected)]',
+        isMoving && !isDragging && 'opacity-70',
         className
       )}
     >
-      <div className="flex flex-col gap-1">
-        <p className="line-clamp-2 text-[13.5px] leading-snug font-medium text-foreground">
-          {title}
-        </p>
-        {subtitle && (
-          <p className="line-clamp-1 text-xs text-muted-foreground">
-            {subtitle}
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="line-clamp-2 text-[13.5px] leading-snug font-medium text-foreground">
+            {title}
           </p>
+          {subtitle && (
+            <p className="line-clamp-1 text-xs text-muted-foreground">
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        {(isDraggable || isDragOverlay) && (
+          <GripVertical
+            aria-hidden="true"
+            className={cn(
+              'mt-0.5 size-3.5 shrink-0 text-[var(--ds-icon-subtlest)] transition-opacity',
+              isDragOverlay
+                ? 'opacity-100 text-[var(--ds-icon-selected)]'
+                : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+            )}
+          />
         )}
       </div>
 
@@ -156,25 +218,32 @@ export function KanbanIssueCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {assigneeName && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <Avatar className="size-6 border border-border">
-                    <AvatarFallback className="bg-[var(--ds-background-selected)] text-[10px] font-semibold text-[var(--ds-text-selected)]">
-                      {getInitials(assigneeName)}
-                    </AvatarFallback>
-                  </Avatar>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={4}>
-                <span>
-                  {assigneeName}
-                  {assigneeCode ? ` (${assigneeCode})` : ''}
-                </span>
-              </TooltipContent>
-            </Tooltip>
-          )}
+          {assigneeName &&
+            (isDragOverlay ? (
+              <Avatar className="size-6 border border-border">
+                <AvatarFallback className="bg-[var(--ds-background-selected)] text-[10px] font-semibold text-[var(--ds-text-selected)]">
+                  {getInitials(assigneeName)}
+                </AvatarFallback>
+              </Avatar>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <Avatar className="size-6 border border-border">
+                      <AvatarFallback className="bg-[var(--ds-background-selected)] text-[10px] font-semibold text-[var(--ds-text-selected)]">
+                        {getInitials(assigneeName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={4}>
+                  <span>
+                    {assigneeName}
+                    {assigneeCode ? ` (${assigneeCode})` : ''}
+                  </span>
+                </TooltipContent>
+              </Tooltip>
+            ))}
 
           {showMoveMenu && (
             <DropdownMenu>
@@ -185,6 +254,7 @@ export function KanbanIssueCard({
                   size="icon-xs"
                   disabled={isMoving}
                   aria-label="Ubah status"
+                  onPointerDown={(event) => event.stopPropagation()}
                   onClick={(event) => event.stopPropagation()}
                   onKeyDown={(event) => event.stopPropagation()}
                   className="text-muted-foreground hover:text-foreground"
@@ -234,6 +304,128 @@ export function KanbanIssueCard({
   );
 }
 
+function DraggableKanbanCard({
+  item,
+  itemId,
+  column,
+  columns,
+  canDrag,
+  isMoving,
+  onCardClick,
+  onMoveStatus,
+  getCardProps,
+  renderCard,
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `card:${itemId}`,
+    data: {
+      item,
+      itemId,
+      columnId: column.id,
+    },
+    disabled: !canDrag || isMoving,
+  });
+
+  if (typeof renderCard === 'function') {
+    return renderCard(item, {
+      column,
+      isMoving,
+      itemCanMove: canDrag,
+      isDraggable: canDrag,
+      isDragging,
+      dragRef: setNodeRef,
+      dragAttributes: attributes,
+      dragListeners: listeners,
+      onMoveStatus,
+    });
+  }
+
+  const cardProps =
+    typeof getCardProps === 'function'
+      ? getCardProps(item, { column, isMoving })
+      : {};
+
+  return (
+    <KanbanIssueCard
+      currentColumnId={column.id}
+      columns={columns}
+      canMove={canDrag}
+      isMoving={isMoving}
+      isDraggable={canDrag}
+      isDragging={isDragging}
+      dragRef={setNodeRef}
+      dragAttributes={attributes}
+      dragListeners={listeners}
+      onClick={onCardClick ? () => onCardClick(item) : undefined}
+      onMoveStatus={onMoveStatus}
+      {...cardProps}
+    />
+  );
+}
+
+function DroppableKanbanColumn({
+  column,
+  columnItems,
+  activeDrag,
+  canMove,
+  children,
+}) {
+  const { isOver, setNodeRef } = useDroppable({
+    id: `col:${column.id}`,
+    data: {
+      columnId: column.id,
+    },
+    disabled: !canMove,
+  });
+
+  const isDropTarget =
+    isOver &&
+    Boolean(activeDrag) &&
+    activeDrag.columnId !== column.id;
+  const dotClass =
+    COLUMN_DOT_CLASSES[column.tone] || COLUMN_DOT_CLASSES.neutral;
+
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={column.label}
+      data-column-id={column.id}
+      data-drop-target={isDropTarget ? 'true' : undefined}
+      className={cn(
+        'flex min-h-[260px] flex-col gap-2.5 rounded-[8px] border p-2.5 transition-colors duration-150',
+        isDropTarget
+          ? 'border-dashed border-[var(--ds-border-selected)] bg-[var(--ds-background-selected)]/45 ring-1 ring-[var(--ds-border-selected)]/30'
+          : 'border-border bg-[var(--ds-surface-sunken)]'
+      )}
+    >
+      <header className="flex items-center justify-between gap-2 px-1 py-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={cn('size-2 shrink-0 rounded-full', dotClass)}
+          />
+          <h3 className="truncate text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--ds-text-subtle)]">
+            {column.label}
+          </h3>
+        </div>
+        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-secondary px-1.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+          {columnItems.length}
+        </span>
+      </header>
+
+      <div className="flex flex-1 flex-col gap-2">
+        {children}
+
+        {isDropTarget && (
+          <div className="rounded-[6px] border border-dashed border-[var(--ds-border-selected)] bg-[var(--ds-background-selected)]/60 px-2.5 py-2 text-center text-[11px] font-medium text-[var(--ds-text-selected)]">
+            Lepaskan untuk pindah ke {column.label}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function KanbanBoard({
   columns = [],
   items = [],
@@ -253,11 +445,54 @@ export function KanbanBoard({
   emptyAction,
   className,
 }) {
+  const [activeDrag, setActiveDrag] = useState(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 6,
+      },
+    }),
+    useSensor(KeyboardSensor)
+  );
+
   const safeItems = Array.isArray(items) ? items : [];
   const isInitialLoading = loading && safeItems.length === 0;
   const isRefetching = loading && safeItems.length > 0;
   const gridColsClass =
     columns.length <= 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4';
+  const dragEnabled = Boolean(canMove && typeof onMoveStatus === 'function');
+
+  const handleDragStart = (event) => {
+    const data = event.active?.data?.current;
+    if (!data?.item) return;
+    setActiveDrag({
+      item: data.item,
+      itemId: data.itemId,
+      columnId: data.columnId,
+    });
+  };
+
+  const handleDragEnd = (event) => {
+    const data = event.active?.data?.current;
+    const targetColumnId = event.over?.data?.current?.columnId;
+    setActiveDrag(null);
+
+    if (
+      !dragEnabled ||
+      !data?.item ||
+      !targetColumnId ||
+      targetColumnId === data.columnId
+    ) {
+      return;
+    }
+
+    onMoveStatus(data.item, targetColumnId);
+  };
+
+  const handleDragCancel = () => {
+    setActiveDrag(null);
+  };
 
   if (error) {
     return (
@@ -332,45 +567,44 @@ export function KanbanBoard({
     );
   }
 
+  const overlayColumn = activeDrag
+    ? columns.find((col) => col.id === activeDrag.columnId) || null
+    : null;
+  const overlayCardProps =
+    activeDrag && typeof getCardProps === 'function'
+      ? getCardProps(activeDrag.item, { column: overlayColumn, isMoving: false })
+      : null;
+
   return (
-    <div
-      data-slot="kanban-board"
-      className={cn(
-        'grid grid-cols-1 gap-3 transition-opacity duration-150 md:grid-cols-2',
-        gridColsClass,
-        isRefetching && 'pointer-events-none opacity-65',
-        className
-      )}
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCorners}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
     >
-      {columns.map((column) => {
-        const columnItems = safeItems.filter(
-          (item) => getColumnId(item) === column.id
-        );
-        const dotClass =
-          COLUMN_DOT_CLASSES[column.tone] || COLUMN_DOT_CLASSES.neutral;
+      <div
+        data-slot="kanban-board"
+        className={cn(
+          'grid grid-cols-1 gap-3 transition-opacity duration-150 md:grid-cols-2',
+          gridColsClass,
+          isRefetching && 'pointer-events-none opacity-65',
+          className
+        )}
+      >
+        {columns.map((column) => {
+          const columnItems = safeItems.filter(
+            (item) => getColumnId(item) === column.id
+          );
 
-        return (
-          <section
-            key={column.id}
-            aria-label={column.label}
-            className="flex min-h-[260px] flex-col gap-2.5 rounded-[8px] border border-border bg-[var(--ds-surface-sunken)] p-2.5"
-          >
-            <header className="flex items-center justify-between gap-2 px-1 py-1">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className={cn('size-2 shrink-0 rounded-full', dotClass)}
-                />
-                <h3 className="truncate text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--ds-text-subtle)]">
-                  {column.label}
-                </h3>
-              </div>
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-secondary px-1.5 font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
-                {columnItems.length}
-              </span>
-            </header>
-
-            <div className="flex flex-1 flex-col gap-2">
+          return (
+            <DroppableKanbanColumn
+              key={column.id}
+              column={column}
+              columnItems={columnItems}
+              activeDrag={activeDrag}
+              canMove={dragEnabled}
+            >
               {columnItems.length === 0 ? (
                 <div className="flex flex-1 items-center justify-center rounded-[6px] border border-dashed border-border px-3 py-8 text-center text-xs text-muted-foreground">
                   {column.emptyLabel || 'Tidak ada item'}
@@ -378,43 +612,54 @@ export function KanbanBoard({
               ) : (
                 columnItems.map((item) => {
                   const itemId = getItemId(item);
-                  const isMoving = movingItemId !== null && movingItemId === itemId;
+                  const isMoving =
+                    movingItemId !== null && movingItemId === itemId;
                   const handleMove = onMoveStatus
                     ? (nextStatus) => onMoveStatus(item, nextStatus)
                     : undefined;
 
-                  if (typeof renderCard === 'function') {
-                    return renderCard(item, {
-                      column,
-                      isMoving,
-                      itemCanMove: canMove,
-                      onMoveStatus: handleMove,
-                    });
-                  }
-
-                  const cardProps =
-                    typeof getCardProps === 'function'
-                      ? getCardProps(item, { column, isMoving })
-                      : {};
-
                   return (
-                    <KanbanIssueCard
+                    <DraggableKanbanCard
                       key={itemId}
-                      currentColumnId={column.id}
+                      item={item}
+                      itemId={itemId}
+                      column={column}
                       columns={columns}
-                      canMove={canMove}
+                      canDrag={dragEnabled}
                       isMoving={isMoving}
-                      onClick={onCardClick ? () => onCardClick(item) : undefined}
+                      onCardClick={onCardClick}
                       onMoveStatus={handleMove}
-                      {...cardProps}
+                      getCardProps={getCardProps}
+                      renderCard={renderCard}
                     />
                   );
                 })
               )}
-            </div>
-          </section>
-        );
-      })}
-    </div>
+            </DroppableKanbanColumn>
+          );
+        })}
+      </div>
+
+      <DragOverlay dropAnimation={OVERLAY_DROP_ANIMATION}>
+        {activeDrag ? (
+          typeof renderCard === 'function' ? (
+            renderCard(activeDrag.item, {
+              column: overlayColumn,
+              isMoving: false,
+              itemCanMove: dragEnabled,
+              isDragOverlay: true,
+            })
+          ) : (
+            <KanbanIssueCard
+              isDragOverlay
+              currentColumnId={activeDrag.columnId}
+              columns={columns}
+              canMove={false}
+              {...(overlayCardProps || {})}
+            />
+          )
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 }
