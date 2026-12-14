@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -24,12 +24,13 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
-import { useWorkspaceShell } from '@/context/WorkspaceShellContext';
+import { useRouteIsActive, useWorkspaceShell } from '@/context/WorkspaceShellContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
   getDashboardItemForRole,
   getInitials,
   getNavGroupsForRole,
+  getNavTabGroupForLocation,
   ROLE_LABELS,
   ROLE_TONES,
 } from '@/lib/navigation';
@@ -63,6 +64,7 @@ import {
   PageHeader,
   StatusBadge,
   ThemeSwitch,
+  WorkspaceNavTabs,
 } from '@/components/workbalance';
 
 const SIDEBAR_STORAGE_KEY = 'wb_sidebar_collapsed';
@@ -582,6 +584,31 @@ function WorkspacePageContainer({
   children,
 }) {
   const { user } = useAuth();
+  const location = useLocation();
+  const isRouteActive = useRouteIsActive();
+  const cachedLocationRef = useRef({
+    pathname: location.pathname,
+    search: location.search,
+    tabGroup: getNavTabGroupForLocation(
+      user?.role,
+      location.pathname,
+      location.search
+    ),
+  });
+
+  if (isRouteActive) {
+    cachedLocationRef.current = {
+      pathname: location.pathname,
+      search: location.search,
+      tabGroup: getNavTabGroupForLocation(
+        user?.role,
+        location.pathname,
+        location.search
+      ),
+    };
+  }
+
+  const activeLocation = cachedLocationRef.current;
   const resolvedHeading = pageTitle || title;
 
   const normalizedParent = breadcrumb
@@ -596,6 +623,19 @@ function WorkspacePageContainer({
     ? ['WorkBalance', normalizedParent]
     : ['WorkBalance'];
 
+  const resolvedNavTabs =
+    navTabs === false
+      ? null
+      : navTabs ||
+        (activeLocation.tabGroup?.tabs?.length ? (
+          <WorkspaceNavTabs
+            tabs={activeLocation.tabGroup.tabs}
+            ariaLabel={activeLocation.tabGroup.label}
+            pathname={activeLocation.pathname}
+            search={activeLocation.search}
+          />
+        ) : null);
+
   const showHeaderBand = !hidePageHeader && Boolean(resolvedHeading);
 
   return (
@@ -605,7 +645,7 @@ function WorkspacePageContainer({
           <div
             className={cn(
               'mx-auto w-full max-w-[1480px] px-4 pt-4 sm:px-6 lg:px-8',
-              navTabs ? 'pb-0' : 'pb-4'
+              resolvedNavTabs ? 'pb-0' : 'pb-4'
             )}
           >
             <PageHeader
@@ -614,7 +654,7 @@ function WorkspacePageContainer({
               badge={headerExtra}
               description={description}
               actions={actions}
-              tabs={navTabs}
+              tabs={resolvedNavTabs}
             />
           </div>
         </div>

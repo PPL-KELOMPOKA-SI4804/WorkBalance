@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   Briefcase,
@@ -13,6 +14,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { useRouteIsActive } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials, ROLE_LABELS, ROLE_TONES } from '@/lib/navigation';
@@ -33,7 +35,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ConfirmDialog,
   DataTable,
@@ -79,8 +80,21 @@ function getDailyOvertimeThreshold(typeItem) {
 
 export default function EmployeesPage({ readOnly = false }) {
   const shouldReduceMotion = useReducedMotion();
+  const [searchParams] = useSearchParams();
+  const isRouteActive = useRouteIsActive();
 
-  const [activeTab, setActiveTab] = useState('employees');
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get('tab') === 'employment-types' ? 'employment-types' : 'employees'
+  );
+
+  useEffect(() => {
+    if (!isRouteActive) return;
+    setActiveTab(
+      searchParams.get('tab') === 'employment-types'
+        ? 'employment-types'
+        : 'employees'
+    );
+  }, [isRouteActive, searchParams]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -731,7 +745,13 @@ export default function EmployeesPage({ readOnly = false }) {
 
   return (
     <AppShell
-      title={readOnly ? 'Direktori Pegawai' : 'Pegawai'}
+      title={
+        activeTab === 'employment-types'
+          ? 'Jenis Kepegawaian'
+          : readOnly
+            ? 'Direktori Pegawai'
+            : 'Pegawai'
+      }
       breadcrumb={readOnly ? 'Organisasi' : 'Master Data'}
     >
       <div className="flex flex-col gap-6">
@@ -780,23 +800,52 @@ export default function EmployeesPage({ readOnly = false }) {
           </section>
         )}
 
-        {/* Row 2: Tabs (Pegawai / Jenis Kepegawaian) */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList>
-              <TabsTrigger value="employees" className="px-3">
-                Pegawai
-              </TabsTrigger>
-              <TabsTrigger value="employment-types" className="px-3">
-                Jenis Kepegawaian
-              </TabsTrigger>
-            </TabsList>
-          </div>
-
-          {/* Tab 1: Pegawai */}
-          <TabsContent value="employees">
-            <DataTable
-              title="Pegawai"
+        {/* Row 2: Active Module View synced with WorkspaceNavTabs */}
+        {activeTab === 'employment-types' ? (
+          <DataTable
+            title="Jenis Kepegawaian"
+            countLabel="kategori"
+            columns={typeColumns}
+            data={employmentTypes}
+            loading={loading}
+            error={errorMsg}
+            onRetry={loadAllData}
+            searchable
+            searchPlaceholder="Cari jenis kepegawaian..."
+            pageSize={10}
+            onRowClick={(typeItem) => setDetailType(typeItem)}
+            emptyTitle="Belum ada jenis kepegawaian"
+            emptyDescription="Tambahkan kategori hubungan kerja untuk menetapkan standar hari dan jam kerja normal."
+            emptyAction={
+              !readOnly ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={openCreateTypeSheet}
+                  className="h-8 rounded-[6px] px-3 text-xs"
+                >
+                  <Plus data-icon="inline-start" className="size-4" />
+                  Tambah Jenis Kepegawaian
+                </Button>
+              ) : undefined
+            }
+            actionsSlot={
+              !readOnly ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={openCreateTypeSheet}
+                  className="h-8 rounded-[6px] px-3 text-xs"
+                >
+                  <Plus data-icon="inline-start" className="size-4" />
+                  Tambah Jenis Kepegawaian
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <DataTable
+            title="Pegawai"
               countLabel="pegawai"
               columns={employeeColumns}
               data={employees}
@@ -947,59 +996,13 @@ export default function EmployeesPage({ readOnly = false }) {
                     onClick={openCreateEmployeeSheet}
                     className="h-8 rounded-[6px] px-3 text-xs"
                   >
-                    <Plus data-icon="inline-start" className="size-4" />
-                    Tambah Pegawai
-                  </Button>
-                ) : undefined
-              }
-            />
-          </TabsContent>
-
-          {/* Tab 2: Jenis Kepegawaian */}
-          <TabsContent value="employment-types">
-            <DataTable
-              title="Jenis Kepegawaian"
-              countLabel="kategori"
-              columns={typeColumns}
-              data={employmentTypes}
-              loading={loading}
-              error={errorMsg}
-              onRetry={loadAllData}
-              searchable
-              searchPlaceholder="Cari jenis kepegawaian..."
-              pageSize={10}
-              onRowClick={(typeItem) => setDetailType(typeItem)}
-              emptyTitle="Belum ada jenis kepegawaian"
-              emptyDescription="Tambahkan kategori hubungan kerja untuk menetapkan standar hari dan jam kerja normal."
-              emptyAction={
-                !readOnly ? (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={openCreateTypeSheet}
-                    className="h-8 rounded-[6px] px-3 text-xs"
-                  >
-                    <Plus data-icon="inline-start" className="size-4" />
-                    Tambah Jenis Kepegawaian
-                  </Button>
-                ) : undefined
-              }
-              actionsSlot={
-                !readOnly ? (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={openCreateTypeSheet}
-                    className="h-8 rounded-[6px] px-3 text-xs"
-                  >
-                    <Plus data-icon="inline-start" className="size-4" />
-                    Tambah Jenis Kepegawaian
-                  </Button>
-                ) : undefined
-              }
-            />
-          </TabsContent>
-        </Tabs>
+                  <Plus data-icon="inline-start" className="size-4" />
+                  Tambah Pegawai
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
       </div>
 
       {/* FormSheet: Employee Detail */}

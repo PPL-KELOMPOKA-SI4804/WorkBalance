@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { useRouteIsActive } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatDateTime, formatMonth, toISODateLocal } from '@/lib/format';
 import { extractApiError } from '@/services/api';
@@ -41,7 +43,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
@@ -73,12 +74,23 @@ function getDefaultDueDate() {
 }
 
 export default function RecommendationsAndActionsPage({ initialTab = 'recommendations' }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isRouteActive = useRouteIsActive();
+  const routePrefix = location.pathname.startsWith('/admin') ? '/admin' : '/manager';
   const defaultPeriod = useMemo(() => toISODateLocal().slice(0, 7), []);
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [activeTab, setActiveTab] = useState(() =>
+    location.pathname.endsWith('/improvement-actions') ? 'actions' : initialTab
+  );
 
   useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+    if (!isRouteActive) return;
+    setActiveTab(
+      location.pathname.endsWith('/improvement-actions')
+        ? 'actions'
+        : 'recommendations'
+    );
+  }, [isRouteActive, location.pathname]);
 
   // Recommendations state (FR-20)
   const [recLoading, setRecLoading] = useState(true);
@@ -284,7 +296,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       setCreateOpen(false);
       await Promise.all([loadActions(), loadRecommendations()]);
       if (createForm.recommendation_id) {
-        setActiveTab('actions');
+        navigate(`${routePrefix}/improvement-actions`);
       }
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal menyimpan rencana tindak lanjut perbaikan.').message);
@@ -731,7 +743,35 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
   );
 
   return (
-    <AppShell title="Rekomendasi & Tindak Lanjut" breadcrumb="Tindak Lanjut">
+    <AppShell
+      title={activeTab === 'actions' ? 'Monitoring Tindak Lanjut' : 'Rekomendasi Tindakan'}
+      breadcrumb="Analitik"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={openManualCreateModal}
+            className="h-8"
+          >
+            <Plus className="size-4" />
+            Tambah Rencana Manual
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={handleGenerateRecommendations}
+            disabled={recGenerating}
+            className="h-8"
+          >
+            {recGenerating ? <Spinner className="size-4" /> : <Sparkles className="size-4" />}
+            {recGenerating ? 'Mengevaluasi...' : 'Evaluasi Rekomendasi'}
+          </Button>
+        </div>
+      }
+    >
       <div className="flex flex-col gap-6">
         {/* Band 1: 4 Shared KPI Cards */}
         {initialKpiLoading ? (
@@ -784,53 +824,9 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
           </div>
         )}
 
-        {/* Band 2: Dual-Tab Workspace */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList>
-              <TabsTrigger value="recommendations" className="gap-2">
-                <Sparkles className="size-4" />
-                <span>Rekomendasi Otomatis</span>
-                <Badge variant="secondary" className="ml-1 tabular-nums">
-                  {recSummary.total ?? recommendations.length}
-                </Badge>
-              </TabsTrigger>
-              <TabsTrigger value="actions" className="gap-2">
-                <ClipboardCheck className="size-4" />
-                <span>Monitoring Tindak Lanjut</span>
-                <Badge variant="secondary" className="ml-1 tabular-nums">
-                  {actSummary.total ?? actions.length}
-                </Badge>
-              </TabsTrigger>
-            </TabsList>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={openManualCreateModal}
-                className="h-8"
-              >
-                <Plus className="size-4" />
-                Tambah Rencana Manual
-              </Button>
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={handleGenerateRecommendations}
-                disabled={recGenerating}
-                className="h-8"
-              >
-                {recGenerating ? <Spinner className="size-4" /> : <Sparkles className="size-4" />}
-                {recGenerating ? 'Mengevaluasi...' : 'Evaluasi Rekomendasi'}
-              </Button>
-            </div>
-          </div>
-
-          {/* TAB 1: RECOMMENDATIONS (FR-20) */}
-          <TabsContent value="recommendations" className="mt-0 flex flex-col gap-5">
+        {/* Band 2: Active View synced with URL WorkspaceNavTabs */}
+        {activeTab === 'recommendations' ? (
+          <div className="flex flex-col gap-5">
             <section className="flex flex-wrap items-end justify-between gap-3 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-4 shadow-[var(--ds-shadow-raised)]">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="flex flex-col gap-1.5">
@@ -970,22 +966,21 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
               onSearchChange={setRecSearch}
               emptyTitle="Belum ada rekomendasi untuk filter ini"
               emptyDescription="Jalankan Evaluasi Rekomendasi untuk memindai Workload Risk tinggi, dimensi Decent Work terendah, dan gap kompetensi pada periode terpilih."
-              emptyAction={
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleGenerateRecommendations}
-                  disabled={recGenerating}
-                >
-                  <Sparkles className="size-4" />
-                  Evaluasi Rekomendasi Sekarang
-                </Button>
-              }
-            />
-          </TabsContent>
-
-          {/* TAB 2: IMPROVEMENT ACTIONS & AUDIT (FR-21 & NFR-08) */}
-          <TabsContent value="actions" className="mt-0 flex flex-col gap-5">
+                emptyAction={
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleGenerateRecommendations}
+                    disabled={recGenerating}
+                  >
+                    <Sparkles className="size-4" />
+                    Evaluasi Rekomendasi Sekarang
+                  </Button>
+                }
+              />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5">
             <section className="flex flex-wrap items-end justify-between gap-3 rounded-[8px] border border-border bg-[var(--ds-surface-raised)] p-4 shadow-[var(--ds-shadow-raised)]">
               <div className="flex flex-wrap items-end gap-3">
                 {actionsViewMode === 'board' && (
@@ -1203,8 +1198,8 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                 })}
               />
             )}
-          </TabsContent>
-        </Tabs>
+          </div>
+        )}
 
         {/* Governance & NFR-08 Audit Footer */}
         <footer className="flex items-start gap-3 rounded-[8px] border border-info-border bg-info-subtle px-4 py-3 text-xs text-foreground">

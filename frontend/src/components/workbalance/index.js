@@ -3,6 +3,7 @@ export { BrandLogo } from './BrandLogo';
 export { ThemeSwitch } from './ThemeSwitch';
 export { HeroBentoCard } from './HeroBentoCard';
 export { PageHeader } from './PageHeader';
+export { WorkspaceNavTabs } from './WorkspaceNavTabs';
 export { KpiStatCard } from './KpiStatCard';
 export { StatusBadge } from './StatusBadge';
 export { IssueKeyChip } from './IssueKeyChip';

@@ -46,16 +46,10 @@ const WORKSPACE_ROUTES = [
   { key: 'admin-analytics-trends', path: '/admin/analytics-trends', allowedRoles: ['admin'], element: <AnalyticsTrendsPage /> },
   { key: 'admin-reports', path: '/admin/reports', allowedRoles: ['admin'], element: <WorkConditionReportsPage /> },
   {
-    key: 'admin-recommendations',
-    path: '/admin/recommendations',
+    key: 'admin-recommendations-actions',
+    paths: ['/admin/recommendations', '/admin/improvement-actions'],
     allowedRoles: ['admin'],
-    element: <RecommendationsAndActionsPage initialTab="recommendations" />,
-  },
-  {
-    key: 'admin-improvement-actions',
-    path: '/admin/improvement-actions',
-    allowedRoles: ['admin'],
-    element: <RecommendationsAndActionsPage initialTab="actions" />,
+    element: <RecommendationsAndActionsPage />,
   },
 
   // Manager routes
@@ -76,16 +70,10 @@ const WORKSPACE_ROUTES = [
   { key: 'manager-analytics-trends', path: '/manager/analytics-trends', allowedRoles: ['manager'], element: <AnalyticsTrendsPage /> },
   { key: 'manager-reports', path: '/manager/reports', allowedRoles: ['manager'], element: <WorkConditionReportsPage /> },
   {
-    key: 'manager-recommendations',
-    path: '/manager/recommendations',
+    key: 'manager-recommendations-actions',
+    paths: ['/manager/recommendations', '/manager/improvement-actions'],
     allowedRoles: ['manager'],
-    element: <RecommendationsAndActionsPage initialTab="recommendations" />,
-  },
-  {
-    key: 'manager-improvement-actions',
-    path: '/manager/improvement-actions',
-    allowedRoles: ['manager'],
-    element: <RecommendationsAndActionsPage initialTab="actions" />,
+    element: <RecommendationsAndActionsPage />,
   },
 
   // Employee routes
