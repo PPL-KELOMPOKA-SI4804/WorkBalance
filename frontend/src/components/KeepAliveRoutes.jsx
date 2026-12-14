@@ -171,7 +171,6 @@ export function KeepAliveRoutes({ routes = [], fallback = null }) {
             <div
               data-keep-alive-key={entry.key}
               hidden={!isActive}
-              aria-hidden={!isActive || undefined}
               className={isActive ? 'contents' : 'hidden'}
             >
               {entry.element}

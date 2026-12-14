@@ -1199,7 +1199,6 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
                 searchPlaceholder="Cari judul, rencana, departemen, atau nama PIC..."
                 searchValue={actSearch}
                 onSearchChange={setActSearch}
-                actionsSlot={actionsViewSwitcher}
                 emptyTitle="Belum ada rencana tindak lanjut"
                 emptyDescription="Adopsi rekomendasi dari tab Rekomendasi Otomatis atau buat rencana tindak lanjut manual dengan menetapkan PIC dan tenggat waktu."
                 emptyAction={
