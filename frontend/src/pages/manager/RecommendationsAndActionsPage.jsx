@@ -22,7 +22,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
-import { useRouteIsActive } from '@/context/WorkspaceShellContext';
+import {
+  markWorkspaceMutated,
+  useRouteIsActive,
+} from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatDateTime, formatMonth, toISODateLocal } from '@/lib/format';
 import { extractApiError } from '@/services/api';
@@ -146,9 +149,11 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadRecommendations = useCallback(async () => {
-    setRecLoading(true);
-    setRecError('');
+  const loadRecommendations = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setRecLoading(true);
+      setRecError('');
+    }
     try {
       const data = await recommendationService.getRecommendations({
         period: recPeriod,
@@ -160,15 +165,21 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       });
       setRecPayload(data);
     } catch (err) {
-      setRecError(extractApiError(err, 'Gagal memuat daftar rekomendasi tindakan.').message);
+      if (!silent) {
+        setRecError(extractApiError(err, 'Gagal memuat daftar rekomendasi tindakan.').message);
+      }
     } finally {
-      setRecLoading(false);
+      if (!silent) {
+        setRecLoading(false);
+      }
     }
   }, [recPeriod, recDepartmentId, recTrigger, recPriority, recAdopted, recSearch]);
 
-  const loadActions = useCallback(async () => {
-    setActLoading(true);
-    setActError('');
+  const loadActions = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setActLoading(true);
+      setActError('');
+    }
     try {
       const data = await improvementActionService.getImprovementActions({
         department_id: actDepartmentId,
@@ -178,9 +189,13 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       });
       setActPayload(data);
     } catch (err) {
-      setActError(extractApiError(err, 'Gagal memuat rencana tindak lanjut perbaikan.').message);
+      if (!silent) {
+        setActError(extractApiError(err, 'Gagal memuat rencana tindak lanjut perbaikan.').message);
+      }
     } finally {
-      setActLoading(false);
+      if (!silent) {
+        setActLoading(false);
+      }
     }
   }, [actDepartmentId, actStatus, actPicId, actSearch]);
 
@@ -192,8 +207,12 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
     loadActions();
   }, [loadActions]);
 
-  useRefetchOnFocus(loadRecommendations);
-  useRefetchOnFocus(loadActions);
+  useRefetchOnFocus(() => loadRecommendations({ silent: true }), {
+    scope: 'recommendations',
+  });
+  useRefetchOnFocus(() => loadActions({ silent: true }), {
+    scope: 'improvement-actions',
+  });
 
   const handleGenerateRecommendations = async () => {
     setRecGenerating(true);
@@ -205,6 +224,7 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
       if (res?.data) {
         setRecPayload(res.data);
       }
+      markWorkspaceMutated('recommendations');
       const created = res?.data?.generated_count ?? 0;
       const updated = res?.data?.updated_count ?? 0;
       toast.success(
@@ -294,7 +314,11 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
           : 'Rencana tindak lanjut manual berhasil ditambahkan.'
       );
       setCreateOpen(false);
-      await Promise.all([loadActions(), loadRecommendations()]);
+      markWorkspaceMutated('improvement-actions');
+      await Promise.all([
+        loadActions({ silent: true }),
+        loadRecommendations({ silent: true }),
+      ]);
       if (createForm.recommendation_id) {
         navigate(`${routePrefix}/improvement-actions`);
       }
@@ -358,8 +382,9 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
         }));
       }
 
+      markWorkspaceMutated('improvement-actions');
       toast.success('Progres tindak lanjut diperbarui dan tercatat ke jejak audit.');
-      await loadActions();
+      await loadActions({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal memperbarui progres tindak lanjut.').message);
     } finally {
@@ -370,15 +395,62 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
   const handleMoveActionStatus = useCallback(
     async (actionRow, nextStatus) => {
       if (!actionRow || actionRow.status === nextStatus) return;
+
+      const previousStatus = actionRow.status;
+      const previousUpdatesCount = actionRow.updates_count;
+      const nextUpdatesCount = Number(previousUpdatesCount || 0) + 1;
+
       setMovingActionId(actionRow.id);
+      setActPayload((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          improvement_actions: (prev.improvement_actions || []).map((item) =>
+            item.id === actionRow.id
+              ? { ...item, status: nextStatus, updates_count: nextUpdatesCount }
+              : item
+          ),
+        };
+      });
+      setSelectedAction((prev) =>
+        prev?.id === actionRow.id
+          ? { ...prev, status: nextStatus, updates_count: nextUpdatesCount }
+          : prev
+      );
+
       try {
         await improvementActionService.updateImprovementAction(actionRow.id, {
           status: nextStatus,
           notes: 'Status diperbarui melalui papan Kanban.',
         });
+        markWorkspaceMutated('improvement-actions');
         toast.success('Status tindak lanjut diperbarui dan tercatat ke jejak audit.');
-        await loadActions();
+        await loadActions({ silent: true });
       } catch (err) {
+        setActPayload((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            improvement_actions: (prev.improvement_actions || []).map((item) =>
+              item.id === actionRow.id
+                ? {
+                    ...item,
+                    status: previousStatus,
+                    updates_count: previousUpdatesCount,
+                  }
+                : item
+            ),
+          };
+        });
+        setSelectedAction((prev) =>
+          prev?.id === actionRow.id
+            ? {
+                ...prev,
+                status: previousStatus,
+                updates_count: previousUpdatesCount,
+              }
+            : prev
+        );
         toast.error(extractApiError(err, 'Gagal memperbarui status tindak lanjut.').message);
       } finally {
         setMovingActionId(null);
@@ -392,13 +464,17 @@ export default function RecommendationsAndActionsPage({ initialTab = 'recommenda
     setDeleteLoading(true);
     try {
       await improvementActionService.deleteImprovementAction(deleteTarget.id);
+      markWorkspaceMutated('improvement-actions');
       toast.success('Rencana tindak lanjut berhasil dihapus.');
       setDeleteTarget(null);
       if (selectedAction?.id === deleteTarget.id) {
         setDetailOpen(false);
         setSelectedAction(null);
       }
-      await Promise.all([loadActions(), loadRecommendations()]);
+      await Promise.all([
+        loadActions({ silent: true }),
+        loadRecommendations({ silent: true }),
+      ]);
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal menghapus rencana tindak lanjut.').message);
     } finally {
