@@ -12,7 +12,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
-import { useRouteIsActive } from '@/context/WorkspaceShellContext';
+import { markWorkspaceMutated, useRouteIsActive } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -213,9 +213,12 @@ export default function CompetenciesPage({ readOnly = false }) {
   const [deletingCatalog, setDeletingCatalog] = useState(null);
   const [deleteCatalogLoading, setDeleteCatalogLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     const hasCatalogFilters = Boolean(catalogSearch.trim() || catalogCategoryFilter);
 
@@ -275,11 +278,15 @@ export default function CompetenciesPage({ readOnly = false }) {
         setDepartments(deptRes || []);
       }
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat data kompetensi dan kesenjangan pegawai.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat data kompetensi dan kesenjangan pegawai.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [
     search,
@@ -296,7 +303,7 @@ export default function CompetenciesPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasAssessmentFilters = useMemo(
     () =>
@@ -430,7 +437,8 @@ export default function CompetenciesPage({ readOnly = false }) {
         toast.success(res.message || 'Penilaian kompetensi pegawai berhasil disimpan.');
       }
       setAssessmentSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       setAssessmentFormError(
         extractApiError(err, 'Gagal menyimpan penilaian kompetensi pegawai.').message
@@ -453,7 +461,8 @@ export default function CompetenciesPage({ readOnly = false }) {
         setDetailSheetOpen(false);
         setSelectedAssessment(null);
       }
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(
         extractApiError(err, 'Catatan kompetensi pegawai tidak dapat dihapus.').message
@@ -514,7 +523,8 @@ export default function CompetenciesPage({ readOnly = false }) {
         toast.success(res.message || 'Kompetensi baru berhasil ditambahkan.');
       }
       setCatalogSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       setCatalogFormError(
         extractApiError(err, 'Gagal menyimpan data katalog kompetensi.').message
@@ -532,7 +542,8 @@ export default function CompetenciesPage({ readOnly = false }) {
       const res = await competencyService.deleteCompetency(deletingCatalog.id);
       toast.success(res.message || 'Data kompetensi berhasil dihapus.');
       setDeletingCatalog(null);
-      await loadAllData();
+      markWorkspaceMutated('competencies');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Kompetensi tidak dapat dihapus.').message);
       setDeletingCatalog(null);

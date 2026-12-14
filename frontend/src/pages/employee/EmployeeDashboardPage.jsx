@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import {
   daysUntilDate,
@@ -152,9 +153,12 @@ export default function EmployeeDashboardPage() {
     activity_description: '',
   });
 
-  const loadWorkspace = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadWorkspace = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const [logsRes, assignRes, riskRes, trainingRes, surveyRes] = await Promise.allSettled([
@@ -167,9 +171,11 @@ export default function EmployeeDashboardPage() {
 
       const allFailed = [logsRes, assignRes, riskRes].every((r) => r.status === 'rejected');
       if (allFailed) {
-        setErrorMsg(
-          extractApiError(logsRes.reason, 'Gagal memuat ringkasan ruang kerja pegawai.').message
-        );
+        if (!silent) {
+          setErrorMsg(
+            extractApiError(logsRes.reason, 'Gagal memuat ringkasan ruang kerja pegawai.').message
+          );
+        }
         return;
       }
 
@@ -205,7 +211,9 @@ export default function EmployeeDashboardPage() {
         setPendingSurveysCount(pending);
       }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -213,7 +221,7 @@ export default function EmployeeDashboardPage() {
     loadWorkspace();
   }, [loadWorkspace]);
 
-  useRefetchOnFocus(loadWorkspace);
+  useRefetchOnFocus(() => loadWorkspace({ silent: true }));
 
   const activeAssignments = useMemo(
     () => assignments.filter((a) => a.status !== 'completed' && a.status !== 'cancelled'),
@@ -335,7 +343,8 @@ export default function EmployeeDashboardPage() {
       });
       toast.success('Log kerja tersimpan.');
       setLogSheetOpen(false);
-      await loadWorkspace();
+      markWorkspaceMutated('work-logs');
+      await loadWorkspace({ silent: true });
     } catch (err) {
       setLogFormError(
         extractApiError(err, 'Gagal menyimpan log kerja. Periksa isian Anda.').message

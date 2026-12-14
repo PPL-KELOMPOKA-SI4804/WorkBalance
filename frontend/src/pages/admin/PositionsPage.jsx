@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -98,9 +99,12 @@ export default function PositionsPage({ readOnly = false }) {
   const [deletingPosition, setDeletingPosition] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     const hasFilters = Boolean(search.trim() || levelFilter);
 
@@ -118,9 +122,13 @@ export default function PositionsPage({ readOnly = false }) {
       setAllPositions(unfilteredPositions || list);
       setHasLoaded(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data jabatan organisasi.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data jabatan organisasi.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, levelFilter]);
 
@@ -128,7 +136,7 @@ export default function PositionsPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || levelFilter),
@@ -220,7 +228,8 @@ export default function PositionsPage({ readOnly = false }) {
         toast.success(res.message || 'Data jabatan berhasil ditambahkan.');
       }
       setSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('positions');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(extractApiError(err, 'Gagal menyimpan data jabatan.').message);
     } finally {
@@ -238,7 +247,8 @@ export default function PositionsPage({ readOnly = false }) {
       toast.success(res.message || 'Data jabatan berhasil dihapus.');
       setDeletingPosition(null);
       setDetailPosition((prev) => (prev?.id === targetId ? null : prev));
-      await loadAllData();
+      markWorkspaceMutated('positions');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Jabatan tidak dapat dihapus.').message);
       setDeletingPosition(null);

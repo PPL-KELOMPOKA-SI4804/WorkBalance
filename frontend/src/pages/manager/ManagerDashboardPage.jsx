@@ -104,9 +104,12 @@ export default function ManagerDashboardPage() {
   // Slide-over detail sheet for single employee 4 sub-indicators
   const [selectedEmployee, setSelectedEmployee] = useState(null);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadDashboard = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await managerDashboardService.getDashboardSummary({
@@ -116,14 +119,18 @@ export default function ManagerDashboardPage() {
       });
       setDashboard(data);
     } catch (err) {
-      setErrorMsg(
-        extractApiError(
-          err,
-          'Gagal memuat ringkasan kondisi kerja tim.'
-        ).message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(
+            err,
+            'Gagal memuat ringkasan kondisi kerja tim.'
+          ).message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [departmentFilter, periodMonth, search]);
 
@@ -131,7 +138,7 @@ export default function ManagerDashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
-  useRefetchOnFocus(loadDashboard);
+  useRefetchOnFocus(() => loadDashboard({ silent: true }));
 
   const departments = dashboard?.departments || [];
   const kpi = dashboard?.kpi_summary || {};

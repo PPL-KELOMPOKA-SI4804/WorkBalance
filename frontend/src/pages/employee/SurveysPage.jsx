@@ -11,6 +11,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatMonth, toApiMonth } from '@/lib/format';
 import { extractApiError } from '@/services/api';
@@ -186,9 +187,12 @@ export default function SurveysPage() {
   const [responseFormError, setResponseFormError] = useState('');
   const [responseSubmitting, setResponseSubmitting] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await surveyService.getSurveys({
@@ -199,11 +203,15 @@ export default function SurveysPage() {
       setSurveys(data?.surveys || []);
       setSummary(data?.summary || {});
     } catch (err) {
-      setErrorMsg(
-        extractApiError(err, 'Gagal memuat data survei kondisi kerja.').message
-      );
+      if (!silent) {
+        setErrorMsg(
+          extractApiError(err, 'Gagal memuat data survei kondisi kerja.').message
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, activeFilter]);
 
@@ -211,7 +219,7 @@ export default function SurveysPage() {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || activeFilter),
@@ -282,7 +290,8 @@ export default function SurveysPage() {
         toast.success(res.message || 'Periode survei kondisi kerja berhasil dibuat.');
       }
       setSurveySheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('surveys');
+      await loadAllData({ silent: true });
     } catch (err) {
       setSurveyFormError(
         extractApiError(err, 'Gagal menyimpan survei kondisi kerja.').message
@@ -300,7 +309,8 @@ export default function SurveysPage() {
       const res = await surveyService.deleteSurvey(deletingSurvey.id);
       toast.success(res.message || 'Survei kondisi kerja berhasil dihapus.');
       setDeletingSurvey(null);
-      await loadAllData();
+      markWorkspaceMutated('surveys');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Survei tidak dapat dihapus.').message);
       setDeletingSurvey(null);
@@ -349,7 +359,8 @@ export default function SurveysPage() {
         toast.success(res.message || 'Respons survei Anda berhasil dikirim.');
       }
       setResponseSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('surveys');
+      await loadAllData({ silent: true });
     } catch (err) {
       setResponseFormError(
         extractApiError(err, 'Gagal mengirim respons survei.').message

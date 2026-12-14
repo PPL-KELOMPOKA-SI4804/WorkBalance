@@ -14,7 +14,10 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
-import { useRouteIsActive } from '@/context/WorkspaceShellContext';
+import {
+  markWorkspaceMutated,
+  useRouteIsActive,
+} from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials, ROLE_LABELS, ROLE_TONES } from '@/lib/navigation';
@@ -142,9 +145,12 @@ export default function EmployeesPage({ readOnly = false }) {
   const [deletingType, setDeletingType] = useState(null);
   const [deleteTypeLoading, setDeleteTypeLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const [empRes, typesRes, deptRes, posRes] = await Promise.all([
@@ -173,9 +179,13 @@ export default function EmployeesPage({ readOnly = false }) {
       setPositions(posRes || []);
       setHasLoaded(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data master pegawai.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data master pegawai.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, statusFilter, departmentFilter, typeFilter]);
 
@@ -183,7 +193,7 @@ export default function EmployeesPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () => Boolean(search.trim() || statusFilter || departmentFilter || typeFilter),
@@ -272,7 +282,8 @@ export default function EmployeesPage({ readOnly = false }) {
         toast.success(res.message || 'Data pegawai berhasil ditambahkan.');
       }
       setEmployeeSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       setEmployeeFormError(extractApiError(err, 'Gagal menyimpan data pegawai.').message);
     } finally {
@@ -290,7 +301,8 @@ export default function EmployeesPage({ readOnly = false }) {
       toast.success(res.message || 'Data pegawai berhasil dihapus.');
       setDeletingEmployee(null);
       setDetailEmployee((prev) => (prev?.id === targetId ? null : prev));
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal menghapus pegawai.').message);
       setDeletingEmployee(null);
@@ -338,7 +350,8 @@ export default function EmployeesPage({ readOnly = false }) {
         toast.success(res.message || 'Jenis kepegawaian berhasil ditambahkan.');
       }
       setTypeSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       setTypeFormError(extractApiError(err, 'Gagal menyimpan jenis kepegawaian.').message);
     } finally {
@@ -356,7 +369,8 @@ export default function EmployeesPage({ readOnly = false }) {
       toast.success(res.message || 'Jenis kepegawaian berhasil dihapus.');
       setDeletingType(null);
       setDetailType((prev) => (prev?.id === targetId ? null : prev));
-      await loadAllData();
+      markWorkspaceMutated('employees');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Jenis kepegawaian tidak dapat dihapus.').message);
       setDeletingType(null);

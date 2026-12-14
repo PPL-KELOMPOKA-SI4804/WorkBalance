@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useAuth } from '@/context/AuthContext';
+import { markWorkspaceMutated } from '@/context/WorkspaceShellContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatDate, formatDateTime, toApiDate, toISODateLocal } from '@/lib/format';
 import { getInitials } from '@/lib/navigation';
@@ -155,9 +156,12 @@ export default function WorkLogsPage({ readOnly = false }) {
   const [deletingLog, setDeletingLog] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadAllData = useCallback(async (options) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
 
     try {
       const data = await workLogService.getWorkLogs({
@@ -186,9 +190,13 @@ export default function WorkLogsPage({ readOnly = false }) {
       );
       setHasLoadedOnce(true);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Gagal memuat data work log dan realisasi kerja.').message);
+      if (!silent) {
+        setErrorMsg(extractApiError(err, 'Gagal memuat data work log dan realisasi kerja.').message);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [search, assignmentFilter, employeeFilter, departmentFilter, dateFrom, dateTo]);
 
@@ -196,7 +204,7 @@ export default function WorkLogsPage({ readOnly = false }) {
     loadAllData();
   }, [loadAllData]);
 
-  useRefetchOnFocus(loadAllData);
+  useRefetchOnFocus(() => loadAllData({ silent: true }));
 
   const hasActiveFilters = useMemo(
     () =>
@@ -336,7 +344,8 @@ export default function WorkLogsPage({ readOnly = false }) {
         toast.success(res.message || 'Catatan work log berhasil disimpan.');
       }
       setFormSheetOpen(false);
-      await loadAllData();
+      markWorkspaceMutated('work-logs');
+      await loadAllData({ silent: true });
     } catch (err) {
       setFormError(extractApiError(err, 'Gagal menyimpan catatan work log.').message);
     } finally {
@@ -351,7 +360,8 @@ export default function WorkLogsPage({ readOnly = false }) {
       const res = await workLogService.deleteWorkLog(deletingLog.id);
       toast.success(res.message || 'Catatan work log berhasil dihapus.');
       setDeletingLog(null);
-      await loadAllData();
+      markWorkspaceMutated('work-logs');
+      await loadAllData({ silent: true });
     } catch (err) {
       toast.error(extractApiError(err, 'Gagal menghapus catatan work log.').message);
       setDeletingLog(null);
