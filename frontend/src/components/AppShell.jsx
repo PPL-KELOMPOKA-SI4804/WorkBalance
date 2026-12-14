@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
+import { useWorkspaceShell } from '@/context/WorkspaceShellContext';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
   getDashboardItemForRole,
@@ -250,6 +251,10 @@ function SidebarNav({
       let changed = false;
       const next = { ...prev };
       for (const g of groups) {
+        if (!(g.id in next)) {
+          next[g.id] = true;
+          changed = true;
+        }
         if (g.items.some((item) => item.to === pathname) && !next[g.id]) {
           next[g.id] = true;
           changed = true;
@@ -269,13 +274,15 @@ function SidebarNav({
   return (
     <div
       className={cn(
-        'flex flex-1 flex-col gap-3 overflow-y-auto',
-        collapsed ? 'items-center px-1.5 py-2.5' : 'px-2.5 py-3'
+        'flex flex-1 flex-col overflow-x-hidden overflow-y-auto',
+        collapsed
+          ? 'no-scrollbar items-center gap-1.5 px-1.5 py-2'
+          : 'gap-3 px-2.5 py-3'
       )}
     >
       {/* Top Workspace Overview Link */}
       {dashboardItem && (
-        <div className={cn(collapsed ? 'w-full flex justify-center' : 'w-full')}>
+        <div className={cn(collapsed ? 'flex w-full justify-center' : 'w-full')}>
           {collapsed ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -285,7 +292,7 @@ function SidebarNav({
                   aria-current={isDashboardActive ? 'page' : undefined}
                   aria-label={dashboardItem.label}
                   className={cn(
-                    'relative flex size-9 items-center justify-center rounded-[6px] transition-colors duration-150',
+                    'relative flex size-8 items-center justify-center rounded-[6px] transition-colors duration-150',
                     isDashboardActive
                       ? 'bg-[var(--ds-background-selected)] text-[var(--ds-text-selected)]'
                       : 'text-sidebar-foreground hover:bg-hover-surface hover:text-foreground'
@@ -354,13 +361,13 @@ function SidebarNav({
       )}
 
       {/* Jira Collapsible Navigation Sections */}
-      <div className={cn('flex flex-col', collapsed ? 'w-full gap-2' : 'gap-2')}>
+      <div className={cn('flex flex-col', collapsed ? 'w-full gap-1.5' : 'gap-2')}>
         {groups.map((group) => {
           const isOpen = Boolean(openGroups[group.id]);
 
           if (collapsed) {
             return (
-              <div key={group.id} className="flex flex-col items-center gap-1 border-t border-border pt-2">
+              <div key={group.id} className="flex flex-col items-center gap-0.5 border-t border-border pt-1.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = pathname === item.to;
@@ -373,7 +380,7 @@ function SidebarNav({
                           aria-current={isActive ? 'page' : undefined}
                           aria-label={item.label}
                           className={cn(
-                            'relative flex size-9 items-center justify-center rounded-[6px] transition-colors duration-150',
+                            'relative flex size-8 items-center justify-center rounded-[6px] transition-colors duration-150',
                             isActive
                               ? 'bg-[var(--ds-background-selected)] text-[var(--ds-text-selected)]'
                               : 'text-sidebar-foreground hover:bg-hover-surface hover:text-foreground'
@@ -522,7 +529,7 @@ function RegulatoryFooter({ collapsed }) {
   );
 }
 
-export default function AppShell({
+function renderMainContent({
   title,
   breadcrumb,
   description,
@@ -531,11 +538,38 @@ export default function AppShell({
   hidePageHeader = false,
   children,
 }) {
+  const normalizedParent = breadcrumb
+    ? String(breadcrumb).split('/')[0].trim()
+    : '';
+  const showBreadcrumb =
+    Boolean(normalizedParent) &&
+    normalizedParent.toLowerCase() !== String(title || '').trim().toLowerCase();
+
+  const breadcrumbItems = showBreadcrumb
+    ? ['WorkBalance', normalizedParent]
+    : ['WorkBalance'];
+
+  return (
+    <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
+      {!hidePageHeader && title && (
+        <PageHeader
+          className="mb-5"
+          breadcrumbs={breadcrumbItems}
+          title={title}
+          badge={headerExtra}
+          description={description}
+          actions={actions}
+        />
+      )}
+      {children}
+    </main>
+  );
+}
+
+export function PersistentAppShell({ children }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-
-  useDocumentTitle(title);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -551,17 +585,6 @@ export default function AppShell({
   const initials = getInitials(user?.employee?.full_name, user?.email);
   const employeeCode = user?.employee?.employee_code;
   const departmentName = user?.employee?.department?.name;
-
-  const normalizedParent = breadcrumb
-    ? String(breadcrumb).split('/')[0].trim()
-    : '';
-  const showBreadcrumb =
-    Boolean(normalizedParent) &&
-    normalizedParent.toLowerCase() !== String(title || '').trim().toLowerCase();
-
-  const breadcrumbItems = showBreadcrumb
-    ? ['WorkBalance', normalizedParent]
-    : ['WorkBalance'];
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -877,19 +900,7 @@ export default function AppShell({
             collapsed ? 'lg:pl-14' : 'lg:pl-60'
           )}
         >
-          <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
-            {!hidePageHeader && title && (
-              <PageHeader
-                className="mb-5"
-                breadcrumbs={breadcrumbItems}
-                title={title}
-                badge={headerExtra}
-                description={description}
-                actions={actions}
-              />
-            )}
-            {children}
-          </main>
+          {children}
         </div>
       </div>
 
@@ -901,4 +912,33 @@ export default function AppShell({
       />
     </div>
   );
+}
+
+export default function AppShell({
+  title,
+  breadcrumb,
+  description,
+  actions,
+  headerExtra,
+  hidePageHeader = false,
+  children,
+}) {
+  useDocumentTitle(title);
+  const { isInsidePersistentShell } = useWorkspaceShell();
+
+  const content = renderMainContent({
+    title,
+    breadcrumb,
+    description,
+    actions,
+    headerExtra,
+    hidePageHeader,
+    children,
+  });
+
+  if (isInsidePersistentShell) {
+    return content;
+  }
+
+  return <PersistentAppShell>{content}</PersistentAppShell>;
 }
