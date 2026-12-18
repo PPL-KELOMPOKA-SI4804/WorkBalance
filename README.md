@@ -172,6 +172,7 @@ cp .env.example .env
 php artisan key:generate
 # isi koneksi MySQL di .env (variabel DB_*)
 # APP_TIMEZONE bawaan Asia/Jakarta agar "hari ini" sesuai WIB
+# JWT_SECRET boleh dikosongkan saat development; kunci token diturunkan dari APP_KEY
 php artisan migrate --seed
 php artisan serve
 
@@ -192,6 +193,8 @@ Memeriksa build frontend (dari folder `frontend`):
 ```bash
 npm run build
 ```
+
+Catatan untuk clone lama: project dulu berada di folder `workbalance/` sebelum dipindah ke root repo. Jika folder `workbalance/` masih muncul sebagai untracked (isinya hanya `vendor/`, `node_modules/`, `dist/`, cache, dan `.env` lama), folder itu aman dihapus. Kode yang dipakai ada di `backend/` dan `frontend/`.
 
 ## Product backlog
 
