@@ -146,6 +146,7 @@ class WorkLogService
                     'id' => $assignment->id,
                     'task_id' => $assignment->task_id,
                     'employee_id' => $assignment->employee_id,
+                    'assigned_date' => $assignment->assigned_at?->toDateString(),
                     'deadline' => $assignment->deadline?->format('Y-m-d'),
                     'status' => $assignment->status,
                     'work_logs_count' => (int) ($assignment->work_logs_count ?? 0),
@@ -262,6 +263,10 @@ class WorkLogService
         $workDate = Carbon::parse((string) $data['work_date'])->toDateString();
         $hoursSpent = round((float) $data['hours_spent'], 2);
 
+        if ($assignment) {
+            $this->guardWorkDateNotBeforeAssignment($assignment, $workDate);
+        }
+
         $workLog = DB::transaction(function () use ($data, $employee, $assignment, $workDate, $hoursSpent) {
             $this->guardDailyHoursLimit($employee->id, $workDate, $hoursSpent);
 
@@ -324,6 +329,10 @@ class WorkLogService
         $targetHours = array_key_exists('hours_spent', $data)
             ? round((float) $data['hours_spent'], 2)
             : round((float) $workLog->hours_spent, 2);
+
+        if ($assignment && (array_key_exists('work_date', $data) || array_key_exists('task_assignment_id', $data))) {
+            $this->guardWorkDateNotBeforeAssignment($assignment, $targetDate);
+        }
 
         DB::transaction(function () use ($workLog, $employee, $data, $assignment, $targetDate, $targetHours) {
             $this->guardDailyHoursLimit($employee->id, $targetDate, $targetHours, $workLog->id);
@@ -395,6 +404,27 @@ class WorkLogService
 
         if ($assignment->task && $assignment->task->status === 'cancelled') {
             throw new ConflictHttpException('Tidak dapat mencatat work log pada tugas yang berstatus dibatalkan.');
+        }
+    }
+
+    /**
+     * Reject a work log dated before the assignment was given to the employee.
+     *
+     * Compared by date only: assigned_at is a datetime, so work logged later on
+     * the same day the task was assigned is still allowed.
+     */
+    private function guardWorkDateNotBeforeAssignment(TaskAssignment $assignment, string $workDate): void
+    {
+        if ($assignment->assigned_at === null) {
+            return;
+        }
+
+        $assignedDate = $assignment->assigned_at->toDateString();
+
+        if ($workDate < $assignedDate) {
+            throw new ConflictHttpException(
+                'Tanggal kerja tidak boleh lebih awal dari tanggal penugasan ('.$assignedDate.').'
+            );
         }
     }
 

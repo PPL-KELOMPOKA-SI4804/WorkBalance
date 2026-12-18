@@ -259,6 +259,15 @@ export default function WorkLogsPage({ readOnly = false }) {
     return eligible;
   }, [assignments, editingLog, isAdmin, form.employee_id, defaultEmployeeId]);
 
+  // Work cannot be logged before the selected assignment was given (backend returns 409 otherwise)
+  const selectedAssignmentDate = useMemo(() => {
+    if (!form.task_assignment_id) return '';
+    const selected = modalEligibleAssignments.find(
+      (item) => String(item.id) === String(form.task_assignment_id),
+    );
+    return selected?.assigned_date || toApiDate(selected?.assigned_at) || '';
+  }, [modalEligibleAssignments, form.task_assignment_id]);
+
   const openDetailSheet = useCallback(async (log) => {
     setDetailLog(log);
     setDetailSheetOpen(true);
@@ -1349,6 +1358,7 @@ export default function WorkLogsPage({ readOnly = false }) {
               <DatePicker
                 id="wl-work-date"
                 value={form.work_date}
+                minDate={selectedAssignmentDate || undefined}
                 maxDate={toISODateLocal()}
                 onChange={(val) => setForm((prev) => ({ ...prev, work_date: val }))}
                 placeholder="Pilih tanggal"
