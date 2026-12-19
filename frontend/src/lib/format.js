@@ -295,7 +295,7 @@ export function formatHours(value, fallback = '0 j') {
 /**
  * Shared deadline indicator badge metadata for tasks and task assignments.
  */
-export function getDeadlineIndicator(dateStr, status) {
+export function getDeadlineIndicator(dateStr, status, soonDays = 7) {
   if (!dateStr || status === 'completed' || status === 'cancelled') {
     return null;
   }
@@ -313,7 +313,7 @@ export function getDeadlineIndicator(dateStr, status) {
       className: 'text-[var(--ds-text-warning-bolder)] font-medium',
     };
   }
-  if (diff <= 3) {
+  if (diff <= soonDays) {
     return {
       label: `${diff} hr lagi`,
       className: 'text-[var(--ds-text-warning-bolder)]',
