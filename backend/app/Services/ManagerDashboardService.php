@@ -32,11 +32,13 @@ class ManagerDashboardService
         $departmentId = ! empty($filters['department_id']) ? (int) $filters['department_id'] : null;
         $search = trim((string) ($filters['search'] ?? ''));
 
-        $periodMonth = $this->resolvePeriodMonth($filters['period_month'] ?? null);
-        [$periodWeek, $weekStart, $weekEnd] = $this->resolveWeekWindow(
-            $filters['period_week'] ?? null,
-            $periodMonth
-        );
+      $periodMonth = $this->resolvePeriodMonth($filters['period_month'] ?? null);
+$weekReferenceMonth = ! empty($filters['period_month']) ? $periodMonth : now()->format('Y-m');
+[$periodWeek, $weekStart, $weekEnd] = $this->resolveWeekWindow(
+    $filters['period_week'] ?? null,
+    $weekReferenceMonth
+);
+
 
         $today = now()->toDateString();
         $soonBoundary = now()->addDays(7)->toDateString();
