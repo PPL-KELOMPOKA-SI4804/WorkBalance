@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasOrganizationValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CalculateDecentWorkScoreRequest extends FormRequest
 {
+    use HasOrganizationValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -27,10 +30,6 @@ class CalculateDecentWorkScoreRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
-            'period_month.regex' => 'Format bulan periode harus YYYY-MM (contoh: 2026-11).',
-            'department_id.integer' => 'Departemen yang dipilih tidak valid.',
-            'department_id.exists' => 'Departemen tidak ditemukan.',
-        ];
+        return $this->periodFilterMessages('2026-11');
     }
 }

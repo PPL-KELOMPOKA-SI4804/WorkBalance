@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\ImprovementAction;
 use App\Models\Recommendation;
 use App\Models\UserAccount;
+use App\Services\ImprovementActions\ImprovementActionPresenter;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,135 +21,37 @@ class ImprovementActionService
         'cancelled' => 4,
     ];
 
+    public function __construct(private readonly ImprovementActionPresenter $presenter) {}
+
     /**
      * List improvement actions with department, PIC, recommendation, and audit counts.
      *
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function list(array $filters, UserAccount $actor): array
+    public function list(array $filters): array
     {
-        $departmentId = ! empty($filters['department_id']) ? (int) $filters['department_id'] : null;
-        $statusFilter = ! empty($filters['status'])
-            && array_key_exists((string) $filters['status'], self::STATUS_RANK)
-            ? (string) $filters['status']
-            : '';
-        $picEmployeeId = ! empty($filters['pic_employee_id']) ? (int) $filters['pic_employee_id'] : null;
-        $overdueFilter = $filters['overdue'] ?? '';
-        $search = trim((string) ($filters['search'] ?? ''));
+        $parsed = $this->parseListFilters($filters);
 
-        $actions = ImprovementAction::query()
+        $formatted = ImprovementAction::query()
             ->with([
                 'department:id,code,name',
                 'picEmployee:id,employee_code,full_name,department_id',
                 'recommendation:id,title,trigger_source,priority,period,is_adopted',
             ])
             ->withCount('updates')
-            ->when($departmentId !== null, fn ($q) => $q->where('department_id', $departmentId))
+            ->when($parsed['department_id'] !== null, fn ($q) => $q->where('department_id', $parsed['department_id']))
             ->orderByDesc('id')
-            ->get();
-
-        $formatted = $actions->map(fn (ImprovementAction $action) => $this->formatAction($action, false));
-
-        $total = $formatted->count();
-        $plannedCount = $formatted->where('status', 'planned')->count();
-        $inProgressCount = $formatted->where('status', 'in_progress')->count();
-        $completedCount = $formatted->where('status', 'completed')->count();
-        $cancelledCount = $formatted->where('status', 'cancelled')->count();
-        $overdueCount = $formatted->where('is_overdue', true)->count();
-        $adoptedCount = $formatted->filter(fn (array $row) => $row['recommendation_id'] !== null)->count();
-
-        $activeDenominator = $total - $cancelledCount;
-        $completionRate = $activeDenominator > 0
-            ? round(($completedCount / $activeDenominator) * 100.0, 1)
-            : 0.0;
-
-        $summary = [
-            'total' => $total,
-            'planned_count' => $plannedCount,
-            'in_progress_count' => $inProgressCount,
-            'completed_count' => $completedCount,
-            'cancelled_count' => $cancelledCount,
-            'overdue_count' => $overdueCount,
-            'adopted_from_recommendation_count' => $adoptedCount,
-            'completion_rate' => $completionRate,
-        ];
-
-        $filtered = $formatted
-            ->when($statusFilter !== '', fn (Collection $rows) => $rows->where('status', $statusFilter))
-            ->when($picEmployeeId !== null, fn (Collection $rows) => $rows->where('pic_employee_id', $picEmployeeId))
-            ->when($overdueFilter !== '', function (Collection $rows) use ($overdueFilter) {
-                $val = strtolower((string) $overdueFilter);
-                if (in_array($val, ['1', 'true', 'yes'], true)) {
-                    return $rows->where('is_overdue', true);
-                }
-                if (in_array($val, ['0', 'false', 'no'], true)) {
-                    return $rows->where('is_overdue', false);
-                }
-
-                return $rows;
-            })
-            ->when($search !== '', function (Collection $rows) use ($search) {
-                $needle = mb_strtolower($search);
-
-                return $rows->filter(function (array $row) use ($needle): bool {
-                    $haystack = mb_strtolower(
-                        ($row['title'] ?? '').' '.
-                        ($row['action_plan'] ?? '').' '.
-                        ($row['department']['name'] ?? '').' '.
-                        ($row['department']['code'] ?? '').' '.
-                        ($row['pic_employee']['full_name'] ?? '').' '.
-                        ($row['pic_employee']['employee_code'] ?? '').' '.
-                        ($row['recommendation']['title'] ?? '')
-                    );
-
-                    return str_contains($haystack, $needle);
-                });
-            })
-            ->sort(function (array $a, array $b): int {
-                if ($a['is_overdue'] !== $b['is_overdue']) {
-                    return $a['is_overdue'] ? -1 : 1;
-                }
-
-                $rankA = self::STATUS_RANK[$a['status']] ?? 9;
-                $rankB = self::STATUS_RANK[$b['status']] ?? 9;
-                if ($rankA !== $rankB) {
-                    return $rankA <=> $rankB;
-                }
-
-                $dateCmp = strcmp((string) ($a['due_date'] ?? ''), (string) ($b['due_date'] ?? ''));
-                if ($dateCmp !== 0) {
-                    return $dateCmp;
-                }
-
-                return $b['id'] <=> $a['id'];
-            })
-            ->values()
-            ->all();
-
-        $departments = Department::query()
-            ->select(['id', 'code', 'name'])
-            ->orderBy('name')
-            ->get();
-
-        $employees = Employee::query()
-            ->where('status', 'active')
-            ->select(['id', 'employee_code', 'full_name', 'department_id'])
-            ->orderBy('full_name')
-            ->get();
+            ->get()
+            ->map(fn (ImprovementAction $action) => $this->presenter->formatAction($action, false));
 
         return [
-            'filters' => [
-                'department_id' => $departmentId,
-                'status' => $statusFilter,
-                'pic_employee_id' => $picEmployeeId,
-                'overdue' => $overdueFilter,
-                'search' => $search,
-            ],
-            'summary' => $summary,
-            'improvement_actions' => $filtered,
-            'departments' => $departments,
-            'employees' => $employees,
+            'filters' => $parsed,
+            'summary' => $this->buildSummary($formatted),
+            'improvement_actions' => $this->applyListFilters($formatted, $parsed),
+            'departments' => Department::query()->select(['id', 'code', 'name'])->orderBy('name')->get(),
+            'employees' => Employee::query()->where('status', 'active')
+                ->select(['id', 'employee_code', 'full_name', 'department_id'])->orderBy('full_name')->get(),
         ];
     }
 
@@ -175,31 +78,22 @@ class ImprovementActionService
             ]);
 
             if ($recommendationId !== null) {
-                Recommendation::query()
-                    ->where('id', $recommendationId)
-                    ->update(['is_adopted' => true]);
+                Recommendation::query()->where('id', $recommendationId)->update(['is_adopted' => true]);
             }
 
-            $notes = isset($data['notes']) ? trim((string) $data['notes']) : '';
+            $notes = trim((string) ($data['notes'] ?? ''));
             if ($notes === '') {
                 $notes = $recommendationId !== null
                     ? 'Rencana tindak lanjut dibuat dengan mengadopsi rekomendasi sistem.'
                     : 'Rencana tindak lanjut dibuat secara manual oleh pengelola.';
             }
 
-            ActionUpdate::create([
-                'improvement_action_id' => $created->id,
-                'updated_by' => $actor->employee?->id ?? (int) $created->pic_employee_id,
-                'previous_status' => null,
-                'new_status' => $status,
-                'notes' => $notes,
-                'created_at' => now(),
-            ]);
+            $this->recordAuditEntry($created, $actor, null, $status, $notes);
 
             return $created;
         });
 
-        return $this->find($action, $actor);
+        return $this->find($action);
     }
 
     /**
@@ -207,7 +101,7 @@ class ImprovementActionService
      *
      * @return array<string, mixed>
      */
-    public function find(ImprovementAction $action, UserAccount $actor): array
+    public function find(ImprovementAction $action): array
     {
         $action->load([
             'department:id,code,name',
@@ -216,9 +110,7 @@ class ImprovementActionService
             'updates.updater:id,employee_code,full_name',
         ]);
 
-        return [
-            'improvement_action' => $this->formatAction($action, true),
-        ];
+        return ['improvement_action' => $this->presenter->formatAction($action, true)];
     }
 
     /**
@@ -231,140 +123,165 @@ class ImprovementActionService
     {
         DB::transaction(function () use ($action, $data, $actor): void {
             $previousStatus = (string) $action->status;
-
-            $updatable = [];
-            foreach (['department_id', 'pic_employee_id', 'title', 'action_plan', 'due_date', 'status'] as $field) {
-                if (array_key_exists($field, $data) && $data[$field] !== null && $data[$field] !== '') {
-                    $updatable[$field] = in_array($field, ['department_id', 'pic_employee_id'], true)
-                        ? (int) $data[$field]
-                        : trim((string) $data[$field]);
-                }
-            }
-
+            $updatable = $this->collectUpdatableFields($data);
             if ($updatable !== []) {
                 $action->update($updatable);
             }
 
             $newStatus = (string) $action->status;
-            $notes = isset($data['notes']) ? trim((string) $data['notes']) : '';
+            $notes = trim((string) ($data['notes'] ?? ''));
             if ($notes === '') {
                 $notes = $previousStatus !== $newStatus
                     ? "Status diperbarui dari {$previousStatus} menjadi {$newStatus}."
                     : 'Detail rencana tindak lanjut diperbarui.';
             }
 
-            ActionUpdate::create([
-                'improvement_action_id' => $action->id,
-                'updated_by' => $actor->employee?->id ?? (int) $action->pic_employee_id,
-                'previous_status' => $previousStatus,
-                'new_status' => $newStatus,
-                'notes' => $notes,
-                'created_at' => now(),
-            ]);
+            $this->recordAuditEntry($action, $actor, $previousStatus, $newStatus, $notes);
         });
 
-        return $this->find($action->fresh(), $actor);
+        return $this->find($action->fresh());
     }
 
     /**
      * Delete an improvement action and restore recommendation adoption state when unlinked.
      */
-    public function delete(ImprovementAction $action, UserAccount $actor): void
+    public function delete(ImprovementAction $action): void
     {
         DB::transaction(function () use ($action): void {
             $recommendationId = $action->recommendation_id;
             $action->delete();
 
-            if ($recommendationId !== null) {
-                $hasRemainingActions = ImprovementAction::query()
-                    ->where('recommendation_id', $recommendationId)
-                    ->exists();
-
-                if (! $hasRemainingActions) {
-                    Recommendation::query()
-                        ->where('id', $recommendationId)
-                        ->update(['is_adopted' => false]);
-                }
+            if ($recommendationId !== null && ! ImprovementAction::query()->where('recommendation_id', $recommendationId)->exists()) {
+                Recommendation::query()->where('id', $recommendationId)->update(['is_adopted' => false]);
             }
         });
     }
 
     /**
-     * Format improvement action payload consistently across list, create, show, and update responses.
-     *
+     * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    private function formatAction(ImprovementAction $action, bool $includeUpdates): array
+    private function parseListFilters(array $filters): array
     {
-        $isOverdue = ! in_array($action->status, ['completed', 'cancelled'], true)
-            && $action->due_date !== null
-            && $action->due_date->lt(now()->startOfDay());
+        $status = (string) ($filters['status'] ?? '');
 
-        $updatesCount = $includeUpdates
-            ? $action->updates->count()
-            : (int) ($action->updates_count ?? 0);
-
-        $payload = [
-            'id' => $action->id,
-            'recommendation_id' => $action->recommendation_id,
-            'department_id' => $action->department_id,
-            'pic_employee_id' => $action->pic_employee_id,
-            'title' => $action->title,
-            'action_plan' => $action->action_plan,
-            'due_date' => $action->due_date?->format('Y-m-d'),
-            'status' => $action->status,
-            'is_overdue' => $isOverdue,
-            'updates_count' => $updatesCount,
-            'department' => $action->department ? [
-                'id' => $action->department->id,
-                'code' => $action->department->code,
-                'name' => $action->department->name,
-            ] : null,
-            'pic_employee' => $action->picEmployee ? [
-                'id' => $action->picEmployee->id,
-                'employee_code' => $action->picEmployee->employee_code,
-                'full_name' => $action->picEmployee->full_name,
-                'department_id' => $action->picEmployee->department_id,
-            ] : null,
-            'recommendation' => $action->recommendation ? [
-                'id' => $action->recommendation->id,
-                'title' => $action->recommendation->title,
-                'trigger_source' => $action->recommendation->trigger_source,
-                'priority' => $action->recommendation->priority,
-                'period' => $action->recommendation->period,
-                'is_adopted' => (bool) $action->recommendation->is_adopted,
-            ] : null,
-            'created_at' => $action->created_at?->toISOString(),
-            'updated_at' => $action->updated_at?->toISOString(),
+        return [
+            'department_id' => ! empty($filters['department_id']) ? (int) $filters['department_id'] : null,
+            'status' => array_key_exists($status, self::STATUS_RANK) ? $status : '',
+            'pic_employee_id' => ! empty($filters['pic_employee_id']) ? (int) $filters['pic_employee_id'] : null,
+            'overdue' => $filters['overdue'] ?? '',
+            'search' => trim((string) ($filters['search'] ?? '')),
         ];
+    }
 
-        if ($includeUpdates) {
-            $payload['updates'] = $action->updates
-                ->sort(function (ActionUpdate $a, ActionUpdate $b): int {
-                    $timeCmp = strcmp((string) $a->created_at, (string) $b->created_at);
-                    if ($timeCmp !== 0) {
-                        return $timeCmp;
-                    }
+    /**
+     * @param  Collection<int, array<string, mixed>>  $formatted
+     * @return array<string, mixed>
+     */
+    private function buildSummary(Collection $formatted): array
+    {
+        $total = $formatted->count();
+        $completedCount = $formatted->where('status', 'completed')->count();
+        $cancelledCount = $formatted->where('status', 'cancelled')->count();
+        $activeDenominator = $total - $cancelledCount;
 
-                    return $a->id <=> $b->id;
-                })
-                ->values()
-                ->map(fn (ActionUpdate $update) => [
-                    'id' => $update->id,
-                    'previous_status' => $update->previous_status,
-                    'new_status' => $update->new_status,
-                    'notes' => $update->notes,
-                    'updated_by' => $update->updated_by,
-                    'updater' => $update->updater ? [
-                        'id' => $update->updater->id,
-                        'employee_code' => $update->updater->employee_code,
-                        'full_name' => $update->updater->full_name,
-                    ] : null,
-                    'created_at' => $update->created_at?->toISOString(),
-                ])
-                ->all();
+        return [
+            'total' => $total,
+            'planned_count' => $formatted->where('status', 'planned')->count(),
+            'in_progress_count' => $formatted->where('status', 'in_progress')->count(),
+            'completed_count' => $completedCount,
+            'cancelled_count' => $cancelledCount,
+            'overdue_count' => $formatted->where('is_overdue', true)->count(),
+            'adopted_from_recommendation_count' => $formatted->filter(fn (array $row) => $row['recommendation_id'] !== null)->count(),
+            'completion_rate' => $activeDenominator > 0 ? round(($completedCount / $activeDenominator) * 100.0, 1) : 0.0,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $formatted
+     * @param  array<string, mixed>  $filters
+     * @return array<int, array<string, mixed>>
+     */
+    private function applyListFilters(Collection $formatted, array $filters): array
+    {
+        $overdueVal = strtolower((string) $filters['overdue']);
+        $needle = mb_strtolower($filters['search']);
+
+        return $formatted
+            ->when($filters['status'] !== '', fn (Collection $rows) => $rows->where('status', $filters['status']))
+            ->when($filters['pic_employee_id'] !== null, fn (Collection $rows) => $rows->where('pic_employee_id', $filters['pic_employee_id']))
+            ->when(in_array($overdueVal, ['1', 'true', 'yes', '0', 'false', 'no'], true), function (Collection $rows) use ($overdueVal) {
+                return $rows->where('is_overdue', in_array($overdueVal, ['1', 'true', 'yes'], true));
+            })
+            ->when($needle !== '', fn (Collection $rows) => $rows->filter(fn (array $row) => $this->matchesSearch($row, $needle)))
+            ->sort($this->actionComparator())
+            ->values()->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function matchesSearch(array $row, string $needle): bool
+    {
+        $haystack = mb_strtolower(
+            ($row['title'] ?? '').' '.($row['action_plan'] ?? '').' '.
+            ($row['department']['name'] ?? '').' '.($row['department']['code'] ?? '').' '.
+            ($row['pic_employee']['full_name'] ?? '').' '.($row['pic_employee']['employee_code'] ?? '').' '.
+            ($row['recommendation']['title'] ?? '')
+        );
+
+        return str_contains($haystack, $needle);
+    }
+
+    private function actionComparator(): \Closure
+    {
+        return function (array $a, array $b): int {
+            if ($a['is_overdue'] !== $b['is_overdue']) {
+                return $a['is_overdue'] ? -1 : 1;
+            }
+            $rankA = self::STATUS_RANK[$a['status']] ?? 9;
+            $rankB = self::STATUS_RANK[$b['status']] ?? 9;
+            if ($rankA !== $rankB) {
+                return $rankA <=> $rankB;
+            }
+            $dateCmp = strcmp((string) ($a['due_date'] ?? ''), (string) ($b['due_date'] ?? ''));
+
+            return $dateCmp !== 0 ? $dateCmp : ($b['id'] <=> $a['id']);
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function collectUpdatableFields(array $data): array
+    {
+        $updatable = [];
+        foreach (['department_id', 'pic_employee_id', 'title', 'action_plan', 'due_date', 'status'] as $field) {
+            if (array_key_exists($field, $data) && $data[$field] !== null && $data[$field] !== '') {
+                $updatable[$field] = in_array($field, ['department_id', 'pic_employee_id'], true)
+                    ? (int) $data[$field]
+                    : trim((string) $data[$field]);
+            }
         }
 
-        return $payload;
+        return $updatable;
+    }
+
+    private function recordAuditEntry(
+        ImprovementAction $action,
+        UserAccount $actor,
+        ?string $previousStatus,
+        string $newStatus,
+        string $notes
+    ): void {
+        ActionUpdate::create([
+            'improvement_action_id' => $action->id,
+            'updated_by' => $actor->employee?->id ?? (int) $action->pic_employee_id,
+            'previous_status' => $previousStatus,
+            'new_status' => $newStatus,
+            'notes' => $notes,
+            'created_at' => now(),
+        ]);
     }
 }

@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasWellbeingValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateWorkLogRequest extends FormRequest
 {
+    use HasWellbeingValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -16,12 +19,7 @@ class UpdateWorkLogRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'task_assignment_id' => ['sometimes', 'nullable', 'integer', 'exists:task_assignments,id'],
-            'work_date' => ['sometimes', 'required', 'date', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'hours_spent' => ['sometimes', 'required', 'numeric', 'min:0.25', 'max:24'],
-            'activity_description' => ['sometimes', 'required', 'string', 'min:5', 'max:2000'],
-        ];
+        return $this->workLogRules(true);
     }
 
     /**
@@ -29,20 +27,6 @@ class UpdateWorkLogRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
-            'task_assignment_id.integer' => 'Penugasan tugas tidak valid.',
-            'task_assignment_id.exists' => 'Penugasan tugas tidak ditemukan.',
-            'work_date.required' => 'Tanggal kerja tidak boleh kosong.',
-            'work_date.date' => 'Format tanggal kerja tidak valid.',
-            'work_date.date_format' => 'Tanggal kerja harus berformat YYYY-MM-DD.',
-            'work_date.before_or_equal' => 'Tanggal kerja tidak boleh melebihi hari ini.',
-            'hours_spent.required' => 'Durasi jam kerja aktual tidak boleh kosong.',
-            'hours_spent.numeric' => 'Durasi jam kerja aktual harus berupa angka.',
-            'hours_spent.min' => 'Durasi jam kerja aktual minimal 0.25 jam (15 menit).',
-            'hours_spent.max' => 'Durasi jam kerja aktual maksimal 24 jam per catatan.',
-            'activity_description.required' => 'Deskripsi aktivitas kerja tidak boleh kosong.',
-            'activity_description.min' => 'Deskripsi aktivitas kerja minimal 5 karakter.',
-            'activity_description.max' => 'Deskripsi aktivitas kerja maksimal 2000 karakter.',
-        ];
+        return $this->workLogMessages(true);
     }
 }

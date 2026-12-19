@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasWellbeingValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreWorkplaceIssueRequest extends FormRequest
 {
+    use HasWellbeingValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -16,11 +19,7 @@ class StoreWorkplaceIssueRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'category' => ['required', 'string', 'max:100'],
-            'description' => ['required', 'string', 'min:10', 'max:2000'],
-            'department_id' => ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
-        ];
+        return $this->workplaceIssueRules(false);
     }
 
     /**
@@ -28,14 +27,6 @@ class StoreWorkplaceIssueRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
-            'category.required' => 'Kategori permasalahan wajib diisi.',
-            'category.max' => 'Kategori permasalahan maksimal 100 karakter.',
-            'description.required' => 'Deskripsi permasalahan wajib diisi.',
-            'description.min' => 'Deskripsi permasalahan minimal 10 karakter agar mudah ditindaklanjuti.',
-            'description.max' => 'Deskripsi permasalahan maksimal 2000 karakter.',
-            'department_id.integer' => 'Departemen tujuan tidak valid.',
-            'department_id.exists' => 'Departemen tujuan tidak ditemukan.',
-        ];
+        return $this->workplaceIssueMessages(false);
     }
 }

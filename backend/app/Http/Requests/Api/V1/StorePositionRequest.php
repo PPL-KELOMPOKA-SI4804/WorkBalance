@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasOrganizationValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StorePositionRequest extends FormRequest
 {
+    use HasOrganizationValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -37,10 +40,6 @@ class StorePositionRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'title' => ['required', 'string', 'max:150', 'unique:positions,title'],
-            'level' => ['required', 'string', 'max:50'],
-            'description' => ['nullable', 'string', 'max:1000'],
-        ];
+        return $this->positionRules(false);
     }
 }

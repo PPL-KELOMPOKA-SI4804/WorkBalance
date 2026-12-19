@@ -145,6 +145,8 @@ class Pbi10ManagerDashboardTest extends TestCase
 
         // Seed 4 additional daily logs totaling 48h + existing 9h = 57h in current week (>= 55h override trigger)
         $weekStart = now()->startOfWeek();
+        $periodMonth = now()->format('Y-m');
+        $periodWeek = $weekStart->format('o-\WW');
         foreach ([0, 1, 2, 4] as $offset) {
             WorkLog::create([
                 'employee_id' => $emp4->id,
@@ -155,7 +157,7 @@ class Pbi10ManagerDashboardTest extends TestCase
         }
 
         $res = $this->withToken($token)
-            ->getJson('/api/v1/dashboard/manager');
+            ->getJson("/api/v1/dashboard/manager?period_month={$periodMonth}&period_week={$periodWeek}");
 
         $res->assertOk()
             ->assertJsonPath('data.kpi_summary.overridden_employees_count', 1)
@@ -176,6 +178,8 @@ class Pbi10ManagerDashboardTest extends TestCase
 
         // EMP-003 has active assignments (28h estimated) AND approved 40h leave covering the entire week
         $weekStart = now()->startOfWeek();
+        $periodMonth = now()->format('Y-m');
+        $periodWeek = $weekStart->format('o-\WW');
         LeaveRequest::create([
             'employee_id' => $emp3->id,
             'leave_type' => 'Cuti Tahunan',
@@ -187,7 +191,7 @@ class Pbi10ManagerDashboardTest extends TestCase
         ]);
 
         $res = $this->withToken($token)
-            ->getJson('/api/v1/dashboard/manager');
+            ->getJson("/api/v1/dashboard/manager?period_month={$periodMonth}&period_week={$periodWeek}");
 
         $res->assertOk()
             ->assertJsonPath('status', 'success');
