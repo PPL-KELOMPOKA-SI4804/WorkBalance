@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasOrganizationValidationRules;
 use App\Models\EmploymentType;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateEmploymentTypeRequest extends FormRequest
 {
+    use HasOrganizationValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -28,18 +30,7 @@ class UpdateEmploymentTypeRequest extends FormRequest
     {
         /** @var EmploymentType|null $employmentType */
         $employmentType = $this->route('employmentType');
-        $typeId = $employmentType?->id;
 
-        return [
-            'name' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:100',
-                Rule::unique('employment_types', 'name')->ignore($typeId),
-            ],
-            'work_days_per_week' => ['sometimes', 'required', 'integer', 'in:5,6'],
-            'normal_weekly_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:80'],
-        ];
+        return $this->employmentTypeRules(true, $employmentType?->id);
     }
 }

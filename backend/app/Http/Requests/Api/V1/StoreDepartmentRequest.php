@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasOrganizationValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreDepartmentRequest extends FormRequest
 {
+    use HasOrganizationValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -44,16 +46,7 @@ class StoreDepartmentRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'code' => ['required', 'string', 'max:30', 'unique:departments,code'],
-            'name' => ['required', 'string', 'max:150'],
-            'description' => ['nullable', 'string', 'max:1000'],
-            'manager_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('employees', 'id')->where('status', 'active'),
-            ],
-        ];
+        return $this->departmentRules(false);
     }
 
     /**
@@ -61,8 +54,6 @@ class StoreDepartmentRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
-            'manager_id.exists' => 'Manajer departemen harus merupakan pegawai berstatus aktif.',
-        ];
+        return $this->departmentMessages();
     }
 }

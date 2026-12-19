@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasOrganizationValidationRules;
 use App\Models\Position;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdatePositionRequest extends FormRequest
 {
+    use HasOrganizationValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -41,18 +43,7 @@ class UpdatePositionRequest extends FormRequest
     {
         /** @var Position|null $position */
         $position = $this->route('position');
-        $positionId = $position?->id;
 
-        return [
-            'title' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:150',
-                Rule::unique('positions', 'title')->ignore($positionId),
-            ],
-            'level' => ['sometimes', 'required', 'string', 'max:50'],
-            'description' => ['nullable', 'string', 'max:1000'],
-        ];
+        return $this->positionRules(true, $position?->id);
     }
 }

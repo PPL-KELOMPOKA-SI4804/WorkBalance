@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasOrganizationValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class WorkConditionReportRequest extends FormRequest
 {
+    use HasOrganizationValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -32,15 +35,13 @@ class WorkConditionReportRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return array_merge($this->periodFilterMessages('2026-12'), [
             'period_month.regex' => 'Format periode bulan harus YYYY-MM (contoh: 2026-12).',
-            'department_id.integer' => 'Departemen yang dipilih tidak valid.',
-            'department_id.exists' => 'Departemen tidak ditemukan.',
             'format.in' => 'Format laporan harus bernilai json atau csv.',
             'include_employee_risks.boolean' => 'Opsi sorotan risiko pegawai harus bernilai boolean.',
             'include_safety_summary.boolean' => 'Opsi ringkasan K3 harus bernilai boolean.',
             'include_competency_summary.boolean' => 'Opsi ringkasan kompetensi harus bernilai boolean.',
             'notes.max' => 'Catatan eksekutif maksimal 1000 karakter.',
-        ];
+        ]);
     }
 }

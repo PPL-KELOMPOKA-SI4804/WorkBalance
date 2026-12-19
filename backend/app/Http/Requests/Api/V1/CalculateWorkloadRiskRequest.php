@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Http\Requests\Api\V1\Concerns\HasOrganizationValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CalculateWorkloadRiskRequest extends FormRequest
 {
+    use HasOrganizationValidationRules;
+
     public function authorize(): bool
     {
         return true;
@@ -29,13 +32,10 @@ class CalculateWorkloadRiskRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        return array_merge($this->periodFilterMessages('2026-11'), [
             'period_week.regex' => 'Format minggu periode harus YYYY-Www (contoh: 2026-W47).',
-            'period_month.regex' => 'Format bulan periode harus YYYY-MM (contoh: 2026-11).',
-            'department_id.integer' => 'Departemen yang dipilih tidak valid.',
-            'department_id.exists' => 'Departemen tidak ditemukan.',
             'employee_id.integer' => 'Pegawai yang dipilih tidak valid.',
             'employee_id.exists' => 'Data pegawai tidak ditemukan.',
-        ];
+        ]);
     }
 }
