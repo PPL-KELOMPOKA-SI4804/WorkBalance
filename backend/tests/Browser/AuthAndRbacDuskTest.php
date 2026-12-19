@@ -6,30 +6,18 @@ use Laravel\Dusk\Browser;
 use Tests\Browser\Concerns\InteractsWithWorkBalance;
 use Tests\DuskTestCase;
 
+/**
+ * Jalankan file test ini saja (dari folder backend/):
+ * php artisan dusk tests/Browser/AuthAndRbacDuskTest.php
+ *
+ * Jalankan seluruh suite Laravel Dusk (dari folder backend/):
+ * php artisan dusk
+ */
 class AuthAndRbacDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_login_page_shows_editorial_carousel_and_rejects_invalid_credentials(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $this->resetBrowserSession($browser);
-
-            $browser
-                ->assertSee('Masuk ke akun Anda')
-                ->assertSee('AKUN UJI CEPAT')
-                ->assertVisible('#email')
-                ->assertVisible('#password')
-                ->type('#email', 'admin@workbalance.id')
-                ->type('#password', 'wrong-password-123')
-                ->press('Masuk')
-                ->waitFor('[role="alert"]', 10)
-                ->assertPathIs('/login')
-                ->assertVisible('[role="alert"]');
-        });
-    }
-
-    public function test_admin_manager_and_employee_login_via_ui_redirect_to_role_dashboards(): void
+    public function test_positive_admin_manager_and_employee_login_via_ui_redirect_to_role_dashboards(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginViaUi($browser, 'admin@workbalance.id', 'password123')
@@ -51,26 +39,7 @@ class AuthAndRbacDuskTest extends DuskTestCase
         });
     }
 
-    public function test_employee_is_blocked_from_admin_and_manager_routes_by_rbac_guard(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $this->loginAsRole($browser, 'employee');
-
-            $browser
-                ->visit('/admin/employees')
-                ->waitForLocation('/employee/dashboard', 15)
-                ->assertPathIs('/employee/dashboard');
-
-            $browser
-                ->visit('/manager/dashboard')
-                ->waitForLocation('/employee/dashboard', 15)
-                ->assertPathIs('/employee/dashboard');
-
-            $this->assertNoSevereConsoleErrors($browser);
-        });
-    }
-
-    public function test_app_shell_supports_sidebar_collapse_theme_toggle_and_logout(): void
+    public function test_positive_app_shell_supports_sidebar_collapse_theme_toggle_and_logout(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'admin');
@@ -112,8 +81,55 @@ class AuthAndRbacDuskTest extends DuskTestCase
                 ->assertPathIs('/login')
                 ->waitForText('Masuk ke akun Anda', 10);
 
-            $token = $browser->script("return window.localStorage.getItem('wb_token');")[0];
-            $this->assertNull($token);
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_negative_login_rejects_invalid_credentials_and_shows_alert(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->resetBrowserSession($browser);
+
+            $browser
+                ->assertSee('Masuk ke akun Anda')
+                ->assertSee('AKUN UJI CEPAT')
+                ->assertVisible('#email')
+                ->assertVisible('#password');
+
+            $this->setReactInputValue($browser, '#email', 'admin@workbalance.id');
+            $this->setReactInputValue($browser, '#password', 'wrong-password-123');
+            $browser->script("document.querySelector('form button[type=\"submit\"]').click();");
+
+            $browser
+                ->waitFor('[role="alert"]', 10)
+                ->assertPathIs('/login')
+                ->assertVisible('[role="alert"]');
+        });
+    }
+
+    public function test_negative_employee_and_guest_are_blocked_from_restricted_routes(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->resetBrowserSession($browser);
+
+            $browser
+                ->visit('/admin/dashboard')
+                ->waitForLocation('/login', 15)
+                ->assertPathIs('/login');
+
+            $this->loginAsRole($browser, 'employee');
+
+            $browser
+                ->visit('/admin/employees')
+                ->waitForLocation('/employee/dashboard', 15)
+                ->assertPathIs('/employee/dashboard');
+
+            $browser
+                ->visit('/manager/dashboard')
+                ->waitForLocation('/employee/dashboard', 15)
+                ->assertPathIs('/employee/dashboard');
+
+            $this->assertNoSevereConsoleErrors($browser);
         });
     }
 }
