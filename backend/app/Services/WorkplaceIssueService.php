@@ -26,7 +26,7 @@ class WorkplaceIssueService
         $query = WorkplaceIssue::query()->with(['reporter.position', 'reporter.department', 'department']);
         $summaryBase = WorkplaceIssue::query();
 
-        $this->applyEmployeeRoleScope($query, $actor, $filters, 'reported_by', 'reported_by', $summaryBase);
+        $this->applyEmployeeRoleScope($query, $actor, $filters, ['column' => 'reported_by', 'summary_base' => $summaryBase]);
         $this->applyIssueFilters($query, $filters);
 
         $issues = $query

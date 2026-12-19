@@ -5,11 +5,15 @@ namespace App\Services;
 use App\Models\Task;
 use App\Models\UserAccount;
 use App\Models\WorkLog;
+use App\Services\Concerns\AppliesServiceListQueries;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class TaskService
 {
+    use AppliesServiceListQueries;
+
     /**
      * Retrieve filtered tasks alongside summary metrics for planning and workload risk monitoring.
      *
@@ -25,30 +29,19 @@ class TaskService
             ->with(['department', 'creator.position'])
             ->withCount('assignments');
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhereHas('department', function ($dq) use ($search) {
-                        $dq->where('name', 'like', "%{$search}%")
-                            ->orWhere('code', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('creator', fn ($cq) => $cq->where('full_name', 'like', "%{$search}%"));
-            });
-        }
+        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['title', 'description'], function (Builder $q, string $search): void {
+            $q->orWhereHas('department', function (Builder $dq) use ($search): void {
+                $dq->where('name', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%");
+            })->orWhereHas('creator', fn (Builder $cq) => $cq->where('full_name', 'like', "%{$search}%"));
+        });
 
         if (! empty($filters['department_id'])) {
             $query->where('department_id', (int) $filters['department_id']);
         }
 
-        if (! empty($filters['priority']) && in_array($filters['priority'], ['low', 'medium', 'high', 'critical'], true)) {
-            $query->where('priority', $filters['priority']);
-        }
-
-        if (! empty($filters['status']) && in_array($filters['status'], ['open', 'in_progress', 'completed', 'cancelled'], true)) {
-            $query->where('status', $filters['status']);
-        }
+        $this->applyEnumFilter($query, $filters, 'priority', ['low', 'medium', 'high', 'critical']);
+        $this->applyEnumFilter($query, $filters, 'status', ['open', 'in_progress', 'completed', 'cancelled']);
 
         if (! empty($filters['due_filter'])) {
             if ($filters['due_filter'] === 'overdue') {

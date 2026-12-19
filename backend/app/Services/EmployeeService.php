@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Employee;
 use App\Models\EmploymentType;
 use App\Models\UserAccount;
+use App\Services\Concerns\AppliesServiceListQueries;
 use App\Services\Concerns\FiltersSearchableColumns;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -13,6 +14,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class EmployeeService
 {
+    use AppliesServiceListQueries;
     use FiltersSearchableColumns;
 
     /**
@@ -53,9 +55,7 @@ class EmployeeService
             $query->where('employment_type_id', (int) $filters['employment_type_id']);
         }
 
-        if (! empty($filters['status']) && in_array($filters['status'], ['active', 'inactive'], true)) {
-            $query->where('status', $filters['status']);
-        }
+        $this->applyEnumFilter($query, $filters, 'status', ['active', 'inactive']);
 
         $employees = $query->orderBy('employee_code')->get();
 

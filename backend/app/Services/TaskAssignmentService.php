@@ -30,7 +30,7 @@ class TaskAssignmentService
             ->withCount('workLogs');
         $summaryBase = TaskAssignment::query();
 
-        $this->applyEmployeeRoleScope($query, $actor, $filters, 'employee_id', 'employee_id', $summaryBase);
+        $this->applyEmployeeRoleScope($query, $actor, $filters, ['summary_base' => $summaryBase]);
         $this->applyListFilters($query, $filters, $soonBoundary);
 
         $assignments = $query

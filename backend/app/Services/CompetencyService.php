@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Models\Competency;
 use App\Models\EmployeeCompetency;
+use App\Services\Concerns\AppliesServiceListQueries;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class CompetencyService
 {
+    use AppliesServiceListQueries;
+
     /**
      * Retrieve competency catalog records with assessment counts and summary metadata.
      *
@@ -19,14 +22,7 @@ class CompetencyService
     {
         $query = Competency::query()->withCount('employeeCompetencies');
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('category', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
+        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['name', 'category', 'description']);
 
         if (! empty($filters['category'])) {
             $query->where('category', trim((string) $filters['category']));

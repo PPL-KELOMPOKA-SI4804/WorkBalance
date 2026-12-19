@@ -28,7 +28,7 @@ class EmployeeCompetencyService
         $query = EmployeeCompetency::query()->with(['competency', 'employee.department', 'employee.position']);
         $summaryBase = EmployeeCompetency::query();
 
-        $this->applyEmployeeRoleScope($query, $actor, $filters, 'employee_id', 'employee_id', $summaryBase);
+        $this->applyEmployeeRoleScope($query, $actor, $filters, ['summary_base' => $summaryBase]);
         $this->applyListFilters($query, $actor, $filters);
 
         $records = $query
