@@ -268,26 +268,33 @@ class WorkLogService
             ->orderByRaw("CASE status WHEN 'in_progress' THEN 1 WHEN 'assigned' THEN 2 ELSE 3 END")
             ->orderBy('deadline')
             ->get()
-            ->map(function (TaskAssignment $assignment): array {
-                $estimated = round((float) ($assignment->task?->estimated_hours ?? 0), 2);
-                $actual = round((float) ($assignment->actual_hours_sum ?? 0), 2);
+            ->map(fn (TaskAssignment $assignment) => $this->formatSingleAssignment($assignment))
+            ->values();
+    }
 
-                return [
-                    'id' => $assignment->id,
-                    'task_id' => $assignment->task_id,
-                    'employee_id' => $assignment->employee_id,
-                    'assigned_date' => $assignment->assigned_at?->toDateString(),
-                    'deadline' => $assignment->deadline?->format('Y-m-d'),
-                    'status' => $assignment->status,
-                    'work_logs_count' => (int) ($assignment->work_logs_count ?? 0),
-                    'estimated_hours' => $estimated,
-                    'actual_hours' => $actual,
-                    'variance_hours' => round($actual - $estimated, 2),
-                    'realization_rate' => $estimated > 0 ? round(($actual / $estimated) * 100, 1) : 0.0,
-                    'task' => $assignment->task,
-                    'employee' => $assignment->employee,
-                ];
-            })->values();
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatSingleAssignment(TaskAssignment $assignment): array
+    {
+        $estimated = round((float) ($assignment->task?->estimated_hours ?? 0), 2);
+        $actual = round((float) ($assignment->actual_hours_sum ?? 0), 2);
+
+        return [
+            'id' => $assignment->id,
+            'task_id' => $assignment->task_id,
+            'employee_id' => $assignment->employee_id,
+            'assigned_date' => $assignment->assigned_at?->toDateString(),
+            'deadline' => $assignment->deadline?->format('Y-m-d'),
+            'status' => $assignment->status,
+            'work_logs_count' => (int) ($assignment->work_logs_count ?? 0),
+            'estimated_hours' => $estimated,
+            'actual_hours' => $actual,
+            'variance_hours' => round($actual - $estimated, 2),
+            'realization_rate' => $estimated > 0 ? round(($actual / $estimated) * 100, 1) : 0.0,
+            'task' => $assignment->task,
+            'employee' => $assignment->employee,
+        ];
     }
 
     /**
@@ -325,14 +332,9 @@ class WorkLogService
     private function resolveFilterEmployees(UserAccount $actor): Collection
     {
         if ($actor->role === 'employee') {
-            return $actor->employee
-                ? collect([[
-                    'id' => $actor->employee->id,
-                    'employee_code' => $actor->employee->employee_code,
-                    'full_name' => $actor->employee->full_name,
-                    'department_id' => $actor->employee->department_id,
-                ]])
-                : collect();
+            $employee = $actor->employee;
+
+            return $employee ? collect([$this->mapEmployeeOption($employee)]) : collect();
         }
 
         return Employee::query()
@@ -340,6 +342,19 @@ class WorkLogService
             ->select(['id', 'employee_code', 'full_name', 'department_id'])
             ->orderBy('full_name')
             ->get();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapEmployeeOption(Employee $employee): array
+    {
+        return [
+            'id' => $employee->id,
+            'employee_code' => $employee->employee_code,
+            'full_name' => $employee->full_name,
+            'department_id' => $employee->department_id,
+        ];
     }
 
     /**

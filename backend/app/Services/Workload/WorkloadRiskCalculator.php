@@ -58,25 +58,20 @@ class WorkloadRiskCalculator
         $overtime = $this->calculateOvertime($snapshot, $workDaysPerWeek, $normalDailyHours, $thresholds);
         $taskLoad = $this->calculateTaskLoad($snapshot, $context, $normalWeeklyHours);
         $deadline = $this->calculateDeadlinePressure($snapshot->activeAssignments, $context);
-        $classification = $this->classifyRisk(
-            $hours['score'],
-            $overtime['score'],
-            $taskLoad['score'],
-            $deadline['score'],
-            $hours['total'],
-            $overtime,
-            $thresholds
-        );
+        $classification = $this->classifyRisk([
+            'weekly_hours_score' => $hours['score'],
+            'overtime_score' => $overtime['score'],
+            'task_load_score' => $taskLoad['score'],
+            'deadline_pressure_score' => $deadline['score'],
+            'weekly_hours_total' => $hours['total'],
+        ], $overtime, $thresholds);
 
-        $metrics = $this->assembleMetrics(
-            $normalWeeklyHours,
-            $normalDailyHours,
-            $workDaysPerWeek,
-            $hours['total'],
-            $overtime,
-            $taskLoad,
-            $deadline
-        );
+        $metrics = $this->assembleMetrics([
+            'normal_weekly_hours' => $normalWeeklyHours,
+            'normal_daily_hours' => $normalDailyHours,
+            'work_days_per_week' => $workDaysPerWeek,
+            'weekly_hours_total' => $hours['total'],
+        ], ['overtime' => $overtime, 'task_load' => $taskLoad, 'deadline' => $deadline]);
 
         return [
             'weekly_hours_score' => $hours['score'],
@@ -274,31 +269,26 @@ class WorkloadRiskCalculator
     }
 
     /**
+     * @param  array<string, float>  $scores
      * @param  array<string, mixed>  $overtime
      * @param  array<string, mixed>  $thresholds
      * @return array{final_score: float, risk_category: string, is_overridden: bool, override_reasons: array<int, string>}
      */
-    private function classifyRisk(
-        float $weeklyHoursScore,
-        float $overtimeScore,
-        float $taskLoadScore,
-        float $deadlinePressureScore,
-        float $weeklyHoursTotal,
-        array $overtime,
-        array $thresholds
-    ): array {
+    private function classifyRisk(array $scores, array $overtime, array $thresholds): array
+    {
         $weights = $thresholds['weights'];
         $finalScore = round(
-            ($weeklyHoursScore * (float) $weights['weekly_hours'])
-            + ($overtimeScore * (float) $weights['overtime'])
-            + ($taskLoadScore * (float) $weights['task_load'])
-            + ($deadlinePressureScore * (float) $weights['deadline_pressure']),
+            ($scores['weekly_hours_score'] * (float) $weights['weekly_hours'])
+            + ($scores['overtime_score'] * (float) $weights['overtime'])
+            + ($scores['task_load_score'] * (float) $weights['task_load'])
+            + ($scores['deadline_pressure_score'] * (float) $weights['deadline_pressure']),
             2
         );
 
         $criticalHours = (float) $thresholds['critical_weekly_hours_threshold'];
         $dailyLimit = (float) $thresholds['max_daily_overtime_hours'];
         $weeklyLimit = (float) $thresholds['max_weekly_overtime_hours'];
+        $weeklyHoursTotal = $scores['weekly_hours_total'];
 
         $overrideReasons = [];
         if ($weeklyHoursTotal >= $criticalHours) {
@@ -314,38 +304,31 @@ class WorkloadRiskCalculator
         $isOverridden = $overrideReasons !== [];
         $highThreshold = (float) $thresholds['high_risk_threshold'];
         $mediumThreshold = (float) $thresholds['medium_risk_threshold'];
-        $riskCategory = ($isOverridden || $finalScore >= $highThreshold)
-            ? 'high'
-            : ($finalScore >= $mediumThreshold ? 'medium' : 'low');
 
         return [
             'final_score' => $finalScore,
-            'risk_category' => $riskCategory,
+            'risk_category' => ($isOverridden || $finalScore >= $highThreshold) ? 'high' : ($finalScore >= $mediumThreshold ? 'medium' : 'low'),
             'is_overridden' => $isOverridden,
             'override_reasons' => $overrideReasons,
         ];
     }
 
     /**
-     * @param  array<string, mixed>  $overtime
-     * @param  array<string, mixed>  $taskLoad
-     * @param  array<string, mixed>  $deadline
+     * @param  array<string, int|float>  $schedule
+     * @param  array<string, array<string, mixed>>  $components
      * @return array<string, mixed>
      */
-    private function assembleMetrics(
-        float $normalWeeklyHours,
-        float $normalDailyHours,
-        int $workDaysPerWeek,
-        float $weeklyHoursTotal,
-        array $overtime,
-        array $taskLoad,
-        array $deadline
-    ): array {
+    private function assembleMetrics(array $schedule, array $components): array
+    {
+        $overtime = $components['overtime'];
+        $taskLoad = $components['task_load'];
+        $deadline = $components['deadline'];
+
         return [
-            'weekly_hours_total' => $weeklyHoursTotal,
-            'normal_weekly_hours' => $normalWeeklyHours,
-            'normal_daily_hours' => $normalDailyHours,
-            'work_days_per_week' => $workDaysPerWeek,
+            'weekly_hours_total' => $schedule['weekly_hours_total'],
+            'normal_weekly_hours' => $schedule['normal_weekly_hours'],
+            'normal_daily_hours' => $schedule['normal_daily_hours'],
+            'work_days_per_week' => $schedule['work_days_per_week'],
             'overtime_hours_total' => $overtime['weekly_hours'],
             'max_daily_overtime_hours' => $overtime['max_daily_hours'],
             'overtime_days_count' => $overtime['days_count'],

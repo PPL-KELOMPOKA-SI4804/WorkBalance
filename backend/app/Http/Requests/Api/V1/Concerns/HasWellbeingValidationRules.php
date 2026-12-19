@@ -5,18 +5,26 @@ namespace App\Http\Requests\Api\V1\Concerns;
 trait HasWellbeingValidationRules
 {
     /**
+     * @param  array<int, mixed>  $rules
+     * @return array<int, mixed>
+     */
+    private function wellbeingRule(bool $isUpdate, array $rules): array
+    {
+        return array_merge($isUpdate ? ['sometimes', 'required'] : ['required'], $rules);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function workLogRules(bool $isUpdate): array
     {
-        $req = fn (array $rules): array => $isUpdate ? ['sometimes', 'required', ...$rules] : ['required', ...$rules];
         $rules = [
             'task_assignment_id' => $isUpdate
                 ? ['sometimes', 'nullable', 'integer', 'exists:task_assignments,id']
                 : ['nullable', 'integer', 'exists:task_assignments,id'],
-            'work_date' => $req(['date', 'date_format:Y-m-d', 'before_or_equal:today']),
-            'hours_spent' => $req(['numeric', 'min:0.25', 'max:24']),
-            'activity_description' => $req(['string', 'min:5', 'max:2000']),
+            'work_date' => $this->wellbeingRule($isUpdate, ['date', 'date_format:Y-m-d', 'before_or_equal:today']),
+            'hours_spent' => $this->wellbeingRule($isUpdate, ['numeric', 'min:0.25', 'max:24']),
+            'activity_description' => $this->wellbeingRule($isUpdate, ['string', 'min:5', 'max:2000']),
         ];
         if (! $isUpdate) {
             $rules['employee_id'] = ['sometimes', 'nullable', 'integer', 'exists:employees,id'];
@@ -56,12 +64,11 @@ trait HasWellbeingValidationRules
      */
     protected function safetyIncidentRules(bool $isUpdate): array
     {
-        $req = fn (array $rules): array => $isUpdate ? ['sometimes', 'required', ...$rules] : ['required', ...$rules];
         $rules = [
-            'incident_date' => $req(['date', 'date_format:Y-m-d', 'before_or_equal:today']),
-            'location' => $req(['string', 'min:3', 'max:150']),
-            'severity' => $req(['in:minor,moderate,severe']),
-            'description' => $req(['string', 'min:10', 'max:2000']),
+            'incident_date' => $this->wellbeingRule($isUpdate, ['date', 'date_format:Y-m-d', 'before_or_equal:today']),
+            'location' => $this->wellbeingRule($isUpdate, ['string', 'min:3', 'max:150']),
+            'severity' => $this->wellbeingRule($isUpdate, ['in:minor,moderate,severe']),
+            'description' => $this->wellbeingRule($isUpdate, ['string', 'min:10', 'max:2000']),
             'department_id' => $isUpdate
                 ? ['sometimes', 'required', 'integer', 'exists:departments,id']
                 : ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
@@ -106,10 +113,9 @@ trait HasWellbeingValidationRules
      */
     protected function workplaceIssueRules(bool $isUpdate): array
     {
-        $req = fn (array $rules): array => $isUpdate ? ['sometimes', 'required', ...$rules] : ['required', ...$rules];
         $rules = [
-            'category' => $req(['string', 'max:100']),
-            'description' => $req(['string', 'min:10', 'max:2000']),
+            'category' => $this->wellbeingRule($isUpdate, ['string', 'max:100']),
+            'description' => $this->wellbeingRule($isUpdate, ['string', 'min:10', 'max:2000']),
             'department_id' => $isUpdate
                 ? ['sometimes', 'required', 'integer', 'exists:departments,id']
                 : ['sometimes', 'nullable', 'integer', 'exists:departments,id'],

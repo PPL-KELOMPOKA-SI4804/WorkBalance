@@ -10,42 +10,12 @@ class DecentWorkConfigProvider
      * @var array<string, array{field: string, label: string, source: string, recommendation: string}>
      */
     private const DIMENSION_META = [
-        'workload' => [
-            'field' => 'dim_workload_score',
-            'label' => 'Waktu Kerja & Beban',
-            'source' => 'Hasil Workload Risk pegawai departemen',
-            'recommendation' => 'Tinjau distribusi tugas mingguan, evaluasi target tenggat, dan lakukan redistribusi beban kerja pada pegawai berisiko tinggi.',
-        ],
-        'wlb' => [
-            'field' => 'dim_wlb_score',
-            'label' => 'Keseimbangan Hidup & Kerja',
-            'source' => 'Respons survei kondisi kerja (agregat NFR-02)',
-            'recommendation' => 'Kurangi lembur di luar jam kerja normal dan pastikan penjadwalan cuti serta waktu pemulihan tim berjalan seimbang.',
-        ],
-        'compensation' => [
-            'field' => 'dim_compensation_score',
-            'label' => 'Kelengkapan Kompensasi',
-            'source' => 'Kelengkapan pencatatan data kompensasi periode berjalan',
-            'recommendation' => 'Lengkapi dan verifikasi pencatatan komponen kompensasi pegawai aktif untuk periode berjalan bersama tim admin/SDM.',
-        ],
-        'safety' => [
-            'field' => 'dim_safety_score',
-            'label' => 'Keselamatan Kerja (K3)',
-            'source' => 'Jumlah insiden berat & rasio penyelesaian insiden K3',
-            'recommendation' => 'Percepat investigasi dan penyelesaian insiden K3 yang masih terbuka serta adakan inspeksi preventif area kerja.',
-        ],
-        'voice' => [
-            'field' => 'dim_voice_score',
-            'label' => 'Suara Pekerja',
-            'source' => 'Penyelesaian permasalahan kerja & partisipasi survei',
-            'recommendation' => 'Tingkatkan tindak lanjut laporan permasalahan kerja tim dan dorong partisipasi anonim pegawai dalam survei kondisi kerja.',
-        ],
-        'competency' => [
-            'field' => 'dim_competency_score',
-            'label' => 'Pengembangan Kompetensi',
-            'source' => 'Partisipasi pelatihan & pencapaian target kompetensi',
-            'recommendation' => 'Daftarkan pegawai dengan gap kompetensi ke program pelatihan relevan dan lakukan asesmen ulang secara berkala.',
-        ],
+        'workload' => ['field' => 'dim_workload_score', 'label' => 'Waktu Kerja & Beban', 'source' => 'Hasil Workload Risk pegawai departemen', 'recommendation' => 'Tinjau distribusi tugas mingguan, evaluasi target tenggat, dan lakukan redistribusi beban kerja pada pegawai berisiko tinggi.'],
+        'wlb' => ['field' => 'dim_wlb_score', 'label' => 'Keseimbangan Hidup & Kerja', 'source' => 'Respons survei kondisi kerja (agregat NFR-02)', 'recommendation' => 'Kurangi lembur di luar jam kerja normal dan pastikan penjadwalan cuti serta waktu pemulihan tim berjalan seimbang.'],
+        'compensation' => ['field' => 'dim_compensation_score', 'label' => 'Kelengkapan Kompensasi', 'source' => 'Kelengkapan pencatatan data kompensasi periode berjalan', 'recommendation' => 'Lengkapi dan verifikasi pencatatan komponen kompensasi pegawai aktif untuk periode berjalan bersama tim admin/SDM.'],
+        'safety' => ['field' => 'dim_safety_score', 'label' => 'Keselamatan Kerja (K3)', 'source' => 'Jumlah insiden berat & rasio penyelesaian insiden K3', 'recommendation' => 'Percepat investigasi dan penyelesaian insiden K3 yang masih terbuka serta adakan inspeksi preventif area kerja.'],
+        'voice' => ['field' => 'dim_voice_score', 'label' => 'Suara Pekerja', 'source' => 'Penyelesaian permasalahan kerja & partisipasi survei', 'recommendation' => 'Tingkatkan tindak lanjut laporan permasalahan kerja tim dan dorong partisipasi anonim pegawai dalam survei kondisi kerja.'],
+        'competency' => ['field' => 'dim_competency_score', 'label' => 'Pengembangan Kompetensi', 'source' => 'Partisipasi pelatihan & pencapaian target kompetensi', 'recommendation' => 'Daftarkan pegawai dengan gap kompetensi ke program pelatihan relevan dan lakukan asesmen ulang secara berkala.'],
     ];
 
     /**

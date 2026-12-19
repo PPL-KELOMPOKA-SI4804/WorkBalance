@@ -29,13 +29,12 @@ class WorkloadRiskCalculatorTest extends TestCase
     public function test_clamps_scores_to_zero_through_hundred_and_respects_employment_type_days(): void
     {
         $weekStart = Carbon::parse('2026-12-07');
-        $context = WorkloadPeriodContext::fromDashboardWindow(
-            '2026-W50',
-            '2026-12',
-            $weekStart,
-            $weekStart->copy()->endOfWeek(),
-            $this->calculator->getThresholds()
-        );
+        $context = WorkloadPeriodContext::fromDashboardWindow([
+            'period_week' => '2026-W50',
+            'period_month' => '2026-12',
+            'week_start' => $weekStart,
+            'week_end' => $weekStart->copy()->endOfWeek(),
+        ], $this->calculator->getThresholds());
 
         $sixDayType = new EmploymentType(['work_days_per_week' => 6, 'normal_weekly_hours' => 42.0]);
         $employee = new Employee(['employee_code' => 'EMP-T1', 'full_name' => 'Six Day Worker']);
@@ -63,13 +62,12 @@ class WorkloadRiskCalculatorTest extends TestCase
     public function test_approved_overtime_takes_priority_over_work_log_overtime_fallback(): void
     {
         $weekStart = Carbon::parse('2026-12-07');
-        $context = WorkloadPeriodContext::fromDashboardWindow(
-            '2026-W50',
-            '2026-12',
-            $weekStart,
-            $weekStart->copy()->endOfWeek(),
-            $this->calculator->getThresholds()
-        );
+        $context = WorkloadPeriodContext::fromDashboardWindow([
+            'period_week' => '2026-W50',
+            'period_month' => '2026-12',
+            'week_start' => $weekStart,
+            'week_end' => $weekStart->copy()->endOfWeek(),
+        ], $this->calculator->getThresholds());
 
         $employee = $this->makeFiveDayEmployee();
         $workLogs = collect([new WorkLog(['work_date' => $weekStart, 'hours_spent' => 11.0])]);
@@ -89,13 +87,12 @@ class WorkloadRiskCalculatorTest extends TestCase
     {
         $weekStart = Carbon::parse('2026-12-07');
         $weekEnd = $weekStart->copy()->endOfWeek();
-        $context = WorkloadPeriodContext::fromDashboardWindow(
-            '2026-W50',
-            '2026-12',
-            $weekStart,
-            $weekEnd,
-            $this->calculator->getThresholds()
-        );
+        $context = WorkloadPeriodContext::fromDashboardWindow([
+            'period_week' => '2026-W50',
+            'period_month' => '2026-12',
+            'week_start' => $weekStart,
+            'week_end' => $weekEnd,
+        ], $this->calculator->getThresholds());
 
         $employee = $this->makeFiveDayEmployee();
         $leave = collect([
@@ -125,13 +122,12 @@ class WorkloadRiskCalculatorTest extends TestCase
     public function test_pp_35_2021_override_triggers_high_risk_on_any_statutory_breach(): void
     {
         $weekStart = Carbon::parse('2026-12-07');
-        $context = WorkloadPeriodContext::fromDashboardWindow(
-            '2026-W50',
-            '2026-12',
-            $weekStart,
-            $weekStart->copy()->endOfWeek(),
-            $this->calculator->getThresholds()
-        );
+        $context = WorkloadPeriodContext::fromDashboardWindow([
+            'period_week' => '2026-W50',
+            'period_month' => '2026-12',
+            'week_start' => $weekStart,
+            'week_end' => $weekStart->copy()->endOfWeek(),
+        ], $this->calculator->getThresholds());
         $employee = $this->makeFiveDayEmployee();
 
         // Single day with 5h approved overtime -> daily_overtime > 4 triggers override even when arithmetic average < 70

@@ -9,11 +9,15 @@ use App\Models\WorkloadRisk;
 use App\Models\WorkLog;
 use App\Models\WorkplaceIssue;
 use App\Services\DecentWork\DecentWorkConfigProvider;
+use App\Services\DecentWork\DecentWorkDimensionCalculator;
 use Illuminate\Support\Collection;
 
 class TrendSeriesAggregator
 {
-    public function __construct(private readonly DecentWorkConfigProvider $configProvider) {}
+    public function __construct(
+        private readonly DecentWorkConfigProvider $configProvider,
+        private readonly DecentWorkDimensionCalculator $dimensionCalculator,
+    ) {}
 
     /**
      * Build monthly trend points and department-month matrix across all periods in window.
@@ -96,11 +100,9 @@ class TrendSeriesAggregator
         return $departments->map(function (Department $dept) use ($matrix, $latestPeriod, $previousPeriod): array {
             $latest = $matrix[$dept->id.'|'.$latestPeriod] ?? [];
             $prev = $matrix[$dept->id.'|'.$previousPeriod] ?? [];
-
             $latestDw = (float) ($latest['decent_work_score'] ?? 0.0);
             $prevDw = (float) ($prev['decent_work_score'] ?? 0.0);
             $dwDelta = round($latestDw - $prevDw, 1);
-
             $latestRisk = (float) ($latest['avg_workload_risk_score'] ?? 0.0);
             $prevRisk = (float) ($prev['avg_workload_risk_score'] ?? 0.0);
             $riskDelta = round($latestRisk - $prevRisk, 1);
@@ -121,14 +123,7 @@ class TrendSeriesAggregator
                 'high_risk_employees_count' => (int) ($latest['high_risk_employees_count'] ?? 0),
                 'overridden_employees_count' => (int) ($latest['overridden_employees_count'] ?? 0),
                 'trend_direction' => $this->resolveDirection($dwDelta, $riskDelta),
-                'dimensions' => [
-                    'dim_workload_score' => (float) ($latest['dim_workload_score'] ?? 0.0),
-                    'dim_wlb_score' => (float) ($latest['dim_wlb_score'] ?? 0.0),
-                    'dim_compensation_score' => (float) ($latest['dim_compensation_score'] ?? 0.0),
-                    'dim_safety_score' => (float) ($latest['dim_safety_score'] ?? 0.0),
-                    'dim_voice_score' => (float) ($latest['dim_voice_score'] ?? 0.0),
-                    'dim_competency_score' => (float) ($latest['dim_competency_score'] ?? 0.0),
-                ],
+                'dimensions' => $this->extractLatestDimensions($latest),
             ];
         })->values()->all();
     }
@@ -205,7 +200,10 @@ class TrendSeriesAggregator
             $finalDw = round((float) $dwRecord->final_score, 1);
             $statusCat = (string) $dwRecord->status_category;
         } else {
-            [$dims, $finalDw, $statusCat] = $this->computeFallbackMonthDimensions($dept->id, $month, $datasets, $deptRisks, $weights);
+            $fallback = $this->computeFallbackForDepartmentMonth($dept->id, $month, $datasets, $deptRisks, $weights);
+            $dims = $this->mapDimensionKeys($fallback['scores']);
+            $finalDw = $fallback['final_score'];
+            $statusCat = $fallback['status_category'];
         }
 
         $avgRisk = $deptRisks->isNotEmpty()
@@ -244,65 +242,61 @@ class TrendSeriesAggregator
      * @param  array<string, mixed>  $datasets
      * @param  Collection<int, WorkloadRisk>  $deptRisks
      * @param  array<string, float>  $weights
-     * @return array{0: array<string, float>, 1: float, 2: string}
+     * @return array{scores: array<string, float>, final_score: float, status_category: string}
      */
-    private function computeFallbackMonthDimensions(
+    private function computeFallbackForDepartmentMonth(
         int $deptId,
         string $month,
         array $datasets,
         Collection $deptRisks,
         array $weights
     ): array {
-        $deptIssues = $datasets['issues']->filter(fn (WorkplaceIssue $issue) => $issue->department_id === $deptId && $issue->created_at?->format('Y-m') === $month);
-        $deptIncidents = $datasets['incidents']->filter(fn (SafetyIncident $incident) => $incident->department_id === $deptId && $incident->incident_date?->format('Y-m') === $month);
-        $surveyAgg = $datasets['survey_stats']->get($deptId.'|'.$month);
-        $surveyCount = (int) ($surveyAgg->responses_count ?? 0);
-
-        if ($deptRisks->isEmpty() && $deptIssues->isEmpty() && $deptIncidents->isEmpty() && $surveyCount === 0) {
-            return [[
-                'dim_workload_score' => 0.0, 'dim_wlb_score' => 0.0, 'dim_compensation_score' => 0.0,
-                'dim_safety_score' => 0.0, 'dim_voice_score' => 0.0, 'dim_competency_score' => 0.0,
-            ], 0.0, 'action_priority'];
-        }
-
         $deptEmpIds = $datasets['emp_ids_by_dept']->get($deptId, []);
-        $deptEmpCount = count($deptEmpIds);
-        $avgRisk = $deptRisks->isNotEmpty() ? (float) $deptRisks->avg('final_score') : 0.0;
-        $dimWorkload = round(max(0.0, 100.0 - $avgRisk), 1);
-        $dimWlb = $surveyCount > 0 ? round(max(0.0, min(100.0, (((float) $surveyAgg->avg_wlb - 1.0) / 4.0) * 100.0)), 1) : 0.0;
+        $surveyAgg = $datasets['survey_stats']->get($deptId.'|'.$month);
 
-        $compCount = $datasets['compensations']->where('period_month', $month)->whereIn('employee_id', $deptEmpIds)->unique('employee_id')->count();
-        $dimComp = $deptEmpCount > 0 ? round(($compCount / $deptEmpCount) * 100.0, 1) : 0.0;
+        return $this->dimensionCalculator->computeFallbackDimensionsFromSignals([
+            'dept_emp_count' => count($deptEmpIds),
+            'dept_risks' => $deptRisks,
+            'dept_issues' => $datasets['issues']->filter(fn (WorkplaceIssue $issue) => $issue->department_id === $deptId && $issue->created_at?->format('Y-m') === $month),
+            'dept_incidents' => $datasets['incidents']->filter(fn (SafetyIncident $inc) => $inc->department_id === $deptId && $inc->incident_date?->format('Y-m') === $month),
+            'survey_count' => (int) ($surveyAgg->responses_count ?? 0),
+            'avg_wlb' => (float) ($surveyAgg->avg_wlb ?? 0.0),
+            'comp_count' => $datasets['compensations']->where('period_month', $month)->whereIn('employee_id', $deptEmpIds)->unique('employee_id')->count(),
+            'trained_count' => count(array_intersect($deptEmpIds, $datasets['trained_emp_ids'])),
+            'dept_competencies' => $datasets['competencies']->whereIn('employee_id', $deptEmpIds),
+        ], $weights);
+    }
 
-        $incTotal = $deptIncidents->count();
-        $incResRate = $incTotal > 0 ? ($deptIncidents->where('status', 'resolved')->count() / $incTotal) * 100.0 : 100.0;
-        $dimSafety = round((max(0.0, 100.0 - (50.0 * $deptIncidents->where('severity', 'severe')->count())) + $incResRate) / 2.0, 1);
-
-        $issTotal = $deptIssues->count();
-        $issResRate = $issTotal > 0 ? ($deptIssues->where('status', 'resolved')->count() / $issTotal) * 100.0 : 100.0;
-        $partRate = $deptEmpCount > 0 ? min(100.0, ($surveyCount / $deptEmpCount) * 100.0) : 0.0;
-        $dimVoice = round(($issResRate + $partRate) / 2.0, 1);
-
-        $trainPct = $deptEmpCount > 0 ? (count(array_intersect($deptEmpIds, $datasets['trained_emp_ids'])) / $deptEmpCount) * 100.0 : 0.0;
-        $compRows = $datasets['competencies']->whereIn('employee_id', $deptEmpIds);
-        $compMetPct = $compRows->count() > 0 ? ($compRows->filter(fn ($row) => $row->current_level >= $row->target_level)->count() / $compRows->count()) * 100.0 : 0.0;
-        $dimCompetency = round(($trainPct + $compMetPct) / 2.0, 1);
-
-        $dims = [
-            'dim_workload_score' => $dimWorkload,
-            'dim_wlb_score' => $dimWlb,
-            'dim_compensation_score' => $dimComp,
-            'dim_safety_score' => $dimSafety,
-            'dim_voice_score' => $dimVoice,
-            'dim_competency_score' => $dimCompetency,
+    /**
+     * @param  array<string, float>  $scores
+     * @return array<string, float>
+     */
+    private function mapDimensionKeys(array $scores): array
+    {
+        return [
+            'dim_workload_score' => $scores['workload'],
+            'dim_wlb_score' => $scores['wlb'],
+            'dim_compensation_score' => $scores['compensation'],
+            'dim_safety_score' => $scores['safety'],
+            'dim_voice_score' => $scores['voice'],
+            'dim_competency_score' => $scores['competency'],
         ];
-        $final = round(
-            ($dimWorkload * $weights['workload']) + ($dimWlb * $weights['wlb']) + ($dimComp * $weights['compensation'])
-            + ($dimSafety * $weights['safety']) + ($dimVoice * $weights['voice']) + ($dimCompetency * $weights['competency']),
-            1
-        );
+    }
 
-        return [$dims, $final, $this->configProvider->resolveStatusCategory($final)];
+    /**
+     * @param  array<string, mixed>  $latest
+     * @return array<string, float>
+     */
+    private function extractLatestDimensions(array $latest): array
+    {
+        return [
+            'dim_workload_score' => (float) ($latest['dim_workload_score'] ?? 0.0),
+            'dim_wlb_score' => (float) ($latest['dim_wlb_score'] ?? 0.0),
+            'dim_compensation_score' => (float) ($latest['dim_compensation_score'] ?? 0.0),
+            'dim_safety_score' => (float) ($latest['dim_safety_score'] ?? 0.0),
+            'dim_voice_score' => (float) ($latest['dim_voice_score'] ?? 0.0),
+            'dim_competency_score' => (float) ($latest['dim_competency_score'] ?? 0.0),
+        ];
     }
 
     /**
@@ -352,10 +346,7 @@ class TrendSeriesAggregator
         if ($dwDelta >= 1.5 || ($dwDelta >= 0.0 && $riskDelta <= -2.0)) {
             return 'improving';
         }
-        if ($dwDelta <= -1.5 || $riskDelta >= 2.0) {
-            return 'declining';
-        }
 
-        return 'stable';
+        return ($dwDelta <= -1.5 || $riskDelta >= 2.0) ? 'declining' : 'stable';
     }
 }

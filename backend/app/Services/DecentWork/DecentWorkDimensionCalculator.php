@@ -88,6 +88,68 @@ class DecentWorkDimensionCalculator
     }
 
     /**
+     * Shared 1-decimal fallback 6-dimension computation for multi-period trends & work condition reports.
+     *
+     * @param  array<string, mixed>  $signals
+     * @param  array<string, float>  $weights
+     * @return array{scores: array<string, float>, final_score: float, status_category: string}
+     */
+    public function computeFallbackDimensionsFromSignals(array $signals, array $weights): array
+    {
+        $deptEmpCount = (int) $signals['dept_emp_count'];
+        $deptRisks = $signals['dept_risks'];
+        $deptIssues = $signals['dept_issues'];
+        $deptIncidents = $signals['dept_incidents'];
+        $surveyCount = (int) $signals['survey_count'];
+
+        if ($deptRisks->isEmpty() && $deptIssues->isEmpty() && $deptIncidents->isEmpty() && $surveyCount === 0) {
+            return [
+                'scores' => ['workload' => 0.0, 'wlb' => 0.0, 'compensation' => 0.0, 'safety' => 0.0, 'voice' => 0.0, 'competency' => 0.0],
+                'final_score' => 0.0,
+                'status_category' => 'action_priority',
+            ];
+        }
+
+        $dimWorkload = round(max(0.0, 100.0 - ($deptRisks->isNotEmpty() ? (float) $deptRisks->avg('final_score') : 0.0)), 1);
+        $dimWlb = $surveyCount > 0 ? round(max(0.0, min(100.0, (((float) $signals['avg_wlb'] - 1.0) / 4.0) * 100.0)), 1) : 0.0;
+        $dimComp = $deptEmpCount > 0 ? round(((int) $signals['comp_count'] / $deptEmpCount) * 100.0, 1) : 0.0;
+
+        $incTotal = $deptIncidents->count();
+        $incResRate = $incTotal > 0 ? ($deptIncidents->where('status', 'resolved')->count() / $incTotal) * 100.0 : 100.0;
+        $dimSafety = round((max(0.0, 100.0 - (50.0 * $deptIncidents->where('severity', 'severe')->count())) + $incResRate) / 2.0, 1);
+
+        $issTotal = $deptIssues->count();
+        $issResRate = $issTotal > 0 ? ($deptIssues->where('status', 'resolved')->count() / $issTotal) * 100.0 : 100.0;
+        $partRate = $deptEmpCount > 0 ? min(100.0, ($surveyCount / $deptEmpCount) * 100.0) : 0.0;
+        $dimVoice = round(($issResRate + $partRate) / 2.0, 1);
+
+        $trainPct = $deptEmpCount > 0 ? ((int) $signals['trained_count'] / $deptEmpCount) * 100.0 : 0.0;
+        $deptComps = $signals['dept_competencies'];
+        $compMetPct = $deptComps->count() > 0 ? ($deptComps->filter(fn ($c) => $c->current_level >= $c->target_level)->count() / $deptComps->count()) * 100.0 : 0.0;
+        $dimCompetency = round(($trainPct + $compMetPct) / 2.0, 1);
+
+        $scores = [
+            'workload' => $dimWorkload,
+            'wlb' => $dimWlb,
+            'compensation' => $dimComp,
+            'safety' => $dimSafety,
+            'voice' => $dimVoice,
+            'competency' => $dimCompetency,
+        ];
+        $final = round(
+            ($dimWorkload * $weights['workload']) + ($dimWlb * $weights['wlb']) + ($dimComp * $weights['compensation'])
+            + ($dimSafety * $weights['safety']) + ($dimVoice * $weights['voice']) + ($dimCompetency * $weights['competency']),
+            1
+        );
+
+        return [
+            'scores' => $scores,
+            'final_score' => $final,
+            'status_category' => $this->configProvider->resolveStatusCategory($final),
+        ];
+    }
+
+    /**
      * Compute weighted composite Decent Work Score from a 6-dimension score map.
      *
      * @param  array<string, float>  $scores
@@ -172,7 +234,11 @@ class DecentWorkDimensionCalculator
         $comp = $this->scoreCompensation($deptEmpIds, $deptEmpCount, $datasets['complete_comp_ids']);
         $safety = $this->scoreSafety($datasets['incidents_by_dept']->get($dept->id, collect()), (float) $config['safety_severe_penalty']);
         $voice = $this->scoreVoice($datasets['issues_by_dept']->get($dept->id, collect()), $wlb['distinct_respondents'], $deptEmpCount);
-        $competency = $this->scoreCompetency($deptEmpIds, $deptEmpCount, $datasets['trained_emp_ids'], $datasets['competencies_by_emp']);
+        $competency = $this->scoreCompetency($deptEmpIds, [
+            'dept_emp_count' => $deptEmpCount,
+            'trained_emp_ids' => $datasets['trained_emp_ids'],
+            'competencies_by_emp' => $datasets['competencies_by_emp'],
+        ]);
 
         $scores = [
             'workload' => $workload['score'],
@@ -189,7 +255,14 @@ class DecentWorkDimensionCalculator
             'scores' => $scores,
             'final_score' => $finalScore,
             'status_category' => $this->configProvider->resolveStatusCategory($finalScore, $config['thresholds']),
-            'metrics' => $this->mergeDepartmentMetrics($deptEmpCount, $workload, $wlb, $comp, $safety, $voice, $competency),
+            'metrics' => $this->mergeDepartmentMetrics($deptEmpCount, [
+                'workload' => $workload,
+                'wlb' => $wlb,
+                'comp' => $comp,
+                'safety' => $safety,
+                'voice' => $voice,
+                'competency' => $competency,
+            ]),
         ];
     }
 
@@ -284,16 +357,16 @@ class DecentWorkDimensionCalculator
 
     /**
      * @param  array<int, int>  $deptEmpIds
-     * @param  array<int, int>  $trainedEmpIds
-     * @param  Collection<int, Collection<int, EmployeeCompetency>>  $competenciesByEmp
+     * @param  array<string, mixed>  $inputs
      * @return array{score: float, trained_count: int, training_rate: float, total: int, met: int, met_rate: float}
      */
-    private function scoreCompetency(array $deptEmpIds, int $deptEmpCount, array $trainedEmpIds, Collection $competenciesByEmp): array
+    private function scoreCompetency(array $deptEmpIds, array $inputs): array
     {
-        $trainedCount = count(array_intersect($deptEmpIds, $trainedEmpIds));
+        $deptEmpCount = (int) $inputs['dept_emp_count'];
+        $trainedCount = count(array_intersect($deptEmpIds, $inputs['trained_emp_ids']));
         $trainingRate = round(($trainedCount / $deptEmpCount) * 100.0, 2);
 
-        $rows = collect($deptEmpIds)->flatMap(fn (int $id) => $competenciesByEmp->get($id, collect()));
+        $rows = collect($deptEmpIds)->flatMap(fn (int $id) => $inputs['competencies_by_emp']->get($id, collect()));
         $total = $rows->count();
         $met = $rows->filter(fn (EmployeeCompetency $r) => (int) $r->current_level >= (int) $r->target_level)->count();
         $metRate = $total > 0 ? round(($met / $total) * 100.0, 2) : 0.0;
@@ -309,23 +382,18 @@ class DecentWorkDimensionCalculator
     }
 
     /**
-     * @param  array<string, mixed>  $workload
-     * @param  array<string, mixed>  $wlb
-     * @param  array<string, mixed>  $comp
-     * @param  array<string, mixed>  $safety
-     * @param  array<string, mixed>  $voice
-     * @param  array<string, mixed>  $competency
+     * @param  array<string, array<string, mixed>>  $dims
      * @return array<string, mixed>
      */
-    private function mergeDepartmentMetrics(
-        int $deptEmpCount,
-        array $workload,
-        array $wlb,
-        array $comp,
-        array $safety,
-        array $voice,
-        array $competency
-    ): array {
+    private function mergeDepartmentMetrics(int $deptEmpCount, array $dims): array
+    {
+        $workload = $dims['workload'];
+        $wlb = $dims['wlb'];
+        $comp = $dims['comp'];
+        $safety = $dims['safety'];
+        $voice = $dims['voice'];
+        $competency = $dims['competency'];
+
         return [
             'active_employees_count' => $deptEmpCount,
             'workload_risk_records_count' => $workload['count'],

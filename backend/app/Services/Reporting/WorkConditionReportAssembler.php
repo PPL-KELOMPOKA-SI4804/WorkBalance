@@ -10,19 +10,22 @@ use App\Models\EmployeeCompetency;
 use App\Models\LeaveRequest;
 use App\Models\Overtime;
 use App\Models\SafetyIncident;
-use App\Models\SurveyResponse;
 use App\Models\TrainingParticipation;
 use App\Models\UserAccount;
 use App\Models\WorkloadRisk;
 use App\Models\WorkLog;
 use App\Models\WorkplaceIssue;
 use App\Services\DecentWork\DecentWorkConfigProvider;
+use App\Services\DecentWork\DecentWorkDimensionCalculator;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class WorkConditionReportAssembler
 {
-    public function __construct(private readonly DecentWorkConfigProvider $configProvider) {}
+    public function __construct(
+        private readonly DecentWorkConfigProvider $configProvider,
+        private readonly DecentWorkDimensionCalculator $dimensionCalculator,
+    ) {}
 
     /**
      * Compile periodic work condition evaluation report scoped by period and department (NFR-02 safe).
@@ -42,7 +45,6 @@ class WorkConditionReportAssembler
 
         $safetySummary = $this->computeSafetySummary($data['incidents']);
         $competencySummary = $this->computeCompetencySummary($data);
-        $executiveSummary = $this->buildExecutiveSummary($data, $departmentSummaries, $safetySummary, $competencySummary);
 
         return [
             'meta' => $this->buildMeta($options, $data, $actor),
@@ -53,19 +55,18 @@ class WorkConditionReportAssembler
                 'include_safety_summary' => $options['include_safety_summary'],
                 'include_competency_summary' => $options['include_competency_summary'],
             ],
-            'executive_summary' => $executiveSummary,
+            'executive_summary' => $this->buildExecutiveSummary($data, [
+                'departments' => $departmentSummaries,
+                'safety' => $safetySummary,
+                'competency' => $competencySummary,
+            ]),
             'department_summaries' => $departmentSummaries->all(),
             'workload_risk_highlights' => $options['include_employee_risks']
                 ? $this->buildWorkloadRiskHighlights($data['scoped_employees'], $data['latest_risk_by_emp'])
                 : [],
             'safety_summary' => $options['include_safety_summary'] ? $safetySummary : null,
             'competency_summary' => $options['include_competency_summary'] ? $competencySummary : null,
-            'departments' => $data['all_departments']->map(fn (Department $d) => [
-                'id' => $d->id,
-                'code' => $d->code,
-                'name' => $d->name,
-                'active_employees_count' => (int) ($d->active_employees_count ?? 0),
-            ])->values()->all(),
+            'departments' => $data['all_departments']->map(fn (Department $d) => $this->formatDepartmentOption($d))->values()->all(),
         ];
     }
 
@@ -98,16 +99,12 @@ class WorkConditionReportAssembler
         $allDepartments = Department::query()
             ->withCount(['employees as active_employees_count' => fn ($q) => $q->where('status', 'active')])
             ->orderBy('name')->get();
-        $scopedDepartments = $departmentId !== null
-            ? $allDepartments->where('id', $departmentId)->values()
-            : $allDepartments->values();
+        $scopedDepartments = $departmentId !== null ? $allDepartments->where('id', $departmentId)->values() : $allDepartments->values();
         $deptIds = $scopedDepartments->pluck('id')->all();
 
-        $scopedEmployees = Employee::query()
-            ->where('status', 'active')
+        $scopedEmployees = Employee::query()->where('status', 'active')
             ->when($deptIds !== [], fn ($q) => $q->whereIn('department_id', $deptIds), fn ($q) => $q->whereRaw('1 = 0'))
-            ->with(['department:id,code,name', 'position:id,title,level'])
-            ->orderBy('full_name')->get();
+            ->with(['department:id,code,name', 'position:id,title,level'])->orderBy('full_name')->get();
         $empIds = $scopedEmployees->pluck('id')->all();
         $empFilter = $empIds ?: [0];
         $deptFilter = $deptIds ?: [0];
@@ -128,30 +125,11 @@ class WorkConditionReportAssembler
             'total_approved_leave_hours' => round((float) LeaveRequest::query()->whereIn('employee_id', $empFilter)->where('status', 'approved')->whereDate('start_date', '<=', $monthEnd)->whereDate('end_date', '>=', $monthStart)->sum('total_hours'), 1),
             'issues' => WorkplaceIssue::query()->whereIn('department_id', $deptFilter)->whereDate('created_at', '>=', $monthStart)->whereDate('created_at', '<=', $monthEnd)->get(['department_id', 'status']),
             'incidents' => SafetyIncident::query()->whereIn('department_id', $deptFilter)->whereDate('incident_date', '>=', $monthStart)->whereDate('incident_date', '<=', $monthEnd)->get(['department_id', 'severity', 'status']),
-            'survey_stats' => $this->loadSurveyAggregates($deptFilter, $periodMonth),
+            'survey_stats' => $this->dimensionCalculator->loadSurveyStatsByDepartment($deptFilter, $periodMonth, false),
             'complete_comp_ids' => Compensation::query()->whereIn('employee_id', $empFilter)->where('period_month', $periodMonth)->where('is_complete', true)->distinct('employee_id')->pluck('employee_id')->all(),
             'trained_emp_ids' => TrainingParticipation::query()->whereIn('employee_id', $empFilter)->whereIn('status', ['enrolled', 'completed'])->distinct('employee_id')->pluck('employee_id')->all(),
             'competencies' => EmployeeCompetency::query()->whereIn('employee_id', $empFilter)->get(['employee_id', 'current_level', 'target_level']),
         ];
-    }
-
-    /**
-     * NFR-02 strict survey aggregation: AVG & COUNT per department only.
-     *
-     * @param  array<int, int>  $deptFilter
-     * @return Collection<int, object>
-     */
-    private function loadSurveyAggregates(array $deptFilter, string $periodMonth): Collection
-    {
-        return SurveyResponse::query()
-            ->join('work_surveys', 'survey_responses.work_survey_id', '=', 'work_surveys.id')
-            ->join('employees', 'survey_responses.employee_id', '=', 'employees.id')
-            ->whereIn('employees.department_id', $deptFilter)
-            ->where('work_surveys.period_month', $periodMonth)
-            ->groupBy('employees.department_id')
-            ->selectRaw('employees.department_id as department_id, AVG(survey_responses.work_life_balance_score) as avg_wlb, AVG(survey_responses.workload_perception_score) as avg_perception, COUNT(survey_responses.id) as responses_count')
-            ->get()
-            ->keyBy('department_id');
     }
 
     /**
@@ -162,7 +140,6 @@ class WorkConditionReportAssembler
     private function buildDepartmentRow(Department $dept, array $data, array $weights): array
     {
         $deptEmpIds = $data['employees_by_dept']->get($dept->id, collect())->pluck('id')->all();
-        $deptEmpCount = count($deptEmpIds);
         $deptRisks = $data['latest_risk_by_emp']->only($deptEmpIds)->values();
         $deptIssues = $data['issues']->where('department_id', $dept->id);
         $deptIncidents = $data['incidents']->where('department_id', $dept->id);
@@ -172,26 +149,37 @@ class WorkConditionReportAssembler
 
         $dw = $persistedDw
             ? $this->extractPersistedDecentWork($persistedDw)
-            : $this->computeFallbackDecentWork($deptEmpIds, $deptEmpCount, $deptRisks, $deptIssues, $deptIncidents, $surveyAgg, $data, $weights);
+            : $this->dimensionCalculator->computeFallbackDimensionsFromSignals([
+                'dept_emp_count' => count($deptEmpIds),
+                'dept_risks' => $deptRisks,
+                'dept_issues' => $deptIssues,
+                'dept_incidents' => $deptIncidents,
+                'survey_count' => $surveyCount,
+                'avg_wlb' => (float) ($surveyAgg->avg_wlb ?? 0.0),
+                'comp_count' => count(array_intersect($deptEmpIds, $data['complete_comp_ids'])),
+                'trained_count' => count(array_intersect($deptEmpIds, $data['trained_emp_ids'])),
+                'dept_competencies' => $data['competencies']->whereIn('employee_id', $deptEmpIds),
+            ], $weights);
 
+        $scores = $dw['scores'];
         $avgDeptRisk = $deptRisks->isNotEmpty()
             ? round((float) $deptRisks->avg('final_score'), 1)
-            : ($persistedDw ? round(max(0.0, 100.0 - $dw['workload']), 1) : 0.0);
+            : ($persistedDw ? round(max(0.0, 100.0 - $scores['workload']), 1) : 0.0);
         $overriddenCount = $deptRisks->where('is_overridden', true)->count();
 
         return [
             'department_id' => $dept->id,
             'code' => $dept->code,
             'name' => $dept->name,
-            'active_employees_count' => $deptEmpCount,
-            'decent_work_score' => $dw['final'],
-            'status_category' => $dw['status'],
-            'dim_workload_score' => $dw['workload'],
-            'dim_wlb_score' => $dw['wlb'],
-            'dim_compensation_score' => $dw['compensation'],
-            'dim_safety_score' => $dw['safety'],
-            'dim_voice_score' => $dw['voice'],
-            'dim_competency_score' => $dw['competency'],
+            'active_employees_count' => count($deptEmpIds),
+            'decent_work_score' => $dw['final_score'],
+            'status_category' => $dw['status_category'],
+            'dim_workload_score' => $scores['workload'],
+            'dim_wlb_score' => $scores['wlb'],
+            'dim_compensation_score' => $scores['compensation'],
+            'dim_safety_score' => $scores['safety'],
+            'dim_voice_score' => $scores['voice'],
+            'dim_competency_score' => $scores['competency'],
             'avg_workload_risk' => $avgDeptRisk,
             'risk_category' => $this->configProvider->resolveRiskCategory($avgDeptRisk, $overriddenCount),
             'high_risk_count' => $deptRisks->where('risk_category', 'high')->count(),
@@ -206,74 +194,21 @@ class WorkConditionReportAssembler
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{scores: array<string, float>, final_score: float, status_category: string}
      */
     private function extractPersistedDecentWork(DecentWorkScore $row): array
     {
         return [
-            'workload' => round((float) $row->dim_workload_score, 1),
-            'wlb' => round((float) $row->dim_wlb_score, 1),
-            'compensation' => round((float) $row->dim_compensation_score, 1),
-            'safety' => round((float) $row->dim_safety_score, 1),
-            'voice' => round((float) $row->dim_voice_score, 1),
-            'competency' => round((float) $row->dim_competency_score, 1),
-            'final' => round((float) $row->final_score, 1),
-            'status' => (string) $row->status_category,
-        ];
-    }
-
-    /**
-     * @param  array<int, int>  $deptEmpIds
-     * @param  Collection<int, mixed>  $deptRisks
-     * @param  Collection<int, mixed>  $deptIssues
-     * @param  Collection<int, mixed>  $deptIncidents
-     * @param  array<string, mixed>  $data
-     * @param  array<string, float>  $weights
-     * @return array<string, mixed>
-     */
-    private function computeFallbackDecentWork(
-        array $deptEmpIds,
-        int $deptEmpCount,
-        Collection $deptRisks,
-        Collection $deptIssues,
-        Collection $deptIncidents,
-        ?object $surveyAgg,
-        array $data,
-        array $weights
-    ): array {
-        $surveyCount = (int) ($surveyAgg->responses_count ?? 0);
-        if ($deptRisks->isEmpty() && $deptIssues->isEmpty() && $deptIncidents->isEmpty() && $surveyCount === 0) {
-            return ['workload' => 0.0, 'wlb' => 0.0, 'compensation' => 0.0, 'safety' => 0.0, 'voice' => 0.0, 'competency' => 0.0, 'final' => 0.0, 'status' => 'action_priority'];
-        }
-
-        $dimWorkload = round(max(0.0, 100.0 - ($deptRisks->isNotEmpty() ? (float) $deptRisks->avg('final_score') : 0.0)), 1);
-        $dimWlb = $surveyCount > 0 ? round(max(0.0, min(100.0, (((float) $surveyAgg->avg_wlb - 1.0) / 4.0) * 100.0)), 1) : 0.0;
-        $dimComp = $deptEmpCount > 0 ? round((count(array_intersect($deptEmpIds, $data['complete_comp_ids'])) / $deptEmpCount) * 100.0, 1) : 0.0;
-
-        $incTotal = $deptIncidents->count();
-        $incResRate = $incTotal > 0 ? ($deptIncidents->where('status', 'resolved')->count() / $incTotal) * 100.0 : 100.0;
-        $dimSafety = round((max(0.0, 100.0 - (50.0 * $deptIncidents->where('severity', 'severe')->count())) + $incResRate) / 2.0, 1);
-
-        $issTotal = $deptIssues->count();
-        $issResRate = $issTotal > 0 ? ($deptIssues->where('status', 'resolved')->count() / $issTotal) * 100.0 : 100.0;
-        $partRate = $deptEmpCount > 0 ? min(100.0, ($surveyCount / $deptEmpCount) * 100.0) : 0.0;
-        $dimVoice = round(($issResRate + $partRate) / 2.0, 1);
-
-        $trainPct = $deptEmpCount > 0 ? (count(array_intersect($deptEmpIds, $data['trained_emp_ids'])) / $deptEmpCount) * 100.0 : 0.0;
-        $deptComps = $data['competencies']->whereIn('employee_id', $deptEmpIds);
-        $compMetPct = $deptComps->count() > 0 ? ($deptComps->filter(fn ($c) => $c->current_level >= $c->target_level)->count() / $deptComps->count()) * 100.0 : 0.0;
-        $dimCompetency = round(($trainPct + $compMetPct) / 2.0, 1);
-
-        $final = round(
-            ($dimWorkload * $weights['workload']) + ($dimWlb * $weights['wlb']) + ($dimComp * $weights['compensation'])
-            + ($dimSafety * $weights['safety']) + ($dimVoice * $weights['voice']) + ($dimCompetency * $weights['competency']),
-            1
-        );
-
-        return [
-            'workload' => $dimWorkload, 'wlb' => $dimWlb, 'compensation' => $dimComp,
-            'safety' => $dimSafety, 'voice' => $dimVoice, 'competency' => $dimCompetency,
-            'final' => $final, 'status' => $this->configProvider->resolveStatusCategory($final),
+            'scores' => [
+                'workload' => round((float) $row->dim_workload_score, 1),
+                'wlb' => round((float) $row->dim_wlb_score, 1),
+                'compensation' => round((float) $row->dim_compensation_score, 1),
+                'safety' => round((float) $row->dim_safety_score, 1),
+                'voice' => round((float) $row->dim_voice_score, 1),
+                'competency' => round((float) $row->dim_competency_score, 1),
+            ],
+            'final_score' => round((float) $row->final_score, 1),
+            'status_category' => (string) $row->status_category,
         ];
     }
 
@@ -305,27 +240,43 @@ class WorkConditionReportAssembler
      */
     private function formatRiskHighlight(WorkloadRisk $risk, ?Employee $emp): array
     {
-        $recommendation = $risk->is_overridden
-            ? 'Perlu Redistribusi Tugas (Override PP 35/2021)'
-            : match ($risk->risk_category) {
-                'high' => 'Perlu Evaluasi & Penyeimbangan Beban Kerja',
-                'medium' => 'Pantau Kapasitas & Prioritas Mingguan',
-                default => 'Kondisi Beban Kerja Seimbang',
-            };
+        $identity = $this->extractEmployeeIdentity($emp);
 
-        return [
+        return array_merge($identity, [
             'employee_id' => $risk->employee_id,
+            'period_week' => $risk->period_week,
+            'final_score' => round((float) $risk->final_score, 1),
+            'risk_category' => $risk->risk_category,
+            'is_overridden' => (bool) $risk->is_overridden,
+            'recommendation_note' => $this->resolveHighlightRecommendation($risk->risk_category, (bool) $risk->is_overridden),
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function extractEmployeeIdentity(?Employee $emp): array
+    {
+        return [
             'employee_code' => $emp?->employee_code ?? '-',
             'full_name' => $emp?->full_name ?? '-',
             'department_code' => $emp?->department?->code ?? '-',
             'department_name' => $emp?->department?->name ?? '-',
             'position_title' => $emp?->position?->title ?? '-',
-            'period_week' => $risk->period_week,
-            'final_score' => round((float) $risk->final_score, 1),
-            'risk_category' => $risk->risk_category,
-            'is_overridden' => (bool) $risk->is_overridden,
-            'recommendation_note' => $recommendation,
         ];
+    }
+
+    private function resolveHighlightRecommendation(string $riskCategory, bool $isOverridden): string
+    {
+        if ($isOverridden) {
+            return 'Perlu Redistribusi Tugas (Override PP 35/2021)';
+        }
+
+        return match ($riskCategory) {
+            'high' => 'Perlu Evaluasi & Penyeimbangan Beban Kerja',
+            'medium' => 'Pantau Kapasitas & Prioritas Mingguan',
+            default => 'Kondisi Beban Kerja Seimbang',
+        };
     }
 
     /**
@@ -380,13 +331,14 @@ class WorkConditionReportAssembler
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  Collection<int, array<string, mixed>>  $deptSummaries
-     * @param  array<string, mixed>  $safetySummary
-     * @param  array<string, mixed>  $competencySummary
+     * @param  array{departments: Collection<int, array<string, mixed>>, safety: array<string, mixed>, competency: array<string, mixed>}  $sections
      * @return array<string, mixed>
      */
-    private function buildExecutiveSummary(array $data, Collection $deptSummaries, array $safetySummary, array $competencySummary): array
+    private function buildExecutiveSummary(array $data, array $sections): array
     {
+        $deptSummaries = $sections['departments'];
+        $safetySummary = $sections['safety'];
+        $competencySummary = $sections['competency'];
         $latestRisks = $data['latest_risk_by_emp'];
         $avgDw = $deptSummaries->isNotEmpty() ? round((float) $deptSummaries->avg('decent_work_score'), 1) : 0.0;
         $hasAnyDw = $deptSummaries->contains(fn (array $d) => $d['decent_work_score'] > 0);
@@ -455,6 +407,19 @@ class WorkConditionReportAssembler
             'privacy_notice' => 'Seluruh metrik survei kesejahteraan disajikan secara agregat tingkat departemen sesuai kebijakan privasi NFR-02.',
             'disclaimer' => 'Indikator Workload Risk dan Decent Work Score merupakan instrumen pendukung keputusan (DSS) manajerial yang non-punitif dan bukan penilaian kinerja individu.',
             'notes' => $options['notes'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatDepartmentOption(Department $dept): array
+    {
+        return [
+            'id' => $dept->id,
+            'code' => $dept->code,
+            'name' => $dept->name,
+            'active_employees_count' => (int) ($dept->active_employees_count ?? 0),
         ];
     }
 }

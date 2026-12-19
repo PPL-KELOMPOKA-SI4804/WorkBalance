@@ -6,18 +6,34 @@ use Carbon\Carbon;
 
 readonly class WorkloadPeriodContext
 {
+    public string $periodWeek;
+
+    public string $periodMonth;
+
+    public Carbon $weekStart;
+
+    public Carbon $weekEnd;
+
+    public string $today;
+
+    public string $soonBoundary;
+
     /**
+     * @param  array{period_week: string, period_month: string, week_start: Carbon, week_end: Carbon}  $window
      * @param  array<string, mixed>  $thresholds
      */
     public function __construct(
-        public string $periodWeek,
-        public string $periodMonth,
-        public Carbon $weekStart,
-        public Carbon $weekEnd,
-        public string $today,
-        public string $soonBoundary,
+        array $window,
         public array $thresholds,
-    ) {}
+    ) {
+        $deadlineWindowDays = (int) ($thresholds['deadline_window_days'] ?? 7);
+        $this->periodWeek = $window['period_week'];
+        $this->periodMonth = $window['period_month'];
+        $this->weekStart = $window['week_start'];
+        $this->weekEnd = $window['week_end'];
+        $this->today = now()->toDateString();
+        $this->soonBoundary = now()->addDays($deadlineWindowDays)->toDateString();
+    }
 
     /**
      * Resolve weekly period boundaries from ISO week / month request parameters.
@@ -28,32 +44,23 @@ readonly class WorkloadPeriodContext
     {
         [$periodWeek, $periodMonth, $weekStart, $weekEnd] = self::resolveWeekWindow($requestedWeek, $requestedMonth);
 
-        return self::fromDashboardWindow($periodWeek, $periodMonth, $weekStart, $weekEnd, $thresholds);
+        return new self([
+            'period_week' => $periodWeek,
+            'period_month' => $periodMonth,
+            'week_start' => $weekStart,
+            'week_end' => $weekEnd,
+        ], $thresholds);
     }
 
     /**
      * Construct context from pre-resolved weekly window dates.
      *
+     * @param  array{period_week: string, period_month: string, week_start: Carbon, week_end: Carbon}  $window
      * @param  array<string, mixed>  $thresholds
      */
-    public static function fromDashboardWindow(
-        string $periodWeek,
-        string $periodMonth,
-        Carbon $weekStart,
-        Carbon $weekEnd,
-        array $thresholds,
-    ): self {
-        $deadlineWindowDays = (int) ($thresholds['deadline_window_days'] ?? 7);
-
-        return new self(
-            periodWeek: $periodWeek,
-            periodMonth: $periodMonth,
-            weekStart: $weekStart,
-            weekEnd: $weekEnd,
-            today: now()->toDateString(),
-            soonBoundary: now()->addDays($deadlineWindowDays)->toDateString(),
-            thresholds: $thresholds,
-        );
+    public static function fromDashboardWindow(array $window, array $thresholds): self
+    {
+        return new self($window, $thresholds);
     }
 
     /**

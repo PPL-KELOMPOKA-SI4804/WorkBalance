@@ -34,13 +34,12 @@ class ManagerDashboardService
             $periodMonth
         );
 
-        $context = WorkloadPeriodContext::fromDashboardWindow(
-            $periodWeek,
-            $periodMonth,
-            $weekStart,
-            $weekEnd,
-            $this->workloadCalculator->getThresholds()
-        );
+        $context = WorkloadPeriodContext::fromDashboardWindow([
+            'period_week' => $periodWeek,
+            'period_month' => $periodMonth,
+            'week_start' => $weekStart,
+            'week_end' => $weekEnd,
+        ], $this->workloadCalculator->getThresholds());
 
         $datasets = $this->dataLoader->loadSummaryDatasets($departmentId, $context);
         $prioritiesAll = $this->assembler->buildEmployeePriorities(
