@@ -17,14 +17,7 @@ class WorkLogController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $this->workLogService->list(
-            $request->only([
-                'search',
-                'employee_id',
-                'department_id',
-                'task_assignment_id',
-                'date_from',
-                'date_to',
-            ]),
+            $this->extractFilterParams($request, ['search', 'employee_id', 'department_id', 'task_assignment_id', 'date_from', 'date_to']),
             $request->user()
         );
 

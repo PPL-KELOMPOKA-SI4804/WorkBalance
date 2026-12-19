@@ -4,14 +4,7 @@ namespace App\Http\Requests\Api\V1\Concerns;
 
 trait HasWellbeingValidationRules
 {
-    /**
-     * @param  array<int, mixed>  $rules
-     * @return array<int, mixed>
-     */
-    private function wellbeingRule(bool $isUpdate, array $rules): array
-    {
-        return array_merge($isUpdate ? ['sometimes', 'required'] : ['required'], $rules);
-    }
+    use HasSharedValidationPrimitives;
 
     /**
      * @return array<string, mixed>
@@ -22,9 +15,9 @@ trait HasWellbeingValidationRules
             'task_assignment_id' => $isUpdate
                 ? ['sometimes', 'nullable', 'integer', 'exists:task_assignments,id']
                 : ['nullable', 'integer', 'exists:task_assignments,id'],
-            'work_date' => $this->wellbeingRule($isUpdate, ['date', 'date_format:Y-m-d', 'before_or_equal:today']),
-            'hours_spent' => $this->wellbeingRule($isUpdate, ['numeric', 'min:0.25', 'max:24']),
-            'activity_description' => $this->wellbeingRule($isUpdate, ['string', 'min:5', 'max:2000']),
+            'work_date' => $this->requiredFieldRule($isUpdate, ['date', 'date_format:Y-m-d', 'before_or_equal:today']),
+            'hours_spent' => $this->requiredFieldRule($isUpdate, ['numeric', 'min:0.25', 'max:24']),
+            'activity_description' => $this->requiredFieldRule($isUpdate, ['string', 'min:5', 'max:2000']),
         ];
         if (! $isUpdate) {
             $rules['employee_id'] = ['sometimes', 'nullable', 'integer', 'exists:employees,id'];
@@ -38,25 +31,19 @@ trait HasWellbeingValidationRules
      */
     protected function workLogMessages(bool $isUpdate): array
     {
-        $reqSuffix = $isUpdate ? 'tidak boleh kosong.' : 'wajib diisi.';
-
-        return [
-            'task_assignment_id.integer' => 'Penugasan tugas tidak valid.',
-            'task_assignment_id.exists' => 'Penugasan tugas tidak ditemukan.',
-            'employee_id.integer' => 'Pegawai yang dipilih tidak valid.',
-            'employee_id.exists' => 'Data pegawai tidak ditemukan.',
-            'work_date.required' => "Tanggal kerja {$reqSuffix}",
-            'work_date.date' => 'Format tanggal kerja tidak valid.',
-            'work_date.date_format' => 'Tanggal kerja harus berformat YYYY-MM-DD.',
-            'work_date.before_or_equal' => 'Tanggal kerja tidak boleh melebihi hari ini.',
-            'hours_spent.required' => "Durasi jam kerja aktual {$reqSuffix}",
-            'hours_spent.numeric' => 'Durasi jam kerja aktual harus berupa angka.',
-            'hours_spent.min' => 'Durasi jam kerja aktual minimal 0.25 jam (15 menit).',
-            'hours_spent.max' => 'Durasi jam kerja aktual maksimal 24 jam per catatan.',
-            'activity_description.required' => "Deskripsi aktivitas kerja {$reqSuffix}",
-            'activity_description.min' => 'Deskripsi aktivitas kerja minimal 5 karakter.',
-            'activity_description.max' => 'Deskripsi aktivitas kerja maksimal 2000 karakter.',
-        ];
+        return array_merge(
+            $this->relationFieldMessages('task_assignment_id', 'Penugasan tugas', 'Penugasan tugas'),
+            $this->relationFieldMessages('employee_id', 'Pegawai yang dipilih', 'Data pegawai'),
+            $this->dateFieldMessages('work_date', 'Tanggal kerja', $isUpdate),
+            [
+                'work_date.before_or_equal' => 'Tanggal kerja tidak boleh melebihi hari ini.',
+                'hours_spent.required' => "Durasi jam kerja aktual {$this->requiredSuffix($isUpdate)}",
+                'hours_spent.numeric' => 'Durasi jam kerja aktual harus berupa angka.',
+                'hours_spent.min' => 'Durasi jam kerja aktual minimal 0.25 jam (15 menit).',
+                'hours_spent.max' => 'Durasi jam kerja aktual maksimal 24 jam per catatan.',
+            ],
+            $this->textBoundsMessages('activity_description', 'Deskripsi aktivitas kerja', 5, 2000, $isUpdate),
+        );
     }
 
     /**
@@ -65,13 +52,11 @@ trait HasWellbeingValidationRules
     protected function safetyIncidentRules(bool $isUpdate): array
     {
         $rules = [
-            'incident_date' => $this->wellbeingRule($isUpdate, ['date', 'date_format:Y-m-d', 'before_or_equal:today']),
-            'location' => $this->wellbeingRule($isUpdate, ['string', 'min:3', 'max:150']),
-            'severity' => $this->wellbeingRule($isUpdate, ['in:minor,moderate,severe']),
-            'description' => $this->wellbeingRule($isUpdate, ['string', 'min:10', 'max:2000']),
-            'department_id' => $isUpdate
-                ? ['sometimes', 'required', 'integer', 'exists:departments,id']
-                : ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
+            'incident_date' => $this->requiredFieldRule($isUpdate, ['date', 'date_format:Y-m-d', 'before_or_equal:today']),
+            'location' => $this->requiredFieldRule($isUpdate, ['string', 'min:3', 'max:150']),
+            'severity' => $this->requiredFieldRule($isUpdate, ['in:minor,moderate,severe']),
+            'description' => $this->requiredFieldRule($isUpdate, ['string', 'min:10', 'max:2000']),
+            'department_id' => $this->optionalDepartmentFieldRule($isUpdate),
         ];
         if ($isUpdate) {
             $rules['status'] = ['sometimes', 'required', 'in:reported,investigating,resolved'];
@@ -85,27 +70,20 @@ trait HasWellbeingValidationRules
      */
     protected function safetyIncidentMessages(bool $isUpdate): array
     {
-        $reqSuffix = $isUpdate ? 'tidak boleh kosong.' : 'wajib diisi.';
-
-        return [
-            'incident_date.required' => "Tanggal kejadian insiden K3 {$reqSuffix}",
-            'incident_date.date' => 'Format tanggal kejadian tidak valid.',
-            'incident_date.date_format' => 'Tanggal kejadian harus berformat YYYY-MM-DD.',
-            'incident_date.before_or_equal' => 'Tanggal kejadian tidak boleh melebihi tanggal hari ini.',
-            'location.required' => "Lokasi kejadian insiden K3 {$reqSuffix}",
-            'location.min' => 'Lokasi kejadian minimal 3 karakter.',
-            'location.max' => 'Lokasi kejadian maksimal 150 karakter.',
-            'severity.required' => $isUpdate ? 'Tingkat keparahan insiden K3 tidak boleh kosong.' : 'Tingkat keparahan insiden K3 wajib dipilih.',
-            'severity.in' => 'Tingkat keparahan harus bernilai minor, moderate, atau severe.',
-            'description.required' => "Deskripsi kronologi insiden K3 {$reqSuffix}",
-            'description.min' => $isUpdate ? 'Deskripsi kronologi minimal 10 karakter.' : 'Deskripsi kronologi minimal 10 karakter agar mudah ditindaklanjuti.',
-            'description.max' => 'Deskripsi kronologi maksimal 2000 karakter.',
-            'department_id.required' => 'Departemen wajib dipilih.',
-            'department_id.integer' => 'Departemen terkait tidak valid.',
-            'department_id.exists' => 'Departemen terkait tidak ditemukan.',
-            'status.required' => 'Status penanganan insiden K3 tidak boleh kosong.',
-            'status.in' => 'Status penanganan harus bernilai reported, investigating, atau resolved.',
-        ];
+        return array_merge(
+            $this->dateFieldMessages('incident_date', 'Tanggal kejadian insiden K3', $isUpdate),
+            ['incident_date.before_or_equal' => 'Tanggal kejadian tidak boleh melebihi tanggal hari ini.'],
+            $this->textBoundsMessages('location', 'Lokasi kejadian', 3, 150, $isUpdate),
+            [
+                'severity.required' => $isUpdate ? 'Tingkat keparahan insiden K3 tidak boleh kosong.' : 'Tingkat keparahan insiden K3 wajib dipilih.',
+                'severity.in' => 'Tingkat keparahan harus bernilai minor, moderate, atau severe.',
+                'department_id.required' => 'Departemen wajib dipilih.',
+                'status.required' => 'Status penanganan insiden K3 tidak boleh kosong.',
+                'status.in' => 'Status penanganan harus bernilai reported, investigating, atau resolved.',
+            ],
+            $this->textBoundsMessages('description', 'Deskripsi kronologi', 10, 2000, $isUpdate),
+            $this->relationFieldMessages('department_id', 'Departemen terkait', 'Departemen terkait'),
+        );
     }
 
     /**
@@ -114,11 +92,9 @@ trait HasWellbeingValidationRules
     protected function workplaceIssueRules(bool $isUpdate): array
     {
         $rules = [
-            'category' => $this->wellbeingRule($isUpdate, ['string', 'max:100']),
-            'description' => $this->wellbeingRule($isUpdate, ['string', 'min:10', 'max:2000']),
-            'department_id' => $isUpdate
-                ? ['sometimes', 'required', 'integer', 'exists:departments,id']
-                : ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
+            'category' => $this->requiredFieldRule($isUpdate, ['string', 'max:100']),
+            'description' => $this->requiredFieldRule($isUpdate, ['string', 'min:10', 'max:2000']),
+            'department_id' => $this->optionalDepartmentFieldRule($isUpdate),
         ];
         if ($isUpdate) {
             $rules['status'] = ['sometimes', 'required', 'in:open,in_progress,resolved'];
@@ -133,19 +109,15 @@ trait HasWellbeingValidationRules
      */
     protected function workplaceIssueMessages(bool $isUpdate): array
     {
-        $reqSuffix = $isUpdate ? 'tidak boleh kosong.' : 'wajib diisi.';
-
-        return [
-            'category.required' => "Kategori permasalahan {$reqSuffix}",
-            'category.max' => 'Kategori permasalahan maksimal 100 karakter.',
-            'description.required' => "Deskripsi permasalahan {$reqSuffix}",
-            'description.min' => $isUpdate ? 'Deskripsi permasalahan minimal 10 karakter.' : 'Deskripsi permasalahan minimal 10 karakter agar mudah ditindaklanjuti.',
-            'description.max' => 'Deskripsi permasalahan maksimal 2000 karakter.',
-            'department_id.required' => 'Departemen wajib dipilih.',
-            'department_id.integer' => 'Departemen tujuan tidak valid.',
-            'department_id.exists' => 'Departemen tujuan tidak ditemukan.',
-            'status.in' => 'Status penanganan harus bernilai open, in_progress, atau resolved.',
-            'resolution_notes.max' => 'Catatan tindak lanjut maksimal 2000 karakter.',
-        ];
+        return array_merge(
+            $this->textBoundsMessages('category', 'Kategori permasalahan', null, 100, $isUpdate),
+            $this->textBoundsMessages('description', 'Deskripsi permasalahan', 10, 2000, $isUpdate),
+            ['department_id.required' => 'Departemen wajib dipilih.'],
+            $this->relationFieldMessages('department_id', 'Departemen tujuan', 'Departemen tujuan'),
+            [
+                'status.in' => 'Status penanganan harus bernilai open, in_progress, atau resolved.',
+                'resolution_notes.max' => 'Catatan tindak lanjut maksimal 2000 karakter.',
+            ],
+        );
     }
 }

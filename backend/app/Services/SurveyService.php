@@ -9,6 +9,7 @@ use App\Models\UserAccount;
 use App\Models\WorkSurvey;
 use App\Services\Surveys\SurveyPresenter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -191,7 +192,7 @@ class SurveyService
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Department>
+     * @return Collection<int, Department>
      */
     private function loadDepartmentsWithActiveCount()
     {

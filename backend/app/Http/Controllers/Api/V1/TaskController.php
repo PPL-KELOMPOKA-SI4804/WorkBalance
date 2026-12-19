@@ -16,13 +16,7 @@ class TaskController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $data = $this->taskService->list($request->only([
-            'search',
-            'department_id',
-            'priority',
-            'status',
-            'due_filter',
-        ]));
+        $data = $this->taskService->list($this->extractFilterParams($request, ['search', 'department_id', 'priority', 'status', 'due_filter']));
 
         return $this->successResponse($data, 'Daftar tugas berhasil diambil.');
     }

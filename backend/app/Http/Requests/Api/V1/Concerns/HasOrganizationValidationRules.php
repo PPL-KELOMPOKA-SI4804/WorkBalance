@@ -6,17 +6,19 @@ use Illuminate\Validation\Rule;
 
 trait HasOrganizationValidationRules
 {
+    use HasSharedValidationPrimitives;
+
     /**
      * @return array<string, mixed>
      */
     protected function departmentRules(bool $isUpdate, ?int $ignoreId = null): array
     {
-        $codeRules = $isUpdate ? ['sometimes', 'required', 'string', 'max:30'] : ['required', 'string', 'max:30'];
-        $codeRules[] = $ignoreId !== null ? Rule::unique('departments', 'code')->ignore($ignoreId) : 'unique:departments,code';
+        $codeRules = $this->requiredFieldRule($isUpdate, ['string', 'max:30']);
+        $codeRules[] = $this->uniqueFieldRule('departments', 'code', $ignoreId);
 
         return [
             'code' => $codeRules,
-            'name' => $isUpdate ? ['sometimes', 'required', 'string', 'max:150'] : ['required', 'string', 'max:150'],
+            'name' => $this->requiredFieldRule($isUpdate, ['string', 'max:150']),
             'description' => ['nullable', 'string', 'max:1000'],
             'manager_id' => [
                 'nullable',
@@ -37,35 +39,30 @@ trait HasOrganizationValidationRules
     }
 
     /**
-     * @param  array<int, mixed>  $rules
-     * @return array<int, mixed>
-     */
-    private function orgRequiredRule(bool $isUpdate, array $rules): array
-    {
-        return array_merge($isUpdate ? ['sometimes', 'required'] : ['required'], $rules);
-    }
-
-    /**
      * @return array<string, mixed>
      */
     protected function employeeRules(bool $isUpdate, ?int $employeeId = null, ?int $userAccountId = null): array
     {
-        $codeRule = $employeeId !== null ? Rule::unique('employees', 'employee_code')->ignore($employeeId) : 'unique:employees,employee_code';
-        $emailUnique = $userAccountId !== null ? Rule::unique('user_accounts', 'email')->ignore($userAccountId) : 'unique:user_accounts,email';
+        $statusRule = $isUpdate
+            ? ['sometimes', 'required', 'in:active,inactive']
+            : ['sometimes', 'in:active,inactive'];
+        $roleRule = $isUpdate
+            ? ['sometimes', 'required', 'in:admin,manager,employee']
+            : ['sometimes', 'in:admin,manager,employee'];
 
         return [
-            'employee_code' => $this->orgRequiredRule($isUpdate, ['string', 'max:50', $codeRule]),
-            'full_name' => $this->orgRequiredRule($isUpdate, ['string', 'max:150']),
-            'department_id' => $this->orgRequiredRule($isUpdate, ['integer', 'exists:departments,id']),
-            'position_id' => $this->orgRequiredRule($isUpdate, ['integer', 'exists:positions,id']),
-            'employment_type_id' => $this->orgRequiredRule($isUpdate, ['integer', 'exists:employment_types,id']),
-            'join_date' => $this->orgRequiredRule($isUpdate, ['date_format:Y-m-d']),
-            'status' => $isUpdate ? ['sometimes', 'required', 'in:active,inactive'] : ['sometimes', 'in:active,inactive'],
-            'email' => ['nullable', 'email', 'max:255', $emailUnique],
+            'employee_code' => $this->requiredFieldRule($isUpdate, ['string', 'max:50', $this->uniqueFieldRule('employees', 'employee_code', $employeeId)]),
+            'full_name' => $this->requiredFieldRule($isUpdate, ['string', 'max:150']),
+            'department_id' => $this->requiredFieldRule($isUpdate, ['integer', 'exists:departments,id']),
+            'position_id' => $this->requiredFieldRule($isUpdate, ['integer', 'exists:positions,id']),
+            'employment_type_id' => $this->requiredFieldRule($isUpdate, ['integer', 'exists:employment_types,id']),
+            'join_date' => $this->requiredFieldRule($isUpdate, ['date_format:Y-m-d']),
+            'status' => $statusRule,
+            'email' => ['nullable', 'email', 'max:255', $this->uniqueFieldRule('user_accounts', 'email', $userAccountId)],
             'password' => $isUpdate
                 ? ['nullable', 'string', 'min:8', 'max:72']
                 : ['nullable', 'required_with:email', 'string', 'min:8', 'max:72'],
-            'role' => $isUpdate ? ['sometimes', 'required', 'in:admin,manager,employee'] : ['sometimes', 'in:admin,manager,employee'],
+            'role' => $roleRule,
         ];
     }
 
@@ -74,12 +71,10 @@ trait HasOrganizationValidationRules
      */
     protected function employmentTypeRules(bool $isUpdate, ?int $ignoreId = null): array
     {
-        $uniqueName = $ignoreId !== null ? Rule::unique('employment_types', 'name')->ignore($ignoreId) : 'unique:employment_types,name';
-
         return [
-            'name' => $this->orgRequiredRule($isUpdate, ['string', 'max:100', $uniqueName]),
-            'work_days_per_week' => $this->orgRequiredRule($isUpdate, ['integer', 'in:5,6']),
-            'normal_weekly_hours' => $this->orgRequiredRule($isUpdate, ['integer', 'min:1', 'max:80']),
+            'name' => $this->requiredFieldRule($isUpdate, ['string', 'max:100', $this->uniqueFieldRule('employment_types', 'name', $ignoreId)]),
+            'work_days_per_week' => $this->requiredFieldRule($isUpdate, ['integer', 'in:5,6']),
+            'normal_weekly_hours' => $this->requiredFieldRule($isUpdate, ['integer', 'min:1', 'max:80']),
         ];
     }
 
@@ -88,11 +83,9 @@ trait HasOrganizationValidationRules
      */
     protected function positionRules(bool $isUpdate, ?int $ignoreId = null): array
     {
-        $uniqueTitle = $ignoreId !== null ? Rule::unique('positions', 'title')->ignore($ignoreId) : 'unique:positions,title';
-
         return [
-            'title' => $this->orgRequiredRule($isUpdate, ['string', 'max:150', $uniqueTitle]),
-            'level' => $this->orgRequiredRule($isUpdate, ['string', 'max:50']),
+            'title' => $this->requiredFieldRule($isUpdate, ['string', 'max:150', $this->uniqueFieldRule('positions', 'title', $ignoreId)]),
+            'level' => $this->requiredFieldRule($isUpdate, ['string', 'max:50']),
             'description' => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -103,13 +96,15 @@ trait HasOrganizationValidationRules
     protected function taskRules(bool $isUpdate): array
     {
         $rules = [
-            'department_id' => $this->orgRequiredRule($isUpdate, ['integer', 'exists:departments,id']),
-            'title' => $this->orgRequiredRule($isUpdate, ['string', 'max:200']),
+            'department_id' => $this->requiredFieldRule($isUpdate, ['integer', 'exists:departments,id']),
+            'title' => $this->requiredFieldRule($isUpdate, ['string', 'max:200']),
             'description' => ['nullable', 'string', 'max:2000'],
-            'estimated_hours' => $this->orgRequiredRule($isUpdate, ['numeric', 'min:0.5', 'max:500']),
-            'priority' => $this->orgRequiredRule($isUpdate, ['in:low,medium,high,critical']),
-            'due_date' => $this->orgRequiredRule($isUpdate, ['date']),
-            'status' => $isUpdate ? ['sometimes', 'required', 'in:open,in_progress,completed,cancelled'] : ['sometimes', 'in:open,in_progress,completed,cancelled'],
+            'estimated_hours' => $this->requiredFieldRule($isUpdate, ['numeric', 'min:0.5', 'max:500']),
+            'priority' => $this->requiredFieldRule($isUpdate, ['in:low,medium,high,critical']),
+            'due_date' => $this->requiredFieldRule($isUpdate, ['date']),
+            'status' => $isUpdate
+                ? ['sometimes', 'required', 'in:open,in_progress,completed,cancelled']
+                : ['sometimes', 'in:open,in_progress,completed,cancelled'],
         ];
         if (! $isUpdate) {
             $rules['created_by'] = ['sometimes', 'nullable', 'integer', 'exists:employees,id'];
@@ -123,10 +118,9 @@ trait HasOrganizationValidationRules
      */
     protected function periodFilterMessages(string $monthExample = '2026-11'): array
     {
-        return [
-            'period_month.regex' => "Format bulan periode harus YYYY-MM (contoh: {$monthExample}).",
-            'department_id.integer' => 'Departemen yang dipilih tidak valid.',
-            'department_id.exists' => 'Departemen tidak ditemukan.',
-        ];
+        return array_merge(
+            ['period_month.regex' => "Format bulan periode harus YYYY-MM (contoh: {$monthExample})."],
+            $this->relationFieldMessages('department_id', 'Departemen yang dipilih', 'Departemen'),
+        );
     }
 }

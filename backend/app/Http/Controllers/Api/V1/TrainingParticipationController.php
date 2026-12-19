@@ -17,13 +17,7 @@ class TrainingParticipationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $this->participationService->list(
-            $request->only([
-                'search',
-                'training_id',
-                'employee_id',
-                'department_id',
-                'status',
-            ]),
+            $this->extractFilterParams($request, ['search', 'training_id', 'employee_id', 'department_id', 'status']),
             $request->user()
         );
 

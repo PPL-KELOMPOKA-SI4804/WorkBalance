@@ -17,15 +17,7 @@ class SafetyIncidentController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $this->safetyIncidentService->list(
-            $request->only([
-                'search',
-                'department_id',
-                'severity',
-                'status',
-                'reported_by',
-                'date_from',
-                'date_to',
-            ]),
+            $this->extractFilterParams($request, ['search', 'department_id', 'severity', 'status', 'reported_by', 'date_from', 'date_to']),
             $request->user()
         );
 

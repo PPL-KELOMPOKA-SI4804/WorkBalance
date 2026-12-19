@@ -16,11 +16,7 @@ class TrainingController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $data = $this->trainingService->list($request->only([
-            'search',
-            'category',
-            'schedule_status',
-        ]));
+        $data = $this->trainingService->list($this->extractFilterParams($request, ['search', 'category', 'schedule_status']));
 
         return $this->successResponse($data, 'Katalog pelatihan berhasil diambil.');
     }

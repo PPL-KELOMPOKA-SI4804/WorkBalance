@@ -17,7 +17,7 @@ class WorkplaceIssueController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $this->workplaceIssueService->list(
-            $request->only(['search', 'department_id', 'category', 'status', 'reported_by']),
+            $this->extractFilterParams($request, ['search', 'department_id', 'category', 'status', 'reported_by']),
             $request->user()
         );
 
