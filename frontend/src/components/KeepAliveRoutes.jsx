@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { matchPath, Navigate, useLocation } from 'react-router-dom';
+import { WorkspacePageSkeleton } from '@/components/workbalance/WorkspacePageSkeleton';
 import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
 import {
   KeepAliveRouteProvider,
@@ -173,7 +174,9 @@ export function KeepAliveRoutes({ routes = [], fallback = null }) {
               hidden={!isActive}
               className={isActive ? 'contents' : 'hidden'}
             >
-              {entry.element}
+              <Suspense fallback={<WorkspacePageSkeleton />}>
+                {entry.element}
+              </Suspense>
             </div>
           </KeepAliveRouteProvider>
         );

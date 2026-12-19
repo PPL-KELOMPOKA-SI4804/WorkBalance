@@ -1,24 +1,14 @@
 import api from './api';
+import { cleanParams, createCrudService } from './crudFactory';
 
 export const workloadRiskService = {
-  async getWorkloadRisks(params = {}) {
-    const cleaned = Object.fromEntries(
-      Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-    );
-    const response = await api.get('/analytics/workload-risk', { params: cleaned });
-    return response.data.data;
-  },
-
-  async getWorkloadRisk(id) {
-    const response = await api.get(`/analytics/workload-risk/${id}`);
-    return response.data.data;
-  },
+  ...createCrudService('/analytics/workload-risk', {
+    list: 'getWorkloadRisks',
+    get: 'getWorkloadRisk',
+  }),
 
   async recalculateWorkloadRisks(payload = {}) {
-    const cleaned = Object.fromEntries(
-      Object.entries(payload).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-    );
-    const response = await api.post('/analytics/workload-risk', cleaned);
+    const response = await api.post('/analytics/workload-risk', cleanParams(payload));
     return response.data;
   },
 };

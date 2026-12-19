@@ -1,10 +1,5 @@
 import api from './api';
-
-function cleanParams(params = {}) {
-  return Object.fromEntries(
-    Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-  );
-}
+import { cleanParams } from './crudFactory';
 
 function extractFilenameFromDisposition(disposition = '', fallbackPeriod = 'periode') {
   const match = String(disposition).match(/filename\*?=(?:UTF-8''|")?([^";\n]+)"?/i);
