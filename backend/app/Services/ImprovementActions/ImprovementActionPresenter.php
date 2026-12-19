@@ -55,11 +55,7 @@ class ImprovementActionPresenter
      */
     private function formatDepartment(?Department $department): ?array
     {
-        return $department ? [
-            'id' => $department->id,
-            'code' => $department->code,
-            'name' => $department->name,
-        ] : null;
+        return $department?->only(['id', 'code', 'name']);
     }
 
     /**
@@ -67,12 +63,7 @@ class ImprovementActionPresenter
      */
     private function formatPicEmployee(?Employee $pic): ?array
     {
-        return $pic ? [
-            'id' => $pic->id,
-            'employee_code' => $pic->employee_code,
-            'full_name' => $pic->full_name,
-            'department_id' => $pic->department_id,
-        ] : null;
+        return $pic?->only(['id', 'employee_code', 'full_name', 'department_id']);
     }
 
     /**
@@ -80,14 +71,13 @@ class ImprovementActionPresenter
      */
     private function formatRecommendation(?Recommendation $rec): ?array
     {
-        return $rec ? [
-            'id' => $rec->id,
-            'title' => $rec->title,
-            'trigger_source' => $rec->trigger_source,
-            'priority' => $rec->priority,
-            'period' => $rec->period,
-            'is_adopted' => (bool) $rec->is_adopted,
-        ] : null;
+        if ($rec === null) {
+            return null;
+        }
+        $attrs = $rec->only(['id', 'title', 'trigger_source', 'priority', 'period', 'is_adopted']);
+        $attrs['is_adopted'] = (bool) ($attrs['is_adopted'] ?? false);
+
+        return $attrs;
     }
 
     /**
@@ -96,29 +86,30 @@ class ImprovementActionPresenter
     private function formatUpdates(ImprovementAction $action): array
     {
         return $action->updates
-            ->sort(function (ActionUpdate $a, ActionUpdate $b): int {
-                $timeCmp = strcmp((string) $a->created_at, (string) $b->created_at);
-
-                return $timeCmp !== 0 ? $timeCmp : ($a->id <=> $b->id);
-            })
+            ->sort(fn (ActionUpdate $a, ActionUpdate $b): int => $this->compareUpdates($a, $b))
             ->values()
-            ->map(function (ActionUpdate $update): array {
-                $updater = $update->updater;
-
-                return [
-                    'id' => $update->id,
-                    'previous_status' => $update->previous_status,
-                    'new_status' => $update->new_status,
-                    'notes' => $update->notes,
-                    'updated_by' => $update->updated_by,
-                    'updater' => $updater ? [
-                        'id' => $updater->id,
-                        'employee_code' => $updater->employee_code,
-                        'full_name' => $updater->full_name,
-                    ] : null,
-                    'created_at' => $update->created_at?->toISOString(),
-                ];
-            })
+            ->map(fn (ActionUpdate $update): array => $this->formatSingleUpdate($update))
             ->all();
+    }
+
+    private function compareUpdates(ActionUpdate $a, ActionUpdate $b): int
+    {
+        $timeCmp = strcmp((string) $a->getAttribute('created_at'), (string) $b->getAttribute('created_at'));
+
+        return $timeCmp !== 0 ? $timeCmp : ((int) $a->getKey() <=> (int) $b->getKey());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatSingleUpdate(ActionUpdate $update): array
+    {
+        $attrs = $update->only(['id', 'previous_status', 'new_status', 'notes', 'updated_by']);
+        $updater = $update->getRelationValue('updater');
+
+        return array_merge($attrs, [
+            'updater' => $updater?->only(['id', 'employee_code', 'full_name']),
+            'created_at' => $update->getAttribute('created_at')?->toISOString(),
+        ]);
     }
 }

@@ -14,40 +14,14 @@ use Illuminate\Support\Facades\DB;
 
 class RecommendationRuleEvaluator
 {
-    private const TRIGGER_LABELS = [
-        'workload_risk_high' => 'Risiko Beban Kerja Tinggi',
-        'decent_work_lowest_dimension' => 'Dimensi Terendah Decent Work',
-        'competency_gap' => 'Kesenjangan Kompetensi Pegawai',
-    ];
-
-    private const DIMENSION_META = [
-        'dim_workload_score' => [
-            'label' => 'Waktu Kerja & Beban',
-            'action' => 'Lakukan audit beban mingguan departemen, redistribusi tugas kritis, dan kendalikan lembur agar jam kerja kembali sesuai batas aman.',
-        ],
-        'dim_wlb_score' => [
-            'label' => 'Keseimbangan Hidup & Kerja',
-            'action' => 'Evaluasi penjadwalan lembur, pastikan hak istirahat dan cuti terakomodasi, serta atur ulang ritme tenggat proyek tim.',
-        ],
-        'dim_compensation_score' => [
-            'label' => 'Kelengkapan Kompensasi',
-            'action' => 'Lengkapi dan verifikasi pencatatan data komponen kompensasi pegawai aktif pada periode berjalan bersama tim admin/SDM.',
-        ],
-        'dim_safety_score' => [
-            'label' => 'Keselamatan Kerja (K3)',
-            'action' => 'Percepat investigasi serta penutupan insiden K3 terbuka dan jadwalkan inspeksi keselamatan kerja preventif di area departemen.',
-        ],
-        'dim_voice_score' => [
-            'label' => 'Suara Pekerja',
-            'action' => 'Tindak lanjuti laporan permasalahan kerja yang belum selesai dan tingkatkan partisipasi anonim pegawai dalam survei kondisi kerja.',
-        ],
-        'dim_competency_score' => [
-            'label' => 'Pengembangan Kompetensi',
-            'action' => 'Jadwalkan pelatihan relevan bagi pegawai dengan gap kompetensi dan lakukan asesmen ulang pencapaian target kompetensi tim.',
-        ],
-    ];
-
     private const PRIORITY_RANK = ['critical' => 1, 'high' => 2, 'medium' => 3, 'low' => 4];
+
+    private readonly WellbeingRecommendationRules $rules;
+
+    public function __construct(?WellbeingRecommendationRules $rules = null)
+    {
+        $this->rules = $rules ?? new WellbeingRecommendationRules;
+    }
 
     /**
      * Retrieve configurable NFR-07 thresholds for the deterministic recommendation rules.
@@ -68,7 +42,7 @@ class RecommendationRuleEvaluator
 
     public function hasTrigger(string $trigger): bool
     {
-        return array_key_exists($trigger, self::TRIGGER_LABELS);
+        return array_key_exists($trigger, WellbeingRecommendationRules::TRIGGER_LABELS);
     }
 
     public function priorityRank(string $priority): int
@@ -96,30 +70,11 @@ class RecommendationRuleEvaluator
 
         $candidates = collect();
         foreach ($latestRisks as $empId => $risk) {
-            if ($risk->risk_category !== 'high' && ! $risk->is_overridden) {
-                continue;
-            }
             $emp = $scopedEmployees->get((int) $empId);
-            if (! $emp) {
-                continue;
+            $candidate = $emp ? $this->buildWorkloadRiskCandidate($risk, $emp, $period) : null;
+            if ($candidate !== null) {
+                $candidates->push($candidate);
             }
-
-            $scoreText = number_format((float) $risk->final_score, 1);
-            $overrideNotice = $risk->is_overridden
-                ? ' Pegawai terdeteksi melewati batas jam kerja/lembur PP No. 35/2021 sehingga memerlukan penyesuaian kapasitas segera.'
-                : '';
-
-            $candidates->push([
-                'target_type' => 'employee',
-                'target_id' => $emp->id,
-                'period' => $period,
-                'trigger_source' => 'workload_risk_high',
-                'title' => $risk->is_overridden
-                    ? "Redistribusi Beban Mendesak (Override PP 35): {$emp->full_name}"
-                    : "Evaluasi & Redistribusi Beban Kerja: {$emp->full_name}",
-                'suggested_action' => "Skor Workload Risk mencapai {$scoreText}/100 ({$risk->period_week}).{$overrideNotice} Evaluasi distribusi tugas aktif, tinjau ulang tenggat waktu, dan realokasikan sebagian penugasan ke rekan departemen {$emp->department?->name}.",
-                'priority' => $risk->is_overridden ? 'critical' : 'high',
-            ]);
         }
 
         return $candidates;
@@ -146,12 +101,12 @@ class RecommendationRuleEvaluator
                 continue;
             }
 
-            [$lowestField, $lowestVal] = $this->findLowestDimension($dwScore);
+            [$lowestField, $lowestVal] = $this->rules->findLowestDimension($dwScore);
             if ($lowestVal >= $thresholds['decent_work_target_threshold']) {
                 continue;
             }
 
-            $dimMeta = self::DIMENSION_META[$lowestField];
+            $dimMeta = $this->rules->dimensionMeta($lowestField);
             $scoreText = number_format($lowestVal, 1);
 
             $candidates->push([
@@ -161,7 +116,7 @@ class RecommendationRuleEvaluator
                 'trigger_source' => 'decent_work_lowest_dimension',
                 'title' => "Perbaikan Dimensi {$dimMeta['label']}: {$dept->name}",
                 'suggested_action' => "Dimensi {$dimMeta['label']} berada pada skor {$scoreText}/100 (di bawah target {$thresholds['decent_work_target_threshold']}). {$dimMeta['action']}",
-                'priority' => $this->resolveDimensionPriority($lowestVal, $thresholds),
+                'priority' => $this->rules->resolveDimensionPriority($lowestVal, $thresholds),
             ]);
         }
 
@@ -193,7 +148,13 @@ class RecommendationRuleEvaluator
                 continue;
             }
 
-            $candidate = $this->buildCompetencyGapCandidate($emp, $rows, $trainings, $period, $thresholds);
+            $candidate = $this->rules->buildCompetencyGapCandidate([
+                'employee' => $emp,
+                'rows' => $rows,
+                'trainings' => $trainings,
+                'period' => $period,
+                'thresholds' => $thresholds,
+            ]);
             if ($candidate !== null) {
                 $candidates->push($candidate);
             }
@@ -244,128 +205,37 @@ class RecommendationRuleEvaluator
      */
     public function formatRecommendation(Recommendation $rec, Collection $employeesById, Collection $departmentsById): array
     {
-        if ($rec->target_type === 'employee') {
-            $emp = $employeesById->get($rec->target_id);
-            $dept = $emp?->department;
-            $resolvedDeptId = $emp?->department_id;
-            $targetPayload = [
-                'type' => 'employee',
-                'id' => $rec->target_id,
-                'code' => $emp?->employee_code ?? '-',
-                'name' => $emp?->full_name ?? "Pegawai #{$rec->target_id}",
-                'subtitle' => $emp?->position?->title ?? '-',
-            ];
-        } else {
-            $dept = $departmentsById->get($rec->target_id);
-            $resolvedDeptId = $dept?->id ?? $rec->target_id;
-            $targetPayload = [
-                'type' => 'department',
-                'id' => $rec->target_id,
-                'code' => $dept?->code ?? '-',
-                'name' => $dept?->name ?? "Departemen #{$rec->target_id}",
-                'subtitle' => 'Tingkat Departemen',
-            ];
-        }
-
-        return [
-            'id' => $rec->id,
-            'target_type' => $rec->target_type,
-            'target_id' => $rec->target_id,
-            'department_id' => $resolvedDeptId,
-            'department' => $dept ? ['id' => $dept->id, 'code' => $dept->code, 'name' => $dept->name] : null,
-            'target' => $targetPayload,
-            'period' => $rec->period,
-            'trigger_source' => $rec->trigger_source,
-            'trigger_label' => self::TRIGGER_LABELS[$rec->trigger_source] ?? $rec->trigger_source,
-            'title' => $rec->title,
-            'suggested_action' => $rec->suggested_action,
-            'priority' => $rec->priority,
-            'is_adopted' => (bool) $rec->is_adopted,
-            'adopted_actions_count' => (int) ($rec->improvement_actions_count ?? 0),
-            'created_at' => $rec->created_at?->toISOString(),
-            'updated_at' => $rec->updated_at?->toISOString(),
-        ];
+        return $this->rules->formatRecommendation($rec, $employeesById, $departmentsById);
     }
 
     /**
-     * @return array{0: string, 1: float}
-     */
-    private function findLowestDimension(DecentWorkScore $dwScore): array
-    {
-        $lowestField = 'dim_workload_score';
-        $lowestVal = (float) $dwScore->dim_workload_score;
-
-        foreach (array_keys(self::DIMENSION_META) as $field) {
-            $val = (float) $dwScore->{$field};
-            if ($val < $lowestVal) {
-                $lowestVal = $val;
-                $lowestField = $field;
-            }
-        }
-
-        return [$lowestField, $lowestVal];
-    }
-
-    /**
-     * @param  array<string, float|int>  $thresholds
-     */
-    private function resolveDimensionPriority(float $lowestVal, array $thresholds): string
-    {
-        if ($lowestVal < $thresholds['decent_work_critical_threshold']) {
-            return 'critical';
-        }
-
-        return $lowestVal < $thresholds['decent_work_high_threshold'] ? 'high' : 'medium';
-    }
-
-    /**
-     * @param  Collection<int, EmployeeCompetency>  $rows
-     * @param  Collection<int, Training>  $trainings
-     * @param  array<string, float|int>  $thresholds
      * @return array<string, mixed>|null
      */
-    private function buildCompetencyGapCandidate(
-        Employee $emp,
-        Collection $rows,
-        Collection $trainings,
-        string $period,
-        array $thresholds
-    ): ?array {
-        $sortedGaps = $rows->sort(function (EmployeeCompetency $a, EmployeeCompetency $b): int {
-            $gapA = (int) $a->target_level - (int) $a->current_level;
-            $gapB = (int) $b->target_level - (int) $b->current_level;
-
-            return $gapA !== $gapB ? ($gapB <=> $gapA) : ($a->competency_id <=> $b->competency_id);
-        })->values();
-
-        $topGap = $sortedGaps->first();
-        if (! $topGap || ! $topGap->competency) {
+    private function buildWorkloadRiskCandidate(WorkloadRisk $risk, Employee $emp, string $period): ?array
+    {
+        $attrs = $risk->only(['risk_category', 'is_overridden', 'final_score', 'period_week']);
+        $isOverridden = (bool) ($attrs['is_overridden'] ?? false);
+        if (($attrs['risk_category'] ?? '') !== 'high' && ! $isOverridden) {
             return null;
         }
 
-        $gapSize = (int) $topGap->target_level - (int) $topGap->current_level;
-        $compCategory = mb_strtolower(trim((string) $topGap->competency->category));
-        $matched = $trainings->first(function (Training $training) use ($compCategory): bool {
-            $tCat = mb_strtolower(trim((string) $training->category));
-
-            return $tCat !== '' && ($tCat === $compCategory || str_contains($tCat, $compCategory) || str_contains($compCategory, $tCat));
-        });
-
-        $trainingHint = $matched
-            ? "Daftarkan ke program pelatihan relevan \"{$matched->title}\" ({$matched->provider}, {$matched->duration_hours} jam)."
-            : "Daftarkan ke program pelatihan pada kategori {$topGap->competency->category} yang sesuai dengan rencana pengembangan tim.";
-
-        $extraGapsCount = $sortedGaps->count() - 1;
-        $extraText = $extraGapsCount > 0 ? " Terdapat juga {$extraGapsCount} kompetensi lain yang masih di bawah target." : '';
+        $scoreText = number_format((float) ($attrs['final_score'] ?? 0), 1);
+        $empName = (string) $emp->getAttribute('full_name');
+        $deptName = (string) data_get($emp, 'department.name');
+        $overrideNotice = $isOverridden
+            ? ' Pegawai terdeteksi melewati batas jam kerja/lembur PP No. 35/2021 sehingga memerlukan penyesuaian kapasitas segera.'
+            : '';
 
         return [
             'target_type' => 'employee',
-            'target_id' => $emp->id,
+            'target_id' => (int) $emp->getKey(),
             'period' => $period,
-            'trigger_source' => 'competency_gap',
-            'title' => "Pendaftaran Pelatihan {$topGap->competency->name}: {$emp->full_name}",
-            'suggested_action' => "Kompetensi {$topGap->competency->name} berada pada level {$topGap->current_level} dari target level {$topGap->target_level} (gap {$gapSize} level). {$trainingHint}{$extraText}",
-            'priority' => $gapSize >= $thresholds['competency_high_gap_threshold'] ? 'high' : 'medium',
+            'trigger_source' => 'workload_risk_high',
+            'title' => $isOverridden
+                ? "Redistribusi Beban Mendesak (Override PP 35): {$empName}"
+                : "Evaluasi & Redistribusi Beban Kerja: {$empName}",
+            'suggested_action' => "Skor Workload Risk mencapai {$scoreText}/100 ({$attrs['period_week']}).{$overrideNotice} Evaluasi distribusi tugas aktif, tinjau ulang tenggat waktu, dan realokasikan sebagian penugasan ke rekan departemen {$deptName}.",
+            'priority' => $isOverridden ? 'critical' : 'high',
         ];
     }
 }

@@ -68,17 +68,28 @@ class DecentWorkScorePresenter
     private function extractScores(?DecentWorkScore $persisted, ?array $live): array
     {
         if ($persisted) {
+            $attrs = $persisted->only([
+                'dim_workload_score',
+                'dim_wlb_score',
+                'dim_compensation_score',
+                'dim_safety_score',
+                'dim_voice_score',
+                'dim_competency_score',
+                'final_score',
+                'status_category',
+            ]);
+
             return [
                 'scores' => [
-                    'workload' => round((float) $persisted->dim_workload_score, 2),
-                    'wlb' => round((float) $persisted->dim_wlb_score, 2),
-                    'compensation' => round((float) $persisted->dim_compensation_score, 2),
-                    'safety' => round((float) $persisted->dim_safety_score, 2),
-                    'voice' => round((float) $persisted->dim_voice_score, 2),
-                    'competency' => round((float) $persisted->dim_competency_score, 2),
+                    'workload' => $this->roundTwo((float) ($attrs['dim_workload_score'] ?? 0)),
+                    'wlb' => $this->roundTwo((float) ($attrs['dim_wlb_score'] ?? 0)),
+                    'compensation' => $this->roundTwo((float) ($attrs['dim_compensation_score'] ?? 0)),
+                    'safety' => $this->roundTwo((float) ($attrs['dim_safety_score'] ?? 0)),
+                    'voice' => $this->roundTwo((float) ($attrs['dim_voice_score'] ?? 0)),
+                    'competency' => $this->roundTwo((float) ($attrs['dim_competency_score'] ?? 0)),
                 ],
-                'final_score' => round((float) $persisted->final_score, 2),
-                'status_category' => (string) $persisted->status_category,
+                'final_score' => $this->roundTwo((float) ($attrs['final_score'] ?? 0)),
+                'status_category' => (string) ($attrs['status_category'] ?? 'action_priority'),
             ];
         }
 
@@ -87,8 +98,13 @@ class DecentWorkScorePresenter
                 'workload' => 0.0, 'wlb' => 0.0, 'compensation' => 0.0,
                 'safety' => 0.0, 'voice' => 0.0, 'competency' => 0.0,
             ],
-            'final_score' => round((float) ($live['final_score'] ?? 0.0), 2),
+            'final_score' => $this->roundTwo((float) ($live['final_score'] ?? 0.0)),
             'status_category' => (string) ($live['status_category'] ?? 'action_priority'),
         ];
+    }
+
+    private function roundTwo(float $value): float
+    {
+        return round($value, 2);
     }
 }
