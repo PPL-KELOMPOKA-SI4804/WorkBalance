@@ -194,6 +194,23 @@ trait InteractsWithWorkBalance
     }
 
     /**
+     * Bypass HTML5 native constraint tooltips so React/Laravel validation runs deterministically.
+     */
+    protected function submitFormBypassingHtmlValidation(Browser $browser, string $formSelector = '[role="dialog"] form'): Browser
+    {
+        $browser->waitFor($formSelector, 10);
+        $escaped = json_encode($formSelector, JSON_THROW_ON_ERROR);
+        $browser->script(
+            "const form = document.querySelector({$escaped});
+             if (!form) throw new Error('Form not found: ' + {$escaped});
+             form.noValidate = true;
+             form.requestSubmit();"
+        );
+
+        return $browser;
+    }
+
+    /**
      * Assert that browser console has no severe JavaScript runtime errors.
      */
     protected function assertNoSevereConsoleErrors(Browser $browser): void
