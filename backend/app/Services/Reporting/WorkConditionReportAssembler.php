@@ -139,38 +139,34 @@ class WorkConditionReportAssembler
      */
     private function buildDepartmentRow(Department $dept, array $data, array $weights): array
     {
-        $deptEmpIds = $data['employees_by_dept']->get($dept->id, collect())->pluck('id')->all();
+        $deptId = (int) $dept->getKey();
+        $deptEmpIds = $data['employees_by_dept']->get($deptId, collect())->pluck('id')->all();
         $deptRisks = $data['latest_risk_by_emp']->only($deptEmpIds)->values();
-        $deptIssues = $data['issues']->where('department_id', $dept->id);
-        $deptIncidents = $data['incidents']->where('department_id', $dept->id);
-        $surveyAgg = $data['survey_stats']->get($dept->id);
-        $surveyCount = (int) ($surveyAgg->responses_count ?? 0);
-        $persistedDw = $data['persisted_dw_by_dept']->get($dept->id);
+        $deptIssues = $data['issues']->where('department_id', $deptId);
+        $deptIncidents = $data['incidents']->where('department_id', $deptId);
+        $surveyStats = $this->summarizeDepartmentSurvey($data['survey_stats']->get($deptId));
+        $persistedDw = $data['persisted_dw_by_dept']->get($deptId);
 
-        $dw = $persistedDw
-            ? $this->extractPersistedDecentWork($persistedDw)
-            : $this->dimensionCalculator->computeFallbackDimensionsFromSignals([
-                'dept_emp_count' => count($deptEmpIds),
-                'dept_risks' => $deptRisks,
-                'dept_issues' => $deptIssues,
-                'dept_incidents' => $deptIncidents,
-                'survey_count' => $surveyCount,
-                'avg_wlb' => (float) ($surveyAgg->avg_wlb ?? 0.0),
-                'comp_count' => count(array_intersect($deptEmpIds, $data['complete_comp_ids'])),
-                'trained_count' => count(array_intersect($deptEmpIds, $data['trained_emp_ids'])),
-                'dept_competencies' => $data['competencies']->whereIn('employee_id', $deptEmpIds),
-            ], $weights);
+        $dw = $this->resolveDepartmentDecentWork($persistedDw, [
+            'dept_emp_count' => count($deptEmpIds),
+            'dept_risks' => $deptRisks,
+            'dept_issues' => $deptIssues,
+            'dept_incidents' => $deptIncidents,
+            'survey_count' => $surveyStats['count'],
+            'avg_wlb' => $surveyStats['avg_wlb'],
+            'comp_count' => count(array_intersect($deptEmpIds, $data['complete_comp_ids'])),
+            'trained_count' => count(array_intersect($deptEmpIds, $data['trained_emp_ids'])),
+            'dept_competencies' => $data['competencies']->whereIn('employee_id', $deptEmpIds),
+        ], $weights);
 
         $scores = $dw['scores'];
-        $avgDeptRisk = $deptRisks->isNotEmpty()
-            ? round((float) $deptRisks->avg('final_score'), 1)
-            : ($persistedDw ? round(max(0.0, 100.0 - $scores['workload']), 1) : 0.0);
+        $avgDeptRisk = $this->computeAvgDepartmentRisk($deptRisks, $persistedDw !== null, $scores['workload']);
         $overriddenCount = $deptRisks->where('is_overridden', true)->count();
 
-        return [
-            'department_id' => $dept->id,
-            'code' => $dept->code,
-            'name' => $dept->name,
+        return array_merge([
+            'department_id' => $deptId,
+            'code' => (string) $dept->getAttribute('code'),
+            'name' => (string) $dept->getAttribute('name'),
             'active_employees_count' => count($deptEmpIds),
             'decent_work_score' => $dw['final_score'],
             'status_category' => $dw['status_category'],
@@ -184,12 +180,61 @@ class WorkConditionReportAssembler
             'risk_category' => $this->configProvider->resolveRiskCategory($avgDeptRisk, $overriddenCount),
             'high_risk_count' => $deptRisks->where('risk_category', 'high')->count(),
             'overridden_count' => $overriddenCount,
+        ], $this->buildDepartmentWellbeingCounts($deptIssues, $deptIncidents, $surveyStats));
+    }
+
+    /**
+     * @return array{count: int, avg_wlb: float}
+     */
+    private function summarizeDepartmentSurvey(?object $surveyAgg): array
+    {
+        $count = (int) (data_get($surveyAgg, 'responses_count') ?? 0);
+        $avgWlb = $count > 0 ? round((float) (data_get($surveyAgg, 'avg_wlb') ?? 0.0), 2) : 0.0;
+
+        return ['count' => $count, 'avg_wlb' => $avgWlb];
+    }
+
+    /**
+     * @param  array<string, mixed>  $signals
+     * @param  array<string, float>  $weights
+     * @return array{scores: array<string, float>, final_score: float, status_category: string}
+     */
+    private function resolveDepartmentDecentWork(?DecentWorkScore $persistedDw, array $signals, array $weights): array
+    {
+        if ($persistedDw !== null) {
+            return $this->extractPersistedDecentWork($persistedDw);
+        }
+
+        return $this->dimensionCalculator->computeFallbackDimensionsFromSignals($signals, $weights);
+    }
+
+    /**
+     * @param  Collection<int, WorkloadRisk>  $deptRisks
+     */
+    private function computeAvgDepartmentRisk(Collection $deptRisks, bool $hasPersistedDw, float $workloadScore): float
+    {
+        if ($deptRisks->isNotEmpty()) {
+            return round((float) $deptRisks->avg('final_score'), 1);
+        }
+
+        return $hasPersistedDw ? round(max(0.0, 100.0 - $workloadScore), 1) : 0.0;
+    }
+
+    /**
+     * @param  Collection<int, mixed>  $deptIssues
+     * @param  Collection<int, mixed>  $deptIncidents
+     * @param  array{count: int, avg_wlb: float}  $surveyStats
+     * @return array<string, int|float>
+     */
+    private function buildDepartmentWellbeingCounts(Collection $deptIssues, Collection $deptIncidents, array $surveyStats): array
+    {
+        return [
             'issues_open' => $deptIssues->whereIn('status', ['open', 'in_progress'])->count(),
             'issues_resolved' => $deptIssues->where('status', 'resolved')->count(),
             'safety_incidents_count' => $deptIncidents->count(),
             'severe_incidents_count' => $deptIncidents->where('severity', 'severe')->count(),
-            'survey_responses_count' => $surveyCount,
-            'avg_wlb_score' => $surveyCount > 0 ? round((float) $surveyAgg->avg_wlb, 2) : 0.0,
+            'survey_responses_count' => $surveyStats['count'],
+            'avg_wlb_score' => $surveyStats['avg_wlb'],
         ];
     }
 
@@ -198,17 +243,28 @@ class WorkConditionReportAssembler
      */
     private function extractPersistedDecentWork(DecentWorkScore $row): array
     {
+        $attrs = $row->only([
+            'dim_workload_score',
+            'dim_wlb_score',
+            'dim_compensation_score',
+            'dim_safety_score',
+            'dim_voice_score',
+            'dim_competency_score',
+            'final_score',
+            'status_category',
+        ]);
+
         return [
             'scores' => [
-                'workload' => round((float) $row->dim_workload_score, 1),
-                'wlb' => round((float) $row->dim_wlb_score, 1),
-                'compensation' => round((float) $row->dim_compensation_score, 1),
-                'safety' => round((float) $row->dim_safety_score, 1),
-                'voice' => round((float) $row->dim_voice_score, 1),
-                'competency' => round((float) $row->dim_competency_score, 1),
+                'workload' => $this->roundOne((float) ($attrs['dim_workload_score'] ?? 0)),
+                'wlb' => $this->roundOne((float) ($attrs['dim_wlb_score'] ?? 0)),
+                'compensation' => $this->roundOne((float) ($attrs['dim_compensation_score'] ?? 0)),
+                'safety' => $this->roundOne((float) ($attrs['dim_safety_score'] ?? 0)),
+                'voice' => $this->roundOne((float) ($attrs['dim_voice_score'] ?? 0)),
+                'competency' => $this->roundOne((float) ($attrs['dim_competency_score'] ?? 0)),
             ],
-            'final_score' => round((float) $row->final_score, 1),
-            'status_category' => (string) $row->status_category,
+            'final_score' => $this->roundOne((float) ($attrs['final_score'] ?? 0)),
+            'status_category' => (string) ($attrs['status_category'] ?? 'action_priority'),
         ];
     }
 
@@ -222,17 +278,33 @@ class WorkConditionReportAssembler
         $employeesKeyed = $scopedEmployees->keyBy('id');
 
         return $latestRiskByEmp
-            ->sort(function (WorkloadRisk $a, WorkloadRisk $b): int {
-                if ($a->is_overridden !== $b->is_overridden) {
-                    return $a->is_overridden ? -1 : 1;
-                }
+            ->sort(fn (WorkloadRisk $a, WorkloadRisk $b): int => $this->compareWorkloadRisks($a, $b))
+            ->map(function (WorkloadRisk $risk) use ($employeesKeyed): array {
+                $empId = (int) $risk->getAttribute('employee_id');
 
-                return (float) $a->final_score !== (float) $b->final_score
-                    ? ((float) $b->final_score <=> (float) $a->final_score)
-                    : ($a->employee_id <=> $b->employee_id);
+                return $this->formatRiskHighlight($risk, $employeesKeyed->get($empId));
             })
-            ->map(fn (WorkloadRisk $risk) => $this->formatRiskHighlight($risk, $employeesKeyed->get($risk->employee_id)))
             ->values()->all();
+    }
+
+    private function compareWorkloadRisks(WorkloadRisk $a, WorkloadRisk $b): int
+    {
+        $aTuple = $this->riskSortTuple($a);
+        $bTuple = $this->riskSortTuple($b);
+
+        return $aTuple <=> $bTuple;
+    }
+
+    /**
+     * @return array{0: int, 1: float, 2: int}
+     */
+    private function riskSortTuple(WorkloadRisk $risk): array
+    {
+        return [
+            $risk->getAttribute('is_overridden') ? 0 : 1,
+            -((float) $risk->getAttribute('final_score')),
+            (int) $risk->getAttribute('employee_id'),
+        ];
     }
 
     /**
@@ -241,14 +313,17 @@ class WorkConditionReportAssembler
     private function formatRiskHighlight(WorkloadRisk $risk, ?Employee $emp): array
     {
         $identity = $this->extractEmployeeIdentity($emp);
+        $attrs = $risk->only(['employee_id', 'period_week', 'final_score', 'risk_category', 'is_overridden']);
+        $riskCategory = (string) ($attrs['risk_category'] ?? 'low');
+        $isOverridden = (bool) ($attrs['is_overridden'] ?? false);
 
         return array_merge($identity, [
-            'employee_id' => $risk->employee_id,
-            'period_week' => $risk->period_week,
-            'final_score' => round((float) $risk->final_score, 1),
-            'risk_category' => $risk->risk_category,
-            'is_overridden' => (bool) $risk->is_overridden,
-            'recommendation_note' => $this->resolveHighlightRecommendation($risk->risk_category, (bool) $risk->is_overridden),
+            'employee_id' => (int) ($attrs['employee_id'] ?? 0),
+            'period_week' => $attrs['period_week'] ?? null,
+            'final_score' => $this->roundOne((float) ($attrs['final_score'] ?? 0)),
+            'risk_category' => $riskCategory,
+            'is_overridden' => $isOverridden,
+            'recommendation_note' => $this->resolveHighlightRecommendation($riskCategory, $isOverridden),
         ]);
     }
 
@@ -258,12 +333,24 @@ class WorkConditionReportAssembler
     private function extractEmployeeIdentity(?Employee $emp): array
     {
         return [
-            'employee_code' => $emp?->employee_code ?? '-',
-            'full_name' => $emp?->full_name ?? '-',
-            'department_code' => $emp?->department?->code ?? '-',
-            'department_name' => $emp?->department?->name ?? '-',
-            'position_title' => $emp?->position?->title ?? '-',
+            'employee_code' => $this->safeText($emp, 'employee_code'),
+            'full_name' => $this->safeText($emp, 'full_name'),
+            'department_code' => $this->safeText($emp, 'department.code'),
+            'department_name' => $this->safeText($emp, 'department.name'),
+            'position_title' => $this->safeText($emp, 'position.title'),
         ];
+    }
+
+    private function safeText(?object $model, string $path): string
+    {
+        $value = $model !== null ? data_get($model, $path) : null;
+
+        return $value !== null && $value !== '' ? (string) $value : '-';
+    }
+
+    private function roundOne(float $value): float
+    {
+        return round($value, 1);
     }
 
     private function resolveHighlightRecommendation(string $riskCategory, bool $isOverridden): string
@@ -389,24 +476,49 @@ class WorkConditionReportAssembler
      */
     private function buildMeta(array $options, array $data, UserAccount $actor): array
     {
-        $targetDept = $options['department_id'] !== null ? $data['scoped_departments']->first() : null;
-        $scopeCode = $targetDept ? $targetDept->code : 'ALL';
-        $scopeLabel = $targetDept ? "{$targetDept->code} - {$targetDept->name}" : 'Seluruh Departemen';
+        $scope = $this->resolveScopeSummary($options['department_id'], $data['scoped_departments']);
 
         return [
-            'report_code' => sprintf('WB-RPT-%s-%s', str_replace('-', '', $options['period_month']), strtoupper($scopeCode)),
+            'report_code' => sprintf('WB-RPT-%s-%s', str_replace('-', '', $options['period_month']), strtoupper($scope['code'])),
             'title' => 'Laporan Evaluasi Kondisi Kerja Periodik',
             'period_month' => $options['period_month'],
             'generated_at' => now()->toIso8601String(),
-            'generated_by' => [
-                'name' => $actor->employee?->full_name ?? $actor->email,
-                'role' => $actor->role,
-                'email' => $actor->email,
-            ],
-            'scope_label' => $scopeLabel,
+            'generated_by' => $this->formatGeneratedBy($actor),
+            'scope_label' => $scope['label'],
             'privacy_notice' => 'Seluruh metrik survei kesejahteraan disajikan secara agregat tingkat departemen sesuai kebijakan privasi NFR-02.',
             'disclaimer' => 'Indikator Workload Risk dan Decent Work Score merupakan instrumen pendukung keputusan (DSS) manajerial yang non-punitif dan bukan penilaian kinerja individu.',
             'notes' => $options['notes'],
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Department>  $scopedDepartments
+     * @return array{code: string, label: string}
+     */
+    private function resolveScopeSummary(?int $departmentId, Collection $scopedDepartments): array
+    {
+        $targetDept = $departmentId !== null ? $scopedDepartments->first() : null;
+        if ($targetDept === null) {
+            return ['code' => 'ALL', 'label' => 'Seluruh Departemen'];
+        }
+
+        $code = (string) $targetDept->getAttribute('code');
+        $name = (string) $targetDept->getAttribute('name');
+
+        return ['code' => $code, 'label' => "{$code} - {$name}"];
+    }
+
+    /**
+     * @return array{name: mixed, role: mixed, email: mixed}
+     */
+    private function formatGeneratedBy(UserAccount $actor): array
+    {
+        $email = $actor->getAttribute('email');
+
+        return [
+            'name' => data_get($actor, 'employee.full_name') ?? $email,
+            'role' => $actor->getAttribute('role'),
+            'email' => $email,
         ];
     }
 
