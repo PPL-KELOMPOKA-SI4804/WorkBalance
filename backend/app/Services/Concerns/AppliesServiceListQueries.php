@@ -12,15 +12,18 @@ trait AppliesServiceListQueries
      * Scope queries strictly to the employee's own records when actor holds the employee role.
      *
      * @param  array<string, mixed>  $filters
+     * @param  array{column?: string, filter_key?: string, summary_base?: Builder|null}  $options
      */
     protected function applyEmployeeRoleScope(
         Builder $query,
         UserAccount $actor,
         array $filters,
-        string $column = 'employee_id',
-        string $filterKey = 'employee_id',
-        ?Builder $summaryBase = null
+        array $options = []
     ): void {
+        $column = $options['column'] ?? 'employee_id';
+        $filterKey = $options['filter_key'] ?? $column;
+        $summaryBase = $options['summary_base'] ?? null;
+
         if ($actor->role === 'employee') {
             $employeeId = $actor->employee?->id ?? 0;
             $query->where($column, $employeeId);
@@ -45,6 +48,34 @@ trait AppliesServiceListQueries
     }
 
     /**
+     * Apply LIKE search over direct columns and optional relation callback.
+     *
+     * @param  array<int, string>  $columns
+     */
+    protected function applyDirectColumnsSearch(
+        Builder $query,
+        mixed $search,
+        array $columns,
+        ?callable $extra = null
+    ): void {
+        $needle = is_string($search) ? trim($search) : '';
+        if ($needle === '') {
+            return;
+        }
+
+        $query->where(function (Builder $q) use ($needle, $columns, $extra): void {
+            foreach ($columns as $index => $col) {
+                $method = $index === 0 ? 'where' : 'orWhere';
+                $q->{$method}($col, 'like', "%{$needle}%");
+            }
+
+            if ($extra !== null) {
+                $extra($q, $needle);
+            }
+        });
+    }
+
+    /**
      * Apply LIKE search over direct columns plus employee/department identity fields on a named relation.
      *
      * @param  array<int, string>  $directColumns
@@ -55,17 +86,7 @@ trait AppliesServiceListQueries
         string $employeeRelation,
         array $directColumns = []
     ): void {
-        $needle = trim($search);
-        if ($needle === '') {
-            return;
-        }
-
-        $query->where(function (Builder $q) use ($needle, $employeeRelation, $directColumns): void {
-            foreach ($directColumns as $index => $col) {
-                $method = $index === 0 ? 'where' : 'orWhere';
-                $q->{$method}($col, 'like', "%{$needle}%");
-            }
-
+        $this->applyDirectColumnsSearch($query, $search, $directColumns, function (Builder $q, string $needle) use ($employeeRelation): void {
             $q->orWhereHas($employeeRelation, function (Builder $eq) use ($needle): void {
                 $eq->where('full_name', 'like', "%{$needle}%")
                     ->orWhere('employee_code', 'like', "%{$needle}%");
@@ -86,6 +107,17 @@ trait AppliesServiceListQueries
         }
         if (! empty($filters['date_to'])) {
             $query->whereDate($column, '<=', trim((string) $filters['date_to']));
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  array<int, string>  $allowed
+     */
+    protected function applyEnumFilter(Builder $query, array $filters, string $key, array $allowed): void
+    {
+        if (! empty($filters[$key]) && in_array($filters[$key], $allowed, true)) {
+            $query->where($key, $filters[$key]);
         }
     }
 }

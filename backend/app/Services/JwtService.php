@@ -4,16 +4,23 @@ namespace App\Services;
 
 use App\Models\JwtRevokedToken;
 use App\Models\UserAccount;
+use App\Services\Auth\JwtTokenCodec;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 class JwtService
 {
     public const TYPE_ACCESS = 'access';
 
     public const TYPE_REFRESH = 'refresh';
+
+    private readonly JwtTokenCodec $codec;
+
+    public function __construct(?JwtTokenCodec $codec = null)
+    {
+        $this->codec = $codec ?? new JwtTokenCodec;
+    }
 
     /**
      * Issue a signed HS256 Access Token for the given user account.
@@ -67,41 +74,22 @@ class JwtService
     }
 
     /**
-     * Decode, cryptographically verify (HS256), check temporal claims & token type,
-     * and verify the token `jti` has not been revoked.
+     * Decode, verify HS256 signature, validate claims & type, and check revocation list.
      *
      * @return array<string, mixed>|null
      */
     public function parseAndValidate(string $jwt, string $expectedType = self::TYPE_ACCESS): ?array
     {
-        $payload = $this->decodeVerifiedPayload($jwt);
+        $payload = $this->codec->decodeVerified($jwt);
         if ($payload === null) {
             return null;
         }
 
-        $now = now()->timestamp;
-
-        if (($payload['typ'] ?? null) !== $expectedType) {
+        if (! $this->codec->hasValidClaims($payload, $expectedType, now()->timestamp)) {
             return null;
         }
 
-        if (empty($payload['sub']) || empty($payload['jti'])) {
-            return null;
-        }
-
-        if (! isset($payload['exp']) || ! is_numeric($payload['exp']) || (int) $payload['exp'] <= $now) {
-            return null;
-        }
-
-        if (isset($payload['nbf']) && is_numeric($payload['nbf']) && (int) $payload['nbf'] > $now) {
-            return null;
-        }
-
-        if ($this->isRevoked((string) $payload['jti'])) {
-            return null;
-        }
-
-        return $payload;
+        return $this->isRevoked((string) $payload['jti']) ? null : $payload;
     }
 
     /**
@@ -114,40 +102,17 @@ class JwtService
             return false;
         }
 
-        $payload = $this->decodeVerifiedPayload($jwt);
+        $payload = $this->codec->decodeVerified($jwt);
         if ($payload === null) {
             return false;
         }
 
-        $tokenType = (string) ($payload['typ'] ?? self::TYPE_ACCESS);
-        if ($expectedType !== null && $tokenType !== $expectedType) {
+        $meta = $this->extractRevocationMeta($payload, $expectedType);
+        if ($meta === null) {
             return false;
         }
 
-        if (! in_array($tokenType, [self::TYPE_ACCESS, self::TYPE_REFRESH], true)) {
-            return false;
-        }
-
-        $jti = (string) ($payload['jti'] ?? '');
-        if ($jti === '') {
-            return false;
-        }
-
-        $subId = is_numeric($payload['sub'] ?? null) ? (int) $payload['sub'] : null;
-        $userExists = $subId !== null && UserAccount::whereKey($subId)->exists();
-        $expiresAt = isset($payload['exp']) && is_numeric($payload['exp'])
-            ? Carbon::createFromTimestamp((int) $payload['exp'])
-            : now()->addHour();
-
-        JwtRevokedToken::firstOrCreate(
-            ['jti' => $jti],
-            [
-                'user_account_id' => $userExists ? $subId : null,
-                'token_type' => $tokenType,
-                'expires_at' => $expiresAt,
-                'revoked_at' => now(),
-            ]
-        );
+        $this->recordRevocation($meta);
 
         return true;
     }
@@ -173,7 +138,6 @@ class JwtService
         }
 
         return DB::transaction(function () use ($refreshJwt, $payload, $user): ?array {
-            // Re-check revocation inside transaction to prevent concurrent replay
             if ($this->isRevoked((string) $payload['jti'])) {
                 return null;
             }
@@ -203,11 +167,6 @@ class JwtService
         $exp = $now + $ttl;
         $jti = (string) Str::uuid();
 
-        $header = [
-            'alg' => 'HS256',
-            'typ' => 'JWT',
-        ];
-
         $payload = [
             'iss' => (string) config('jwt.issuer', config('app.url', 'http://localhost:8000')),
             'sub' => (string) $user->id,
@@ -220,13 +179,8 @@ class JwtService
             'email' => $user->email,
         ];
 
-        $encodedHeader = $this->base64UrlEncode((string) json_encode($header, JSON_THROW_ON_ERROR));
-        $encodedPayload = $this->base64UrlEncode((string) json_encode($payload, JSON_THROW_ON_ERROR));
-        $signingInput = $encodedHeader.'.'.$encodedPayload;
-        $signature = $this->sign($signingInput);
-
         return [
-            'token' => $signingInput.'.'.$this->base64UrlEncode($signature),
+            'token' => $this->codec->encode($payload),
             'jti' => $jti,
             'expires_in' => $ttl,
             'expires_at' => $exp,
@@ -234,90 +188,53 @@ class JwtService
     }
 
     /**
-     * Decode and cryptographically verify an HS256 JWT without enforcing expiration
-     * (used by both validation and idempotent logout revocation).
-     *
-     * @return array<string, mixed>|null
+     * @param  array<string, mixed>  $payload
+     * @return array{jti: string, token_type: string, sub_id: int|null, expires_at: Carbon}|null
      */
-    private function decodeVerifiedPayload(string $jwt): ?array
+    private function extractRevocationMeta(array $payload, ?string $expectedType): ?array
     {
-        $segments = explode('.', trim($jwt));
-        if (count($segments) !== 3) {
+        $tokenType = (string) ($payload['typ'] ?? self::TYPE_ACCESS);
+        if ($expectedType !== null && $tokenType !== $expectedType) {
             return null;
         }
 
-        [$encodedHeader, $encodedPayload, $encodedSignature] = $segments;
-        if ($encodedHeader === '' || $encodedPayload === '' || $encodedSignature === '') {
+        if (! in_array($tokenType, [self::TYPE_ACCESS, self::TYPE_REFRESH], true)) {
             return null;
         }
 
-        $headerJson = $this->base64UrlDecode($encodedHeader);
-        $payloadJson = $this->base64UrlDecode($encodedPayload);
-        $signature = $this->base64UrlDecode($encodedSignature);
-
-        if ($headerJson === null || $payloadJson === null || $signature === null) {
+        $jti = (string) ($payload['jti'] ?? '');
+        if ($jti === '') {
             return null;
         }
 
-        $header = json_decode($headerJson, true);
-        $payload = json_decode($payloadJson, true);
+        $subId = is_numeric($payload['sub'] ?? null) ? (int) $payload['sub'] : null;
+        $expiresAt = isset($payload['exp']) && is_numeric($payload['exp'])
+            ? Carbon::createFromTimestamp((int) $payload['exp'])
+            : now()->addHour();
 
-        if (! is_array($header) || ! is_array($payload)) {
-            return null;
-        }
-
-        // Strict algorithm pinning: explicitly reject `alg: none` or unexpected algorithms
-        if (($header['alg'] ?? null) !== 'HS256' || ($header['typ'] ?? null) !== 'JWT') {
-            return null;
-        }
-
-        $expectedSignature = $this->sign($encodedHeader.'.'.$encodedPayload);
-        if (! hash_equals($expectedSignature, $signature)) {
-            return null;
-        }
-
-        return $payload;
+        return [
+            'jti' => $jti,
+            'token_type' => $tokenType,
+            'sub_id' => $subId,
+            'expires_at' => $expiresAt,
+        ];
     }
 
-    private function sign(string $signingInput): string
+    /**
+     * @param  array{jti: string, token_type: string, sub_id: int|null, expires_at: Carbon}  $meta
+     */
+    private function recordRevocation(array $meta): void
     {
-        return hash_hmac('sha256', $signingInput, $this->resolveSigningKey(), true);
-    }
+        $userExists = $meta['sub_id'] !== null && UserAccount::whereKey($meta['sub_id'])->exists();
 
-    private function resolveSigningKey(): string
-    {
-        $configuredSecret = config('jwt.secret');
-        if (is_string($configuredSecret) && trim($configuredSecret) !== '') {
-            return trim($configuredSecret);
-        }
-
-        $appKey = (string) config('app.key', '');
-        if ($appKey === '') {
-            throw new RuntimeException('JWT signing key is not configured (set JWT_SECRET or APP_KEY).');
-        }
-
-        return hash('sha256', $appKey.'|workbalance-jwt-hs256', true);
-    }
-
-    private function base64UrlEncode(string $data): string
-    {
-        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
-    }
-
-    private function base64UrlDecode(string $data): ?string
-    {
-        if (! preg_match('/^[A-Za-z0-9\-_]+$/', $data)) {
-            return null;
-        }
-
-        $remainder = strlen($data) % 4;
-        if ($remainder === 1) {
-            return null;
-        }
-
-        $padded = $remainder > 0 ? $data.str_repeat('=', 4 - $remainder) : $data;
-        $decoded = base64_decode(strtr($padded, '-_', '+/'), true);
-
-        return $decoded === false ? null : $decoded;
+        JwtRevokedToken::firstOrCreate(
+            ['jti' => $meta['jti']],
+            [
+                'user_account_id' => $userExists ? $meta['sub_id'] : null,
+                'token_type' => $meta['token_type'],
+                'expires_at' => $meta['expires_at'],
+                'revoked_at' => now(),
+            ]
+        );
     }
 }

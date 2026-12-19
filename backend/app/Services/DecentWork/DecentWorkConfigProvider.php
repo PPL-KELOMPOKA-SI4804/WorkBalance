@@ -34,11 +34,29 @@ class DecentWorkConfigProvider
     public function getModelConfig(): array
     {
         $config = config('workbalance.decent_work', []);
-        $weightOverrides = is_array($config['weights'] ?? null) ? $config['weights'] : [];
+        [$rawWeights, $normalizedWeights] = $this->resolveWeights(
+            is_array($config['weights'] ?? null) ? $config['weights'] : []
+        );
 
+        return [
+            'raw_weights' => $rawWeights,
+            'normalized_weights' => $normalizedWeights,
+            'thresholds' => $this->resolveThresholds(
+                is_array($config['thresholds'] ?? null) ? $config['thresholds'] : []
+            ),
+            'safety_severe_penalty' => max(0.0, (float) ($config['safety_severe_penalty'] ?? 50.0)),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array{0: array<string, float>, 1: array<string, float>}
+     */
+    private function resolveWeights(array $overrides): array
+    {
         $rawWeights = [];
         foreach ($this->defaultWeights() as $key => $defaultVal) {
-            $rawWeights[$key] = round(max(0.0, (float) ($weightOverrides[$key] ?? $defaultVal)), 4);
+            $rawWeights[$key] = round(max(0.0, (float) ($overrides[$key] ?? $defaultVal)), 4);
         }
 
         $weightSum = array_sum($rawWeights);
@@ -52,16 +70,19 @@ class DecentWorkConfigProvider
             $normalizedWeights[$key] = round($value / $weightSum, 6);
         }
 
-        $thresholdOverrides = is_array($config['thresholds'] ?? null) ? $config['thresholds'] : [];
-        $goodThreshold = max(0.0, min(100.0, (float) ($thresholdOverrides['good'] ?? 75.0)));
-        $needsAttentionThreshold = max(0.0, min($goodThreshold, (float) ($thresholdOverrides['needs_attention'] ?? 50.0)));
+        return [$rawWeights, $normalizedWeights];
+    }
 
-        return [
-            'raw_weights' => $rawWeights,
-            'normalized_weights' => $normalizedWeights,
-            'thresholds' => ['good' => $goodThreshold, 'needs_attention' => $needsAttentionThreshold],
-            'safety_severe_penalty' => max(0.0, (float) ($config['safety_severe_penalty'] ?? 50.0)),
-        ];
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array{good: float, needs_attention: float}
+     */
+    private function resolveThresholds(array $overrides): array
+    {
+        $good = max(0.0, min(100.0, (float) ($overrides['good'] ?? 75.0)));
+        $needsAttention = max(0.0, min($good, (float) ($overrides['needs_attention'] ?? 50.0)));
+
+        return ['good' => $good, 'needs_attention' => $needsAttention];
     }
 
     /**

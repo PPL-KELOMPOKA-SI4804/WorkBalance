@@ -15,24 +15,30 @@ class WorkloadRiskPresenter
      */
     public function formatRiskPayload(WorkloadRisk $record, Employee $employee, array $diagnostics): array
     {
+        $attrs = $record->only([
+            'id', 'employee_id', 'period_week', 'period_month',
+            'weekly_hours_score', 'overtime_score', 'task_load_score',
+            'deadline_pressure_score', 'final_score', 'risk_category', 'is_overridden',
+        ]);
+
         return [
-            'id' => $record->id,
-            'employee_id' => $record->employee_id,
-            'period_week' => $record->period_week,
-            'period_month' => $record->period_month,
-            'weekly_hours_score' => (float) $record->weekly_hours_score,
-            'overtime_score' => (float) $record->overtime_score,
-            'task_load_score' => (float) $record->task_load_score,
-            'deadline_pressure_score' => (float) $record->deadline_pressure_score,
-            'final_score' => (float) $record->final_score,
-            'risk_category' => $record->risk_category,
-            'is_overridden' => (bool) $record->is_overridden,
+            'id' => $attrs['id'],
+            'employee_id' => $attrs['employee_id'],
+            'period_week' => $attrs['period_week'],
+            'period_month' => $attrs['period_month'],
+            'weekly_hours_score' => (float) ($attrs['weekly_hours_score'] ?? 0),
+            'overtime_score' => (float) ($attrs['overtime_score'] ?? 0),
+            'task_load_score' => (float) ($attrs['task_load_score'] ?? 0),
+            'deadline_pressure_score' => (float) ($attrs['deadline_pressure_score'] ?? 0),
+            'final_score' => (float) ($attrs['final_score'] ?? 0),
+            'risk_category' => $attrs['risk_category'],
+            'is_overridden' => (bool) ($attrs['is_overridden'] ?? false),
             'override_reasons' => $diagnostics['override_reasons'],
             'recommendation_note' => $diagnostics['recommendation_note'],
             'metrics' => $diagnostics['metrics'],
             'employee' => $this->formatEmployeeSummary($employee),
-            'created_at' => $record->created_at?->toIso8601String(),
-            'updated_at' => $record->updated_at?->toIso8601String(),
+            'created_at' => $record->getAttribute('created_at')?->toIso8601String(),
+            'updated_at' => $record->getAttribute('updated_at')?->toIso8601String(),
         ];
     }
 

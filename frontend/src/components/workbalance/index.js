@@ -18,6 +18,12 @@ export { ConfirmDialog } from './ConfirmDialog';
 export { AssignedEmployeesList } from './AssignedEmployeesList';
 export { CommandMenu } from './CommandMenu';
 export { TruncatedText } from './TruncatedText';
+export { WorkspacePageSkeleton } from './WorkspacePageSkeleton';
+export {
+  EmployeeIdentity,
+  ReporterDetailIdentity,
+  DepartmentDetailIdentity,
+} from './EntityIdentity';
 export {
   DecentWorkDonutChart,
   WorkHoursBarChart,

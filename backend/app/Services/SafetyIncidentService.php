@@ -26,7 +26,7 @@ class SafetyIncidentService
         $query = SafetyIncident::query()->with(['reporter.position', 'reporter.department', 'department']);
         $summaryBase = SafetyIncident::query();
 
-        $this->applyEmployeeRoleScope($query, $actor, $filters, 'reported_by', 'reported_by', $summaryBase);
+        $this->applyEmployeeRoleScope($query, $actor, $filters, ['column' => 'reported_by', 'summary_base' => $summaryBase]);
         $this->applyIncidentFilters($query, $filters);
 
         $incidents = $query

@@ -1,10 +1,5 @@
 import api from './api';
-
-function cleanParams(params = {}) {
-  return Object.fromEntries(
-    Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-  );
-}
+import { cleanParams } from './crudFactory';
 
 export const analyticsTrendService = {
   async getTrends(params = {}) {

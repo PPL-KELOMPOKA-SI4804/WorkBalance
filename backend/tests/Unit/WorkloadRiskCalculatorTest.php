@@ -23,7 +23,7 @@ class WorkloadRiskCalculatorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->calculator = new WorkloadRiskCalculator(new WorkloadRiskPresenter());
+        $this->calculator = new WorkloadRiskCalculator(new WorkloadRiskPresenter);
     }
 
     public function test_clamps_scores_to_zero_through_hundred_and_respects_employment_type_days(): void

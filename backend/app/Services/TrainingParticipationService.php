@@ -25,7 +25,7 @@ class TrainingParticipationService
         $query = TrainingParticipation::query()->with(['training', 'employee.department', 'employee.position']);
         $summaryBase = TrainingParticipation::query();
 
-        $this->applyEmployeeRoleScope($query, $actor, $filters, 'employee_id', 'employee_id', $summaryBase);
+        $this->applyEmployeeRoleScope($query, $actor, $filters, ['summary_base' => $summaryBase]);
         $this->applyListFilters($query, $filters);
 
         $participations = $query

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Training;
 use App\Models\TrainingParticipation;
+use App\Services\Concerns\AppliesServiceListQueries;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -11,6 +12,8 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class TrainingService
 {
+    use AppliesServiceListQueries;
+
     /**
      * Retrieve filtered training catalog programs alongside categories and summary metrics.
      *
@@ -24,14 +27,7 @@ class TrainingService
         $query = Training::query()
             ->withCount($this->participationCounts());
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('category', 'like', "%{$search}%")
-                    ->orWhere('provider', 'like', "%{$search}%");
-            });
-        }
+        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['title', 'category', 'provider']);
 
         if (! empty($filters['category'])) {
             $query->where('category', trim((string) $filters['category']));

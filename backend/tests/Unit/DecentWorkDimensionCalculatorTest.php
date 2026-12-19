@@ -21,7 +21,7 @@ class DecentWorkDimensionCalculatorTest extends TestCase
             ],
         ]);
 
-        $provider = new DecentWorkConfigProvider();
+        $provider = new DecentWorkConfigProvider;
         $config = $provider->getModelConfig();
         $this->assertEquals(0.5, $config['normalized_weights']['workload']);
         $this->assertEquals(0.5, $config['normalized_weights']['wlb']);
@@ -51,7 +51,7 @@ class DecentWorkDimensionCalculatorTest extends TestCase
             ],
         ]);
 
-        $provider = new DecentWorkConfigProvider();
+        $provider = new DecentWorkConfigProvider;
         $calculator = new DecentWorkDimensionCalculator($provider);
         $config = $provider->getModelConfig();
 

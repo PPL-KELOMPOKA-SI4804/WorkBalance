@@ -88,7 +88,13 @@ class ImprovementActionService
                     : 'Rencana tindak lanjut dibuat secara manual oleh pengelola.';
             }
 
-            $this->recordAuditEntry($created, $actor, null, $status, $notes);
+            $this->recordAuditEntry([
+                'action' => $created,
+                'actor' => $actor,
+                'previous_status' => null,
+                'new_status' => $status,
+                'notes' => $notes,
+            ]);
 
             return $created;
         });
@@ -136,7 +142,13 @@ class ImprovementActionService
                     : 'Detail rencana tindak lanjut diperbarui.';
             }
 
-            $this->recordAuditEntry($action, $actor, $previousStatus, $newStatus, $notes);
+            $this->recordAuditEntry([
+                'action' => $action,
+                'actor' => $actor,
+                'previous_status' => $previousStatus,
+                'new_status' => $newStatus,
+                'notes' => $notes,
+            ]);
         });
 
         return $this->find($action->fresh());
@@ -268,19 +280,20 @@ class ImprovementActionService
         return $updatable;
     }
 
-    private function recordAuditEntry(
-        ImprovementAction $action,
-        UserAccount $actor,
-        ?string $previousStatus,
-        string $newStatus,
-        string $notes
-    ): void {
+    /**
+     * @param  array{action: ImprovementAction, actor: UserAccount, previous_status: ?string, new_status: string, notes: string}  $entry
+     */
+    private function recordAuditEntry(array $entry): void
+    {
+        $action = $entry['action'];
+        $actor = $entry['actor'];
+
         ActionUpdate::create([
             'improvement_action_id' => $action->id,
             'updated_by' => $actor->employee?->id ?? (int) $action->pic_employee_id,
-            'previous_status' => $previousStatus,
-            'new_status' => $newStatus,
-            'notes' => $notes,
+            'previous_status' => $entry['previous_status'],
+            'new_status' => $entry['new_status'],
+            'notes' => $entry['notes'],
             'created_at' => now(),
         ]);
     }

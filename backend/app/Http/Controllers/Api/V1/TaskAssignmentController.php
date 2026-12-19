@@ -17,14 +17,7 @@ class TaskAssignmentController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $this->taskAssignmentService->list(
-            $request->only([
-                'search',
-                'task_id',
-                'employee_id',
-                'department_id',
-                'status',
-                'deadline_filter',
-            ]),
+            $this->extractFilterParams($request, ['search', 'task_id', 'employee_id', 'department_id', 'status', 'deadline_filter']),
             $request->user()
         );
 

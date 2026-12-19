@@ -7,13 +7,17 @@ use App\Models\Employee;
 use App\Models\SurveyResponse;
 use App\Models\UserAccount;
 use App\Models\WorkSurvey;
+use App\Services\Concerns\AppliesServiceListQueries;
 use App\Services\Surveys\SurveyPresenter;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class SurveyService
 {
+    use AppliesServiceListQueries;
+
     public function __construct(private readonly SurveyPresenter $presenter) {}
 
     /**
@@ -165,14 +169,7 @@ class SurveyService
     {
         $query = WorkSurvey::query()->withCount('responses');
 
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhere('period_month', 'like', "%{$search}%");
-            });
-        }
+        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['title', 'description', 'period_month']);
 
         if (! empty($filters['period_month'])) {
             $query->where('period_month', trim((string) $filters['period_month']));
@@ -191,7 +188,7 @@ class SurveyService
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, Department>
+     * @return Collection<int, Department>
      */
     private function loadDepartmentsWithActiveCount()
     {

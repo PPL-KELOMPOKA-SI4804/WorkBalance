@@ -58,14 +58,16 @@ class SurveyPresenter
      */
     public function formatOwnResponse(SurveyResponse $response): array
     {
-        return [
-            'id' => $response->id,
-            'work_survey_id' => $response->work_survey_id,
-            'work_life_balance_score' => $response->work_life_balance_score,
-            'workload_perception_score' => $response->workload_perception_score,
-            'comments' => $response->comments,
-            'submitted_at' => $response->submitted_at?->toIso8601String(),
-        ];
+        $attrs = $response->only([
+            'id',
+            'work_survey_id',
+            'work_life_balance_score',
+            'workload_perception_score',
+            'comments',
+        ]);
+        $attrs['submitted_at'] = $response->getAttribute('submitted_at')?->toIso8601String();
+
+        return $attrs;
     }
 
     /**

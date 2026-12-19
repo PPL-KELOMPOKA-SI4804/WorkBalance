@@ -270,3 +270,54 @@ export function daysUntilDate(value) {
   const targetUtc = Date.UTC(target.getFullYear(), target.getMonth(), target.getDate());
   return Math.round((targetUtc - todayUtc) / 86400000);
 }
+
+/**
+ * Formats a numeric score to 1 decimal place (or fallback when missing/invalid).
+ */
+export function formatScore(value, fallback = '-', decimals = 1) {
+  const num = Number(value);
+  return value === null || value === undefined || value === '' || !Number.isFinite(num)
+    ? fallback
+    : num.toFixed(decimals);
+}
+
+/**
+ * Formats a numeric hour duration with "j" suffix (e.g. "7.5 j").
+ */
+export function formatHours(value, fallback = '0 j') {
+  const num = Number(value);
+  if (value === null || value === undefined || value === '' || !Number.isFinite(num)) {
+    return fallback;
+  }
+  return `${Number.isInteger(num) ? num : Number(num.toFixed(1))} j`;
+}
+
+/**
+ * Shared deadline indicator badge metadata for tasks and task assignments.
+ */
+export function getDeadlineIndicator(dateStr, status, soonDays = 7) {
+  if (!dateStr || status === 'completed' || status === 'cancelled') {
+    return null;
+  }
+  const diff = daysUntilDate(dateStr);
+  if (diff === null) return null;
+  if (diff < 0) {
+    return {
+      label: `Terlambat ${Math.abs(diff)} hr`,
+      className: 'text-[var(--ds-text-danger-bolder)] font-medium',
+    };
+  }
+  if (diff === 0) {
+    return {
+      label: 'Tenggat hari ini',
+      className: 'text-[var(--ds-text-warning-bolder)] font-medium',
+    };
+  }
+  if (diff <= soonDays) {
+    return {
+      label: `${diff} hr lagi`,
+      className: 'text-[var(--ds-text-warning-bolder)]',
+    };
+  }
+  return null;
+}

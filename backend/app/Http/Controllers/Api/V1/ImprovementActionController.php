@@ -16,15 +16,11 @@ class ImprovementActionController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'department_id' => ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
+        $validated = $this->validateFilterQuery($request, [
             'status' => ['sometimes', 'nullable', 'string', 'in:planned,in_progress,completed,cancelled'],
             'pic_employee_id' => ['sometimes', 'nullable', 'integer', 'exists:employees,id'],
             'overdue' => ['sometimes', 'nullable'],
-            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
         ], [
-            'department_id.integer' => 'Departemen yang dipilih tidak valid.',
-            'department_id.exists' => 'Departemen tidak ditemukan.',
             'status.in' => 'Status harus planned, in_progress, completed, atau cancelled.',
             'pic_employee_id.integer' => 'Pegawai PIC tidak valid.',
             'pic_employee_id.exists' => 'Pegawai PIC tidak ditemukan.',

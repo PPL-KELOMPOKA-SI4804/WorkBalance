@@ -1,11 +1,9 @@
 import api from './api';
+import { cleanParams } from './crudFactory';
 
 export const managerDashboardService = {
   async getDashboardSummary(params = {}) {
-    const cleaned = Object.fromEntries(
-      Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)
-    );
-    const response = await api.get('/dashboard/manager', { params: cleaned });
+    const response = await api.get('/dashboard/manager', { params: cleanParams(params) });
     return response.data.data;
   },
 };

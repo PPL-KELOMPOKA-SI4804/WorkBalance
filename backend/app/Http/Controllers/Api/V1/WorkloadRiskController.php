@@ -16,15 +16,7 @@ class WorkloadRiskController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $this->workloadRiskService->list(
-            $request->only([
-                'period_week',
-                'period_month',
-                'department_id',
-                'employee_id',
-                'risk_category',
-                'is_overridden',
-                'search',
-            ]),
+            $this->extractFilterParams($request, ['period_week', 'period_month', 'department_id', 'employee_id', 'risk_category', 'is_overridden', 'search']),
             $request->user()
         );
 

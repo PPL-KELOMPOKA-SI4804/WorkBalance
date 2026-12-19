@@ -8,8 +8,8 @@ use App\Models\UserAccount;
 use App\Services\Concerns\AppliesServiceListQueries;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -28,7 +28,7 @@ class EmployeeCompetencyService
         $query = EmployeeCompetency::query()->with(['competency', 'employee.department', 'employee.position']);
         $summaryBase = EmployeeCompetency::query();
 
-        $this->applyEmployeeRoleScope($query, $actor, $filters, 'employee_id', 'employee_id', $summaryBase);
+        $this->applyEmployeeRoleScope($query, $actor, $filters, ['summary_base' => $summaryBase]);
         $this->applyListFilters($query, $actor, $filters);
 
         $records = $query

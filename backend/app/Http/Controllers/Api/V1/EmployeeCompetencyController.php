@@ -17,14 +17,7 @@ class EmployeeCompetencyController extends Controller
     public function index(Request $request): JsonResponse
     {
         $data = $this->employeeCompetencyService->list(
-            $request->only([
-                'search',
-                'employee_id',
-                'department_id',
-                'competency_id',
-                'category',
-                'gap_status',
-            ]),
+            $this->extractFilterParams($request, ['search', 'employee_id', 'department_id', 'competency_id', 'category', 'gap_status']),
             $request->user()
         );
 

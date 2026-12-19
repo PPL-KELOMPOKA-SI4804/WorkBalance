@@ -2,6 +2,7 @@
 
 namespace App\Services\Workload;
 
+use App\Models\LeaveRequest;
 use App\Models\Overtime;
 use App\Models\TaskAssignment;
 use App\Models\WorkLog;
@@ -214,7 +215,7 @@ class WorkloadRiskCalculator
     }
 
     /**
-     * @param  Collection<int, \App\Models\LeaveRequest>  $approvedLeaves
+     * @param  Collection<int, LeaveRequest>  $approvedLeaves
      */
     private function calculateOverlappingLeaveHours(Collection $approvedLeaves, WorkloadPeriodContext $context): float
     {
