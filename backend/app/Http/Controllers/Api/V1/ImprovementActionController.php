@@ -30,7 +30,7 @@ class ImprovementActionController extends Controller
             'pic_employee_id.exists' => 'Pegawai PIC tidak ditemukan.',
         ]);
 
-        $data = $this->improvementActionService->list($validated, $request->user());
+        $data = $this->improvementActionService->list($validated);
 
         return $this->successResponse($data, 'Daftar rencana tindak lanjut perbaikan berhasil diambil.');
     }
@@ -42,9 +42,9 @@ class ImprovementActionController extends Controller
         return $this->successResponse($data, 'Rencana tindak lanjut perbaikan berhasil dibuat.', 201);
     }
 
-    public function show(Request $request, ImprovementAction $improvementAction): JsonResponse
+    public function show(ImprovementAction $improvementAction): JsonResponse
     {
-        $data = $this->improvementActionService->find($improvementAction, $request->user());
+        $data = $this->improvementActionService->find($improvementAction);
 
         return $this->successResponse($data, 'Detail tindak lanjut perbaikan berhasil diambil.');
     }
@@ -56,9 +56,9 @@ class ImprovementActionController extends Controller
         return $this->successResponse($data, 'Progres tindak lanjut perbaikan berhasil diperbarui.');
     }
 
-    public function destroy(Request $request, ImprovementAction $improvementAction): JsonResponse
+    public function destroy(ImprovementAction $improvementAction): JsonResponse
     {
-        $this->improvementActionService->delete($improvementAction, $request->user());
+        $this->improvementActionService->delete($improvementAction);
 
         return $this->successResponse(null, 'Rencana tindak lanjut perbaikan berhasil dihapus.');
     }
