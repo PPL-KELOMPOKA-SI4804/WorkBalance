@@ -5,14 +5,18 @@ namespace App\Services;
 use App\Models\Employee;
 use App\Models\EmployeeCompetency;
 use App\Models\UserAccount;
+use App\Services\Concerns\AppliesServiceListQueries;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class EmployeeCompetencyService
 {
+    use AppliesServiceListQueries;
+
     /**
      * Retrieve filtered employee competency records with skill gap metrics scoped by actor role.
      *
@@ -21,116 +25,20 @@ class EmployeeCompetencyService
      */
     public function list(array $filters, UserAccount $actor): array
     {
-        $query = EmployeeCompetency::query()
-            ->with(['competency', 'employee.department', 'employee.position']);
+        $query = EmployeeCompetency::query()->with(['competency', 'employee.department', 'employee.position']);
+        $summaryBase = EmployeeCompetency::query();
 
-        if ($actor->role === 'employee') {
-            $query->where('employee_id', $actor->employee?->id ?? 0);
-        } else {
-            if (! empty($filters['employee_id'])) {
-                $query->where('employee_id', (int) $filters['employee_id']);
-            }
-
-            if (! empty($filters['department_id'])) {
-                $departmentId = (int) $filters['department_id'];
-                $query->whereHas('employee', fn ($eq) => $eq->where('department_id', $departmentId));
-            }
-        }
-
-        if (! empty($filters['competency_id'])) {
-            $query->where('competency_id', (int) $filters['competency_id']);
-        }
-
-        if (! empty($filters['category'])) {
-            $category = trim((string) $filters['category']);
-            $query->whereHas('competency', fn ($cq) => $cq->where('category', $category));
-        }
-
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('competency', function ($cq) use ($search) {
-                    $cq->where('name', 'like', "%{$search}%")
-                        ->orWhere('category', 'like', "%{$search}%");
-                })->orWhereHas('employee', function ($eq) use ($search) {
-                    $eq->where('full_name', 'like', "%{$search}%")
-                        ->orWhere('employee_code', 'like', "%{$search}%");
-                })->orWhereHas('employee.department', function ($dq) use ($search) {
-                    $dq->where('name', 'like', "%{$search}%")
-                        ->orWhere('code', 'like', "%{$search}%");
-                });
-            });
-        }
-
-        if (! empty($filters['gap_status'])) {
-            $gapStatus = trim((string) $filters['gap_status']);
-            if ($gapStatus === 'met') {
-                $query->whereColumn('current_level', '>=', 'target_level');
-            } elseif ($gapStatus === 'gap') {
-                $query->whereRaw('target_level = current_level + 1');
-            } elseif ($gapStatus === 'critical_gap') {
-                $query->whereRaw('target_level >= current_level + 2');
-            }
-        }
+        $this->applyEmployeeRoleScope($query, $actor, $filters, 'employee_id', 'employee_id', $summaryBase);
+        $this->applyListFilters($query, $actor, $filters);
 
         $records = $query
             ->orderByRaw('CASE WHEN target_level >= current_level + 2 THEN 1 WHEN target_level = current_level + 1 THEN 2 ELSE 3 END')
-            ->orderByDesc('last_assessed_at')
-            ->orderByDesc('id')
-            ->get()
-            ->map(fn (EmployeeCompetency $record) => $this->enrichRecord($record))
-            ->values();
-
-        $summaryBase = EmployeeCompetency::query();
-        if ($actor->role === 'employee') {
-            $summaryBase->where('employee_id', $actor->employee?->id ?? 0);
-        }
-
-        $summaryRows = $summaryBase->get(['employee_id', 'current_level', 'target_level']);
-        $total = $summaryRows->count();
-        $metCount = 0;
-        $gapCount = 0;
-        $criticalGapCount = 0;
-        $currentSum = 0;
-        $targetSum = 0;
-        $gapSum = 0;
-
-        foreach ($summaryRows as $row) {
-            $current = (int) $row->current_level;
-            $target = (int) $row->target_level;
-            $gap = max(0, $target - $current);
-
-            $currentSum += $current;
-            $targetSum += $target;
-            $gapSum += $gap;
-
-            if ($gap === 0) {
-                $metCount++;
-            } elseif ($gap === 1) {
-                $gapCount++;
-            } else {
-                $criticalGapCount++;
-            }
-        }
-
-        $belowTargetCount = $gapCount + $criticalGapCount;
-        $targetAchievementRate = $total > 0 ? round(($metCount / $total) * 100, 1) : 0.0;
-        $assessedEmployeesCount = $summaryRows->pluck('employee_id')->unique()->count();
+            ->orderByDesc('last_assessed_at')->orderByDesc('id')->get()
+            ->map(fn (EmployeeCompetency $record) => $this->enrichRecord($record))->values();
 
         return [
             'employee_competencies' => $records,
-            'summary' => [
-                'total' => $total,
-                'met_count' => $metCount,
-                'gap_count' => $gapCount,
-                'critical_gap_count' => $criticalGapCount,
-                'below_target_count' => $belowTargetCount,
-                'target_achievement_rate' => $targetAchievementRate,
-                'average_current_level' => $total > 0 ? round($currentSum / $total, 2) : 0.0,
-                'average_target_level' => $total > 0 ? round($targetSum / $total, 2) : 0.0,
-                'average_gap' => $total > 0 ? round($gapSum / $total, 2) : 0.0,
-                'assessed_employees_count' => $assessedEmployeesCount,
-            ],
+            'summary' => $this->buildSummary($summaryBase),
         ];
     }
 
@@ -139,18 +47,9 @@ class EmployeeCompetencyService
      */
     public function find(EmployeeCompetency $record, UserAccount $actor): EmployeeCompetency
     {
-        if ($actor->role === 'employee' && $record->employee_id !== $actor->employee?->id) {
-            throw new AccessDeniedHttpException('Anda tidak memiliki izin untuk melihat data kompetensi pegawai lain.');
-        }
+        $this->assertEmployeeRecordOwnership($actor, $record->employee_id, 'Anda tidak memiliki izin untuk melihat data kompetensi pegawai lain.');
 
-        $record->load([
-            'competency',
-            'employee.department',
-            'employee.position',
-            'employee.employmentType',
-        ]);
-
-        return $this->enrichRecord($record);
+        return $this->enrichRecord($record->load(['competency', 'employee.department', 'employee.position', 'employee.employmentType']));
     }
 
     /**
@@ -160,27 +59,20 @@ class EmployeeCompetencyService
      */
     public function create(array $data, UserAccount $actor): EmployeeCompetency
     {
-        return DB::transaction(function () use ($data, $actor) {
+        return DB::transaction(function () use ($data, $actor): EmployeeCompetency {
             $employee = $this->resolveTargetEmployeeForCreate($data, $actor);
             $competencyId = (int) $data['competency_id'];
-
             $this->guardTarget($employee, $competencyId);
-
-            $assessedAt = ! empty($data['last_assessed_at'])
-                ? Carbon::parse((string) $data['last_assessed_at'])
-                : now();
 
             $record = EmployeeCompetency::create([
                 'employee_id' => $employee->id,
                 'competency_id' => $competencyId,
                 'current_level' => (int) $data['current_level'],
                 'target_level' => (int) $data['target_level'],
-                'last_assessed_at' => $assessedAt,
+                'last_assessed_at' => ! empty($data['last_assessed_at']) ? Carbon::parse((string) $data['last_assessed_at']) : now(),
             ]);
 
-            $record->load(['competency', 'employee.department', 'employee.position']);
-
-            return $this->enrichRecord($record);
+            return $this->enrichRecord($record->load(['competency', 'employee.department', 'employee.position']));
         });
     }
 
@@ -191,58 +83,30 @@ class EmployeeCompetencyService
      */
     public function update(EmployeeCompetency $record, array $data, UserAccount $actor): EmployeeCompetency
     {
-        $this->assertOwnership($record, $actor, 'Anda tidak memiliki izin untuk mengubah data kompetensi pegawai lain.');
-
-        if ($actor->role === 'employee' && array_key_exists('employee_id', $data)) {
-            $requestedId = (int) $data['employee_id'];
-            if ($requestedId !== ($actor->employee?->id ?? 0)) {
-                throw new AccessDeniedHttpException('Pegawai hanya dapat memperbarui data kompetensi miliknya sendiri.');
-            }
+        $this->assertEmployeeRecordOwnership($actor, $record->employee_id, 'Anda tidak memiliki izin untuk mengubah data kompetensi pegawai lain.');
+        if ($actor->role === 'employee' && array_key_exists('employee_id', $data) && (int) $data['employee_id'] !== ($actor->employee?->id ?? 0)) {
+            throw new AccessDeniedHttpException('Pegawai hanya dapat memperbarui data kompetensi miliknya sendiri.');
         }
 
-        return DB::transaction(function () use ($record, $data) {
-            $newEmployeeId = array_key_exists('employee_id', $data)
-                ? (int) $data['employee_id']
-                : $record->employee_id;
-            $newCompetencyId = array_key_exists('competency_id', $data)
-                ? (int) $data['competency_id']
-                : $record->competency_id;
-
+        return DB::transaction(function () use ($record, $data): EmployeeCompetency {
+            $newEmployeeId = array_key_exists('employee_id', $data) ? (int) $data['employee_id'] : $record->employee_id;
+            $newCompetencyId = array_key_exists('competency_id', $data) ? (int) $data['competency_id'] : $record->competency_id;
             if ($newEmployeeId !== $record->employee_id || $newCompetencyId !== $record->competency_id) {
-                $employee = Employee::findOrFail($newEmployeeId);
-                $this->guardTarget($employee, $newCompetencyId, $record->id);
+                $this->guardTarget(Employee::findOrFail($newEmployeeId), $newCompetencyId, $record->id);
             }
 
-            $newCurrent = array_key_exists('current_level', $data)
-                ? (int) $data['current_level']
-                : (int) $record->current_level;
-            $newTarget = array_key_exists('target_level', $data)
-                ? (int) $data['target_level']
-                : (int) $record->target_level;
-
-            $levelsChanged = $newCurrent !== (int) $record->current_level || $newTarget !== (int) $record->target_level;
-
-            if (array_key_exists('last_assessed_at', $data)) {
-                $assessedAt = empty($data['last_assessed_at'])
-                    ? null
-                    : Carbon::parse((string) $data['last_assessed_at']);
-            } elseif ($levelsChanged) {
-                $assessedAt = now();
-            } else {
-                $assessedAt = $record->last_assessed_at;
-            }
+            $newCurrent = array_key_exists('current_level', $data) ? (int) $data['current_level'] : (int) $record->current_level;
+            $newTarget = array_key_exists('target_level', $data) ? (int) $data['target_level'] : (int) $record->target_level;
 
             $record->update([
                 'employee_id' => $newEmployeeId,
                 'competency_id' => $newCompetencyId,
                 'current_level' => $newCurrent,
                 'target_level' => $newTarget,
-                'last_assessed_at' => $assessedAt,
+                'last_assessed_at' => $this->resolveAssessedAt($record, $data, $newCurrent, $newTarget),
             ]);
 
-            $fresh = $record->fresh(['competency', 'employee.department', 'employee.position']);
-
-            return $this->enrichRecord($fresh);
+            return $this->enrichRecord($record->fresh(['competency', 'employee.department', 'employee.position']));
         });
     }
 
@@ -251,25 +115,106 @@ class EmployeeCompetencyService
      */
     public function delete(EmployeeCompetency $record, UserAccount $actor): void
     {
-        $this->assertOwnership($record, $actor, 'Anda tidak memiliki izin untuk menghapus data kompetensi pegawai lain.');
+        $this->assertEmployeeRecordOwnership($actor, $record->employee_id, 'Anda tidak memiliki izin untuk menghapus data kompetensi pegawai lain.');
 
-        DB::transaction(function () use ($record) {
-            $record->delete();
-        });
+        DB::transaction(fn () => $record->delete());
     }
 
     /**
-     * Attach derived skill-gap attributes to an employee competency record.
+     * @param  array<string, mixed>  $filters
      */
+    private function applyListFilters(Builder $query, UserAccount $actor, array $filters): void
+    {
+        if ($actor->role !== 'employee' && ! empty($filters['department_id'])) {
+            $deptId = (int) $filters['department_id'];
+            $query->whereHas('employee', fn ($eq) => $eq->where('department_id', $deptId));
+        }
+        if (! empty($filters['competency_id'])) {
+            $query->where('competency_id', (int) $filters['competency_id']);
+        }
+        if (! empty($filters['category'])) {
+            $query->whereHas('competency', fn ($cq) => $cq->where('category', trim((string) $filters['category'])));
+        }
+        if (! empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $query->where(function ($q) use ($search): void {
+                $q->whereHas('competency', fn ($cq) => $cq->where('name', 'like', "%{$search}%")->orWhere('category', 'like', "%{$search}%"))
+                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', 'like', "%{$search}%")->orWhere('employee_code', 'like', "%{$search}%"))
+                    ->orWhereHas('employee.department', fn ($dq) => $dq->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"));
+            });
+        }
+        $this->applyGapStatusFilter($query, (string) ($filters['gap_status'] ?? ''));
+    }
+
+    private function applyGapStatusFilter(Builder $query, string $gapStatus): void
+    {
+        if (trim($gapStatus) === 'met') {
+            $query->whereColumn('current_level', '>=', 'target_level');
+        } elseif (trim($gapStatus) === 'gap') {
+            $query->whereRaw('target_level = current_level + 1');
+        } elseif (trim($gapStatus) === 'critical_gap') {
+            $query->whereRaw('target_level >= current_level + 2');
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildSummary(Builder $summaryBase): array
+    {
+        $rows = $summaryBase->get(['employee_id', 'current_level', 'target_level']);
+        $total = $rows->count();
+        $metCount = 0;
+        $gapCount = 0;
+        $criticalGapCount = 0;
+        $currentSum = 0;
+        $targetSum = 0;
+        $gapSum = 0;
+
+        foreach ($rows as $row) {
+            $gap = max(0, (int) $row->target_level - (int) $row->current_level);
+            $currentSum += (int) $row->current_level;
+            $targetSum += (int) $row->target_level;
+            $gapSum += $gap;
+            match (true) {
+                $gap === 0 => $metCount++,
+                $gap === 1 => $gapCount++,
+                default => $criticalGapCount++,
+            };
+        }
+
+        return [
+            'total' => $total,
+            'met_count' => $metCount,
+            'gap_count' => $gapCount,
+            'critical_gap_count' => $criticalGapCount,
+            'below_target_count' => $gapCount + $criticalGapCount,
+            'target_achievement_rate' => $total > 0 ? round(($metCount / $total) * 100, 1) : 0.0,
+            'average_current_level' => $total > 0 ? round($currentSum / $total, 2) : 0.0,
+            'average_target_level' => $total > 0 ? round($targetSum / $total, 2) : 0.0,
+            'average_gap' => $total > 0 ? round($gapSum / $total, 2) : 0.0,
+            'assessed_employees_count' => $rows->pluck('employee_id')->unique()->count(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveAssessedAt(EmployeeCompetency $record, array $data, int $newCurrent, int $newTarget): mixed
+    {
+        if (array_key_exists('last_assessed_at', $data)) {
+            return empty($data['last_assessed_at']) ? null : Carbon::parse((string) $data['last_assessed_at']);
+        }
+        $levelsChanged = $newCurrent !== (int) $record->current_level || $newTarget !== (int) $record->target_level;
+
+        return $levelsChanged ? now() : $record->last_assessed_at;
+    }
+
     private function enrichRecord(EmployeeCompetency $record): EmployeeCompetency
     {
         $current = (int) $record->current_level;
         $target = (int) $record->target_level;
         $gap = max(0, $target - $current);
-        $attainmentRate = $target > 0
-            ? round(min(100.0, ($current / $target) * 100), 1)
-            : 100.0;
-
         $gapStatus = match (true) {
             $gap === 0 => 'met',
             $gap === 1 => 'gap',
@@ -277,7 +222,7 @@ class EmployeeCompetencyService
         };
 
         $record->setAttribute('gap', $gap);
-        $record->setAttribute('attainment_rate', $attainmentRate);
+        $record->setAttribute('attainment_rate', $target > 0 ? round(min(100.0, ($current / $target) * 100), 1) : 100.0);
         $record->setAttribute('gap_status', $gapStatus);
         $record->setAttribute('needs_training', $gap > 0);
 
@@ -285,8 +230,6 @@ class EmployeeCompetencyService
     }
 
     /**
-     * Resolve and authorize the target employee when creating a record.
-     *
      * @param  array<string, mixed>  $data
      */
     private function resolveTargetEmployeeForCreate(array $data, UserAccount $actor): Employee
@@ -296,7 +239,6 @@ class EmployeeCompetencyService
             if (! $actorEmployee) {
                 throw new AccessDeniedHttpException('Akun pegawai belum terhubung dengan profil data pegawai.');
             }
-
             if (! empty($data['employee_id']) && (int) $data['employee_id'] !== $actorEmployee->id) {
                 throw new AccessDeniedHttpException('Pegawai hanya dapat mencatat kompetensi untuk dirinya sendiri.');
             }
@@ -305,43 +247,24 @@ class EmployeeCompetencyService
         }
 
         if (empty($data['employee_id'])) {
-            throw ValidationException::withMessages([
-                'employee_id' => ['Pegawai wajib dipilih.'],
-            ]);
+            throw ValidationException::withMessages(['employee_id' => ['Pegawai wajib dipilih.']]);
         }
 
         return Employee::findOrFail((int) $data['employee_id']);
     }
 
-    /**
-     * Guard against inactive employees and duplicate competency records.
-     */
     private function guardTarget(Employee $employee, int $competencyId, ?int $ignoreId = null): void
     {
         if ($employee->status !== 'active') {
             throw new ConflictHttpException('Tidak dapat mencatat kompetensi untuk pegawai berstatus nonaktif.');
         }
 
-        $duplicateQuery = EmployeeCompetency::query()
-            ->where('employee_id', $employee->id)
-            ->where('competency_id', $competencyId);
+        $duplicateExists = EmployeeCompetency::query()
+            ->where('employee_id', $employee->id)->where('competency_id', $competencyId)
+            ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))->exists();
 
-        if ($ignoreId !== null) {
-            $duplicateQuery->where('id', '!=', $ignoreId);
-        }
-
-        if ($duplicateQuery->exists()) {
+        if ($duplicateExists) {
             throw new ConflictHttpException('Pegawai tersebut sudah memiliki catatan untuk kompetensi ini.');
-        }
-    }
-
-    /**
-     * Enforce ownership restriction when the actor holds the employee role.
-     */
-    private function assertOwnership(EmployeeCompetency $record, UserAccount $actor, string $message): void
-    {
-        if ($actor->role === 'employee' && $record->employee_id !== $actor->employee?->id) {
-            throw new AccessDeniedHttpException($message);
         }
     }
 }

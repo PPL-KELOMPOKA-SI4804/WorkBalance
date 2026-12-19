@@ -6,13 +6,16 @@ use App\Models\Employee;
 use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\UserAccount;
+use App\Services\Concerns\AppliesServiceListQueries;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class TaskAssignmentService
 {
+    use AppliesServiceListQueries;
+
     /**
      * Retrieve filtered task assignments and summary workload metrics scoped by actor role.
      *
@@ -21,102 +24,22 @@ class TaskAssignmentService
      */
     public function list(array $filters, UserAccount $actor): array
     {
-        $today = now()->toDateString();
         $soonBoundary = now()->addDays(7)->toDateString();
-
         $query = TaskAssignment::query()
             ->with(['task.department', 'employee.department', 'employee.position', 'assigner.position'])
             ->withCount('workLogs');
+        $summaryBase = TaskAssignment::query();
 
-        if ($actor->role === 'employee') {
-            $query->where('employee_id', $actor->employee?->id ?? 0);
-        } elseif (! empty($filters['employee_id'])) {
-            $query->where('employee_id', (int) $filters['employee_id']);
-        }
-
-        if (! empty($filters['search'])) {
-            $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('task', fn ($tq) => $tq->where('title', 'like', "%{$search}%"))
-                    ->orWhereHas('employee', function ($eq) use ($search) {
-                        $eq->where('full_name', 'like', "%{$search}%")
-                            ->orWhere('employee_code', 'like', "%{$search}%");
-                    })
-                    ->orWhereHas('assigner', fn ($aq) => $aq->where('full_name', 'like', "%{$search}%"));
-            });
-        }
-
-        if (! empty($filters['task_id'])) {
-            $query->where('task_id', (int) $filters['task_id']);
-        }
-
-        if (! empty($filters['department_id'])) {
-            $departmentId = (int) $filters['department_id'];
-            $query->where(function ($q) use ($departmentId) {
-                $q->whereHas('employee', fn ($eq) => $eq->where('department_id', $departmentId))
-                    ->orWhereHas('task', fn ($tq) => $tq->where('department_id', $departmentId));
-            });
-        }
-
-        if (! empty($filters['status']) && in_array($filters['status'], ['assigned', 'in_progress', 'completed'], true)) {
-            $query->where('status', $filters['status']);
-        }
-
-        if (! empty($filters['deadline_filter'])) {
-            if ($filters['deadline_filter'] === 'overdue') {
-                $query->whereIn('status', ['assigned', 'in_progress'])
-                    ->whereDate('deadline', '<', $today);
-            } elseif ($filters['deadline_filter'] === 'due_soon') {
-                $query->whereIn('status', ['assigned', 'in_progress'])
-                    ->whereDate('deadline', '>=', $today)
-                    ->whereDate('deadline', '<=', $soonBoundary);
-            }
-        }
+        $this->applyEmployeeRoleScope($query, $actor, $filters, 'employee_id', 'employee_id', $summaryBase);
+        $this->applyListFilters($query, $filters, $soonBoundary);
 
         $assignments = $query
             ->orderByRaw("CASE status WHEN 'in_progress' THEN 1 WHEN 'assigned' THEN 2 ELSE 3 END")
-            ->orderBy('deadline')
-            ->orderByDesc('id')
-            ->get();
-
-        $summaryBase = TaskAssignment::query();
-        if ($actor->role === 'employee') {
-            $summaryBase->where('employee_id', $actor->employee?->id ?? 0);
-        }
-
-        $total = (clone $summaryBase)->count();
-        $active = (clone $summaryBase)->whereIn('status', ['assigned', 'in_progress'])->count();
-        $completed = (clone $summaryBase)->where('status', 'completed')->count();
-        $deadlinePressureCount = (clone $summaryBase)
-            ->whereIn('status', ['assigned', 'in_progress'])
-            ->whereDate('deadline', '<=', $soonBoundary)
-            ->count();
-
-        $activeAssignmentsForSum = (clone $summaryBase)
-            ->whereIn('status', ['assigned', 'in_progress'])
-            ->with('task:id,estimated_hours')
-            ->get(['id', 'task_id', 'employee_id']);
-
-        $totalActiveAssignedHours = round(
-            (float) $activeAssignmentsForSum->sum(fn ($item) => (float) ($item->task?->estimated_hours ?? 0)),
-            2
-        );
-
-        $overloadedEmployeesCount = $activeAssignmentsForSum
-            ->groupBy('employee_id')
-            ->filter(fn ($group) => $group->sum(fn ($item) => (float) ($item->task?->estimated_hours ?? 0)) > 40.0)
-            ->count();
+            ->orderBy('deadline')->orderByDesc('id')->get();
 
         return [
             'assignments' => $assignments,
-            'summary' => [
-                'total' => $total,
-                'active' => $active,
-                'completed' => $completed,
-                'total_active_assigned_hours' => $totalActiveAssignedHours,
-                'deadline_pressure_count' => $deadlinePressureCount,
-                'overloaded_employees_count' => $overloadedEmployeesCount,
-            ],
+            'summary' => $this->buildSummary($summaryBase, $soonBoundary),
         ];
     }
 
@@ -125,19 +48,10 @@ class TaskAssignmentService
      */
     public function find(TaskAssignment $assignment, UserAccount $actor): TaskAssignment
     {
-        if ($actor->role === 'employee' && $assignment->employee_id !== $actor->employee?->id) {
-            throw new AccessDeniedHttpException('Anda tidak memiliki izin untuk melihat penugasan pegawai lain.');
-        }
+        $this->assertEmployeeRecordOwnership($actor, $assignment->employee_id, 'Anda tidak memiliki izin untuk melihat penugasan pegawai lain.');
 
         return $assignment
-            ->load([
-                'task.department',
-                'employee.department',
-                'employee.position',
-                'employee.employmentType',
-                'assigner.position',
-                'workLogs',
-            ])
+            ->load(['task.department', 'employee.department', 'employee.position', 'employee.employmentType', 'assigner.position', 'workLogs'])
             ->loadCount('workLogs');
     }
 
@@ -148,25 +62,20 @@ class TaskAssignmentService
      */
     public function create(array $data, UserAccount $actor): TaskAssignment
     {
-        return DB::transaction(function () use ($data, $actor) {
-            $assignedBy = ! empty($data['assigned_by'])
-                ? (int) $data['assigned_by']
-                : $actor->employee?->id;
-
+        return DB::transaction(function () use ($data, $actor): TaskAssignment {
+            $assignedBy = ! empty($data['assigned_by']) ? (int) $data['assigned_by'] : $actor->employee?->id;
             if (! $assignedBy) {
                 throw new ConflictHttpException('Akun pengguna belum terhubung dengan profil pegawai sehingga tidak dapat menetapkan penugasan.');
             }
 
             $task = Task::findOrFail((int) $data['task_id']);
             $employee = Employee::findOrFail((int) $data['employee_id']);
-
             $this->guardAssignmentTargets($task, $employee);
 
             $assignedAt = ! empty($data['assigned_at']) ? Carbon::parse((string) $data['assigned_at']) : now();
             $this->guardDeadlineNotBeforeAssignment($assignedAt, (string) $data['deadline']);
 
             $status = $data['status'] ?? 'assigned';
-
             $assignment = TaskAssignment::create([
                 'task_id' => $task->id,
                 'employee_id' => $employee->id,
@@ -180,9 +89,7 @@ class TaskAssignmentService
                 $task->update(['status' => 'in_progress']);
             }
 
-            return $assignment
-                ->load(['task.department', 'employee.department', 'employee.position', 'assigner.position'])
-                ->loadCount('workLogs');
+            return $assignment->load(['task.department', 'employee.department', 'employee.position', 'assigner.position'])->loadCount('workLogs');
         });
     }
 
@@ -193,7 +100,7 @@ class TaskAssignmentService
      */
     public function update(TaskAssignment $assignment, array $data): TaskAssignment
     {
-        return DB::transaction(function () use ($assignment, $data) {
+        return DB::transaction(function () use ($assignment, $data): TaskAssignment {
             $newTaskId = array_key_exists('task_id', $data) ? (int) $data['task_id'] : $assignment->task_id;
             $newEmployeeId = array_key_exists('employee_id', $data) ? (int) $data['employee_id'] : $assignment->employee_id;
 
@@ -202,9 +109,7 @@ class TaskAssignmentService
                     throw new ConflictHttpException('Pegawai atau tugas pada penugasan tidak dapat diubah karena sudah memiliki riwayat work log.');
                 }
 
-                $task = Task::findOrFail($newTaskId);
-                $employee = Employee::findOrFail($newEmployeeId);
-                $this->guardAssignmentTargets($task, $employee, $assignment->id);
+                $this->guardAssignmentTargets(Task::findOrFail($newTaskId), Employee::findOrFail($newEmployeeId), $assignment->id);
             }
 
             if (array_key_exists('deadline', $data) || ! empty($data['assigned_at'])) {
@@ -214,28 +119,7 @@ class TaskAssignmentService
                 );
             }
 
-            $fields = [];
-
-            if (array_key_exists('task_id', $data)) {
-                $fields['task_id'] = $newTaskId;
-            }
-
-            if (array_key_exists('employee_id', $data)) {
-                $fields['employee_id'] = $newEmployeeId;
-            }
-
-            if (array_key_exists('deadline', $data)) {
-                $fields['deadline'] = $data['deadline'];
-            }
-
-            if (array_key_exists('status', $data)) {
-                $fields['status'] = $data['status'];
-            }
-
-            if (array_key_exists('assigned_at', $data) && ! empty($data['assigned_at'])) {
-                $fields['assigned_at'] = $data['assigned_at'];
-            }
-
+            $fields = $this->collectUpdateFields($data, $newTaskId, $newEmployeeId);
             if ($fields !== []) {
                 $assignment->update($fields);
             }
@@ -245,9 +129,7 @@ class TaskAssignmentService
                 $parentTask->update(['status' => 'in_progress']);
             }
 
-            return $assignment
-                ->fresh(['task.department', 'employee.department', 'employee.position', 'assigner.position'])
-                ->loadCount('workLogs');
+            return $assignment->fresh(['task.department', 'employee.department', 'employee.position', 'assigner.position'])->loadCount('workLogs');
         });
     }
 
@@ -260,9 +142,82 @@ class TaskAssignmentService
             throw new ConflictHttpException('Penugasan tidak dapat dihapus karena sudah selesai atau memiliki riwayat work log.');
         }
 
-        DB::transaction(function () use ($assignment) {
-            $assignment->delete();
-        });
+        DB::transaction(fn () => $assignment->delete());
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyListFilters(Builder $query, array $filters, string $soonBoundary): void
+    {
+        $today = now()->toDateString();
+
+        if (! empty($filters['search'])) {
+            $search = trim((string) $filters['search']);
+            $query->where(function ($q) use ($search): void {
+                $q->whereHas('task', fn ($tq) => $tq->where('title', 'like', "%{$search}%"))
+                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', 'like', "%{$search}%")->orWhere('employee_code', 'like', "%{$search}%"))
+                    ->orWhereHas('assigner', fn ($aq) => $aq->where('full_name', 'like', "%{$search}%"));
+            });
+        }
+        if (! empty($filters['task_id'])) {
+            $query->where('task_id', (int) $filters['task_id']);
+        }
+        if (! empty($filters['department_id'])) {
+            $deptId = (int) $filters['department_id'];
+            $query->where(fn ($q) => $q->whereHas('employee', fn ($eq) => $eq->where('department_id', $deptId))->orWhereHas('task', fn ($tq) => $tq->where('department_id', $deptId)));
+        }
+        if (! empty($filters['status']) && in_array($filters['status'], ['assigned', 'in_progress', 'completed'], true)) {
+            $query->where('status', $filters['status']);
+        }
+        if (($filters['deadline_filter'] ?? '') === 'overdue') {
+            $query->whereIn('status', ['assigned', 'in_progress'])->whereDate('deadline', '<', $today);
+        } elseif (($filters['deadline_filter'] ?? '') === 'due_soon') {
+            $query->whereIn('status', ['assigned', 'in_progress'])->whereDate('deadline', '>=', $today)->whereDate('deadline', '<=', $soonBoundary);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildSummary(Builder $summaryBase, string $soonBoundary): array
+    {
+        $activeRows = (clone $summaryBase)->whereIn('status', ['assigned', 'in_progress'])->with('task:id,estimated_hours')->get(['id', 'task_id', 'employee_id']);
+
+        return [
+            'total' => (clone $summaryBase)->count(),
+            'active' => (clone $summaryBase)->whereIn('status', ['assigned', 'in_progress'])->count(),
+            'completed' => (clone $summaryBase)->where('status', 'completed')->count(),
+            'total_active_assigned_hours' => round((float) $activeRows->sum(fn ($item) => (float) ($item->task?->estimated_hours ?? 0)), 2),
+            'deadline_pressure_count' => (clone $summaryBase)->whereIn('status', ['assigned', 'in_progress'])->whereDate('deadline', '<=', $soonBoundary)->count(),
+            'overloaded_employees_count' => $activeRows->groupBy('employee_id')->filter(fn ($group) => $group->sum(fn ($item) => (float) ($item->task?->estimated_hours ?? 0)) > 40.0)->count(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function collectUpdateFields(array $data, int $newTaskId, int $newEmployeeId): array
+    {
+        $fields = [];
+        if (array_key_exists('task_id', $data)) {
+            $fields['task_id'] = $newTaskId;
+        }
+        if (array_key_exists('employee_id', $data)) {
+            $fields['employee_id'] = $newEmployeeId;
+        }
+        if (array_key_exists('deadline', $data)) {
+            $fields['deadline'] = $data['deadline'];
+        }
+        if (array_key_exists('status', $data)) {
+            $fields['status'] = $data['status'];
+        }
+        if (! empty($data['assigned_at'])) {
+            $fields['assigned_at'] = $data['assigned_at'];
+        }
+
+        return $fields;
     }
 
     /**
@@ -279,28 +234,17 @@ class TaskAssignmentService
         }
     }
 
-    /**
-     * Validate business constraints on assignment target employee and task.
-     */
     private function guardAssignmentTargets(Task $task, Employee $employee, ?int $ignoreAssignmentId = null): void
     {
         if ($employee->status !== 'active') {
             throw new ConflictHttpException('Tidak dapat menugaskan pekerjaan kepada pegawai berstatus nonaktif.');
         }
-
         if ($task->status === 'cancelled') {
             throw new ConflictHttpException('Tidak dapat menugaskan tugas yang berstatus dibatalkan.');
         }
-
-        $duplicateQuery = TaskAssignment::query()
-            ->where('task_id', $task->id)
-            ->where('employee_id', $employee->id);
-
-        if ($ignoreAssignmentId !== null) {
-            $duplicateQuery->where('id', '!=', $ignoreAssignmentId);
-        }
-
-        if ($duplicateQuery->exists()) {
+        $dup = TaskAssignment::query()->where('task_id', $task->id)->where('employee_id', $employee->id)
+            ->when($ignoreAssignmentId !== null, fn ($q) => $q->where('id', '!=', $ignoreAssignmentId));
+        if ($dup->exists()) {
             throw new ConflictHttpException('Tugas ini sudah ditugaskan kepada pegawai tersebut.');
         }
     }
