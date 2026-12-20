@@ -51,7 +51,7 @@ export function WorkspaceTopBar({
   onLogout,
 }) {
   return (
-    <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-border bg-[var(--ds-surface)] px-3 sm:px-4">
+    <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-border bg-[var(--ds-surface)] px-3 sm:px-4 print:hidden">
       {/* Left Zone: Mobile Trigger + Desktop Collapse Toggle + Brand */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <Button
