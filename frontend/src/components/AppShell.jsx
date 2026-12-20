@@ -106,7 +106,7 @@ export function PersistentAppShell({ children }) {
         {/* Desktop Collapsible Left Sidebar (240px / 56px below 56px top bar) */}
         <aside
           className={cn(
-            'fixed top-14 bottom-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out lg:flex',
+            'fixed top-14 bottom-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out lg:flex print:hidden',
             collapsed ? 'w-14' : 'w-60'
           )}
         >
@@ -163,7 +163,7 @@ export function PersistentAppShell({ children }) {
         {/* Main Workspace Canvas */}
         <div
           className={cn(
-            'flex min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out',
+            'flex min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out print:pl-0',
             collapsed ? 'lg:pl-14' : 'lg:pl-60'
           )}
         >

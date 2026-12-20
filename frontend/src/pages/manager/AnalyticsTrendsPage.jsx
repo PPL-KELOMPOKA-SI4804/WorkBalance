@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Lock, RotateCcw } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertCircle, FileText, Lock, RotateCcw } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import { useAuth } from '@/context/AuthContext';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { formatMonth } from '@/lib/format';
 import { extractApiError } from '@/services/api';
@@ -15,15 +17,29 @@ import { AnalyticsFilterToolbar } from '@/features/analytics/AnalyticsFilterTool
 import { AnalyticsKpiGrid } from '@/features/analytics/AnalyticsKpiGrid';
 
 export default function AnalyticsTrendsPage() {
+  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const routePrefix = user?.role === 'admin' ? '/admin' : '/manager';
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [payload, setPayload] = useState(null);
 
-  const [departmentFilter, setDepartmentFilter] = useState('');
-  const [monthsCount, setMonthsCount] = useState('6');
-  const [periodFrom, setPeriodFrom] = useState('');
-  const [periodTo, setPeriodTo] = useState('');
-  const [granularity, setGranularity] = useState('monthly');
+  const [departmentFilter, setDepartmentFilter] = useState(
+    () => searchParams.get('department_id') || ''
+  );
+  const [monthsCount, setMonthsCount] = useState(
+    () => searchParams.get('months') || '6'
+  );
+  const [periodFrom, setPeriodFrom] = useState(
+    () => searchParams.get('period_from') || ''
+  );
+  const [periodTo, setPeriodTo] = useState(
+    () => searchParams.get('period_to') || ''
+  );
+  const [granularity, setGranularity] = useState(
+    () => (searchParams.get('granularity') === 'weekly' ? 'weekly' : 'monthly')
+  );
   const [selectedDeptRow, setSelectedDeptRow] = useState(null);
 
   const loadTrends = useCallback(async (options) => {
@@ -111,6 +127,15 @@ export default function AnalyticsTrendsPage() {
 
   const columns = useMemo(() => buildDepartmentComparisonColumns(), []);
 
+  const reportLink = useMemo(() => {
+    const params = new URLSearchParams();
+    const targetPeriod = periodTo || summary.latest_period;
+    if (targetPeriod) params.set('period_month', targetPeriod);
+    if (departmentFilter) params.set('department_id', departmentFilter);
+    const qs = params.toString();
+    return `${routePrefix}/reports${qs ? `?${qs}` : ''}`;
+  }, [routePrefix, periodTo, summary.latest_period, departmentFilter]);
+
   return (
     <AppShell
       title="Tren Analitik"
@@ -120,6 +145,14 @@ export default function AnalyticsTrendsPage() {
           <Lock className="size-3 text-primary" />
           <span>NFR-02 · Agregat departemen</span>
         </Badge>
+      }
+      actions={
+        <Button variant="outline" size="sm" className="h-8 rounded-[6px]" asChild>
+          <Link to={reportLink}>
+            <FileText className="size-4" data-icon="inline-start" />
+            Susun Laporan
+          </Link>
+        </Button>
       }
     >
       <div className="flex flex-col gap-6">

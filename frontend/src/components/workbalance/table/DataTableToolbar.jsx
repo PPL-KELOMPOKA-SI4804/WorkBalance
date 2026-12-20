@@ -56,7 +56,7 @@ export function DataTableToolbar({
       {hasToolbarRow && (
         <div
           className={cn(
-            'flex flex-col gap-2.5 px-4 pb-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between',
+            'flex flex-col gap-2.5 px-4 pb-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between print:hidden',
             !title && !actionsSlot && 'pt-4'
           )}
         >

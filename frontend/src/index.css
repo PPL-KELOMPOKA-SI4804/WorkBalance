@@ -557,3 +557,29 @@
     transition-duration: 120ms !important;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #172b4d !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .wb-workspace-canvas {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+
+  section,
+  footer,
+  table {
+    break-inside: avoid;
+  }
+}

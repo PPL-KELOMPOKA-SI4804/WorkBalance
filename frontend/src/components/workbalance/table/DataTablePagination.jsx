@@ -45,7 +45,7 @@ export function DataTablePagination({
   );
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:px-5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted-foreground sm:px-5 print:hidden">
       <div className="flex items-center gap-1">
         <Button
           type="button"

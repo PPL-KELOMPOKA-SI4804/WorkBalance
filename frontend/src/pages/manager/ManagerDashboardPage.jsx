@@ -23,6 +23,7 @@ import {
 } from '@/components/workbalance';
 import { ALL_VALUE, getGreetingName } from '@/features/dashboard/dashboardUtils';
 import DepartmentComparisonPanel from '@/features/dashboard/DepartmentComparisonPanel';
+import DashboardTrendsPanel from '@/features/dashboard/DashboardTrendsPanel';
 import EmployeeRiskDetailSheet from '@/features/dashboard/EmployeeRiskDetailSheet';
 import ManagerActionableRow from '@/features/dashboard/ManagerActionableRow';
 import { buildManagerEmployeeColumns } from '@/features/dashboard/managerDashboardColumns';
@@ -180,6 +181,12 @@ export default function ManagerDashboardPage() {
                 prefersReducedMotion={prefersReducedMotion}
               />
             </HeroBentoCard>
+
+            <DashboardTrendsPanel
+              departmentFilter={state.departmentFilter}
+              periodMonth={state.periodMonth || state.activeFiltersMeta.period_month || ''}
+              routePrefix={routePrefix}
+            />
 
             <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
               <div className="xl:col-span-8">

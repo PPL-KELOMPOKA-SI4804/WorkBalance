@@ -76,7 +76,7 @@ export function WorkspacePageContainer({
   return (
     <div className="flex min-h-[calc(100vh-3.5rem)] flex-1 flex-col">
       {showHeaderBand && (
-        <div className="wb-header-band w-full">
+        <div className="wb-header-band w-full print:hidden">
           <div
             className={cn(
               'mx-auto w-full max-w-[1480px] px-4 pt-4 sm:px-6 lg:px-8',
@@ -96,7 +96,7 @@ export function WorkspacePageContainer({
       )}
 
       <div className="wb-workspace-canvas flex flex-1 flex-col">
-        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-5 sm:px-6 lg:px-8 print:max-w-none print:p-0">
           {children}
         </main>
         <WorkspaceFooter role={user?.role} />

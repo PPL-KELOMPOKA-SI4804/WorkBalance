@@ -48,7 +48,7 @@ class ManagerDashboardDataLoader
 
         $start = $periodMonth === now()->format('Y-m')
             ? now()->startOfWeek()
-            : Carbon::createFromFormat('Y-m', $periodMonth)->endOfMonth()->startOfWeek();
+            : Carbon::createFromFormat('!Y-m', $periodMonth)->endOfMonth()->startOfWeek();
 
         return [$start->format('o-\WW'), $start, $start->copy()->endOfWeek()];
     }

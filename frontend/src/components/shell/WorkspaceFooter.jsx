@@ -46,7 +46,7 @@ export function WorkspaceFooter({ role }) {
   const roleTitle = WORKSPACE_META_BY_ROLE[role]?.title || 'Ruang Kerja';
 
   return (
-    <footer className="mt-auto border-t border-border/70 bg-[color-mix(in_srgb,var(--ds-surface)_72%,transparent)]">
+    <footer className="mt-auto border-t border-border/70 bg-[color-mix(in_srgb,var(--ds-surface)_72%,transparent)] print:hidden">
       <div className="mx-auto flex w-full max-w-[1480px] flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-2.5 text-[11.5px] text-muted-foreground sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="font-semibold text-foreground">WorkBalance</span>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertCircle, Lock, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
@@ -18,8 +19,10 @@ import {
 } from '@/features/reports/reportColumns';
 import { ReportDomainSummaries } from '@/features/reports/ReportDomainSummaries';
 import { ReportExecutiveHeader } from '@/features/reports/ReportExecutiveHeader';
+import { ReportPreviewEditDialog } from '@/features/reports/ReportPreviewEditDialog';
 
 export default function WorkConditionReportsPage() {
+  const [searchParams] = useSearchParams();
   const defaultPeriod = useMemo(() => toISODateLocal().slice(0, 7), []);
 
   const [loading, setLoading] = useState(true);
@@ -27,9 +30,15 @@ export default function WorkConditionReportsPage() {
   const [downloadingCsv, setDownloadingCsv] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [report, setReport] = useState(null);
+  const [printedAt, setPrintedAt] = useState(() => new Date().toISOString());
+  const [previewOpen, setPreviewOpen] = useState(false);
 
-  const [periodMonth, setPeriodMonth] = useState(defaultPeriod);
-  const [departmentId, setDepartmentId] = useState('');
+  const [periodMonth, setPeriodMonth] = useState(
+    () => searchParams.get('period_month') || defaultPeriod
+  );
+  const [departmentId, setDepartmentId] = useState(
+    () => searchParams.get('department_id') || ''
+  );
   const [includeEmployeeRisks, setIncludeEmployeeRisks] = useState(true);
   const [includeSafetySummary, setIncludeSafetySummary] = useState(true);
   const [includeCompetencySummary, setIncludeCompetencySummary] = useState(true);
@@ -106,6 +115,8 @@ export default function WorkConditionReportsPage() {
       try {
         const data = await reportService.generateWorkConditionReport(buildPayload());
         setReport(data);
+        setPrintedAt(new Date().toISOString());
+        setPreviewOpen(true);
         markWorkspaceMutated('reports');
         toast.success('Laporan evaluasi kondisi kerja periodik berhasil disusun.');
       } catch (err) {
@@ -119,23 +130,55 @@ export default function WorkConditionReportsPage() {
     [buildPayload]
   );
 
-  const handleDownloadCsv = useCallback(async () => {
-    setDownloadingCsv(true);
-
-    try {
-      const filename = await reportService.downloadWorkConditionCsv(buildPayload());
-      toast.success(`Berkas ${filename} berhasil diunduh.`);
-    } catch (err) {
-      toast.error(
-        extractApiError(err, 'Gagal mengunduh berkas CSV laporan kondisi kerja.').message
-      );
-    } finally {
-      setDownloadingCsv(false);
+  const handleSaveReportEdits = useCallback((edits, options) => {
+    setNotes(edits.notes || '');
+    setReport((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        meta: {
+          ...prev.meta,
+          title: edits.title,
+          notes: edits.notes || null,
+          disclaimer: edits.disclaimer,
+        },
+      };
+    });
+    if (!options?.silent) {
+      toast.success('Perubahan paket laporan berhasil diterapkan.');
     }
-  }, [buildPayload]);
+  }, []);
+
+  const handleDownloadCsv = useCallback(
+    async (overrideNotes) => {
+      setDownloadingCsv(true);
+
+      try {
+        const base = buildPayload();
+        const payload =
+          typeof overrideNotes === 'string'
+            ? { ...base, notes: overrideNotes.trim() || undefined }
+            : base;
+        const filename = await reportService.downloadWorkConditionCsv(payload);
+        toast.success(`Berkas ${filename} berhasil diunduh.`);
+      } catch (err) {
+        toast.error(
+          extractApiError(err, 'Gagal mengunduh berkas CSV laporan kondisi kerja.').message
+        );
+      } finally {
+        setDownloadingCsv(false);
+      }
+    },
+    [buildPayload]
+  );
 
   const handlePrintPdf = useCallback(() => {
-    window.print();
+    setPrintedAt(new Date().toISOString());
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        window.print();
+      }, 80);
+    });
   }, []);
 
   const resetBuilder = useCallback(() => {
@@ -228,7 +271,7 @@ export default function WorkConditionReportsPage() {
           </div>
         ) : report ? (
           <>
-            <ReportExecutiveHeader meta={meta} exec={exec} />
+            <ReportExecutiveHeader meta={meta} exec={exec} printedAt={printedAt} />
 
             <DataTable
               title="Evaluasi Kondisi Kerja per Departemen"
@@ -266,6 +309,17 @@ export default function WorkConditionReportsPage() {
           </>
         ) : null}
       </div>
+      <ReportPreviewEditDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        report={report}
+        printedAt={printedAt}
+        includeEmployeeRisks={includeEmployeeRisks}
+        downloadingCsv={downloadingCsv}
+        onSaveEdits={handleSaveReportEdits}
+        onDownloadCsv={handleDownloadCsv}
+        onPrintAfterSave={handlePrintPdf}
+      />
     </AppShell>
   );
 }

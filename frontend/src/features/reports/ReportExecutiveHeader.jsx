@@ -1,9 +1,9 @@
-import { Calendar } from 'lucide-react';
+import { Calendar, Printer } from 'lucide-react';
 import { formatDateTime, formatMonth } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
 import { IssueKeyChip, KpiStatCard, StatusBadge } from '@/components/workbalance';
 
-export function ReportExecutiveHeader({ meta, exec }) {
+export function ReportExecutiveHeader({ meta, exec, printedAt }) {
   const dwScore = Number(exec.avg_decent_work_score || 0);
   const riskScore = Number(exec.avg_workload_risk_score || 0);
   const safetyScore = Number(exec.safety_score ?? 100);
@@ -24,16 +24,21 @@ export function ReportExecutiveHeader({ meta, exec }) {
             <h2 className="mt-1 font-heading text-lg font-semibold tracking-[-0.02em] text-foreground">
               {meta.title}
             </h2>
-            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
               <span className="inline-flex items-center gap-1">
                 <Calendar className="size-3.5" />
                 Periode {meta.period_month ? formatMonth(meta.period_month) : '-'}
               </span>
               <span>·</span>
-              <span>Disusun oleh {meta.generated_by?.name || '-'}</span>
+              <span>Departemen: {meta.scope_label || 'Seluruh Departemen'}</span>
               <span>·</span>
-              <span>{formatDateTime(meta.generated_at)}</span>
-            </p>
+              <span>Disusun oleh {meta.generated_by?.name || '-'} ({formatDateTime(meta.generated_at)})</span>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1">
+                <Printer className="size-3.5" />
+                Tanggal Cetak: {formatDateTime(printedAt || meta.generated_at)}
+              </span>
+            </div>
           </div>
 
           <StatusBadge status={exec.decent_work_status} />

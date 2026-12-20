@@ -28,13 +28,13 @@ class TrendDatasetLoader
     public function resolveMonthWindow(?string $periodFrom, ?string $periodTo, int $monthsCount): array
     {
         if (is_string($periodFrom) && $periodFrom !== '' && is_string($periodTo) && $periodTo !== '') {
-            $cursor = Carbon::createFromFormat('Y-m', $periodFrom)->startOfMonth();
-            $end = Carbon::createFromFormat('Y-m', $periodTo)->startOfMonth();
+            $cursor = Carbon::createFromFormat('!Y-m', $periodFrom)->startOfMonth();
+            $end = Carbon::createFromFormat('!Y-m', $periodTo)->startOfMonth();
         } elseif (is_string($periodTo) && $periodTo !== '') {
-            $end = Carbon::createFromFormat('Y-m', $periodTo)->startOfMonth();
+            $end = Carbon::createFromFormat('!Y-m', $periodTo)->startOfMonth();
             $cursor = $end->copy()->subMonths($monthsCount - 1);
         } elseif (is_string($periodFrom) && $periodFrom !== '') {
-            $cursor = Carbon::createFromFormat('Y-m', $periodFrom)->startOfMonth();
+            $cursor = Carbon::createFromFormat('!Y-m', $periodFrom)->startOfMonth();
             $end = $cursor->copy()->addMonths($monthsCount - 1);
         } else {
             $end = now()->startOfMonth();
@@ -48,7 +48,7 @@ class TrendDatasetLoader
         }
 
         if (count($months) < 2) {
-            $first = Carbon::createFromFormat('Y-m', $months[0])->startOfMonth();
+            $first = Carbon::createFromFormat('!Y-m', $months[0])->startOfMonth();
             array_unshift($months, $first->copy()->subMonth()->format('Y-m'));
         }
 
@@ -80,8 +80,8 @@ class TrendDatasetLoader
         $empIds = $scopedEmployees->pluck('id')->all();
         $empFilter = $empIds ?: [0];
         $deptFilter = $scopedDeptIds ?: [0];
-        $windowStart = Carbon::createFromFormat('Y-m', $monthsList[0])->startOfMonth()->toDateString();
-        $windowEnd = Carbon::createFromFormat('Y-m', $monthsList[count($monthsList) - 1])->endOfMonth()->toDateString();
+        $windowStart = Carbon::createFromFormat('!Y-m', $monthsList[0])->startOfMonth()->toDateString();
+        $windowEnd = Carbon::createFromFormat('!Y-m', $monthsList[count($monthsList) - 1])->endOfMonth()->toDateString();
 
         $persistedRisks = WorkloadRisk::query()
             ->whereIn('employee_id', $empFilter)->whereIn('period_month', $monthsList)->get();
