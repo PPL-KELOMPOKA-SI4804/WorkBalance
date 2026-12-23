@@ -17,7 +17,7 @@ class Pbi02DepartmentManagementDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_admin_views_and_creates_department(): void
+    public function test_positive_admin_creates_department_and_persists_after_reload(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'admin');
@@ -36,7 +36,67 @@ class Pbi02DepartmentManagementDuskTest extends DuskTestCase
             $browser->waitForText('Keuangan & Akuntansi PBI02', 15)
                 ->assertSee('FIN');
 
+            $this->assertPersistedAfterReload($browser, 'Keuangan & Akuntansi PBI02')
+                ->assertSee('FIN');
+
             $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_admin_searches_departments_case_insensitively_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/departments', 'Rekayasa Perangkat Lunak');
+
+            $this->searchDataTable($browser, 'eng', 'Cari kode');
+            $browser->waitForText('Rekayasa Perangkat Lunak', 10)
+                ->assertDontSee('Operasional & Layanan');
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI02', 'Cari kode');
+            $browser->waitUntilMissingText('Rekayasa Perangkat Lunak', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_admin_edits_and_deletes_unused_department(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/departments', 'Keuangan & Akuntansi PBI02');
+
+            $this->openRowActionsMenu($browser, 'Aksi untuk Keuangan & Akuntansi PBI02', 'Keuangan & Akuntansi PBI02');
+            $this->clickMenuItemByText($browser, 'Ubah');
+            $browser->waitFor('#dept-name', 10);
+            $this->setReactInputValue($browser, '#dept-name', 'Keuangan Strategis PBI02');
+            $this->clickButtonByText($browser, 'Simpan Perubahan', '[role="dialog"]');
+
+            $browser->waitForText('Keuangan Strategis PBI02', 15);
+            $this->assertPersistedAfterReload($browser, 'Keuangan Strategis PBI02');
+
+            $this->openRowActionsMenu($browser, 'Aksi untuk Keuangan Strategis PBI02', 'Keuangan Strategis PBI02');
+            $this->clickMenuItemByText($browser, 'Hapus');
+            $this->confirmDialogAction($browser, 'Hapus');
+            $browser->waitUntilMissingText('Keuangan Strategis PBI02', 15);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_negative_admin_cannot_delete_department_with_active_employees(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/departments', 'Rekayasa Perangkat Lunak');
+
+            $this->openRowActionsMenu($browser, 'Aksi untuk Rekayasa Perangkat Lunak', 'Rekayasa Perangkat Lunak');
+            $this->clickMenuItemByText($browser, 'Hapus');
+            $this->confirmDialogAction($browser, 'Hapus');
+
+            $browser->pause(1200)
+                ->assertSee('Rekayasa Perangkat Lunak')
+                ->assertSee('ENG');
         });
     }
 
