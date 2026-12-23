@@ -137,10 +137,11 @@ class EmployeeCompetencyService
         }
         if (! empty($filters['search'])) {
             $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search): void {
-                $q->whereHas('competency', fn ($cq) => $cq->where('name', 'like', "%{$search}%")->orWhere('category', 'like', "%{$search}%"))
-                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', 'like', "%{$search}%")->orWhere('employee_code', 'like', "%{$search}%"))
-                    ->orWhereHas('employee.department', fn ($dq) => $dq->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"));
+            $like = $this->likeOperator($query);
+            $query->where(function ($q) use ($search, $like): void {
+                $q->whereHas('competency', fn ($cq) => $cq->where('name', $like, "%{$search}%")->orWhere('category', $like, "%{$search}%"))
+                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', $like, "%{$search}%")->orWhere('employee_code', $like, "%{$search}%"))
+                    ->orWhereHas('employee.department', fn ($dq) => $dq->where('name', $like, "%{$search}%")->orWhere('code', $like, "%{$search}%"));
             });
         }
         $this->applyGapStatusFilter($query, (string) ($filters['gap_status'] ?? ''));

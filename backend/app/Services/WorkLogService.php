@@ -229,10 +229,12 @@ class WorkLogService
      */
     private function applyWorkLogFilters(Builder $query, array $filters): void
     {
-        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['activity_description'], function (Builder $q, string $search): void {
-            $q->orWhereHas('taskAssignment.task', fn (Builder $tq) => $tq->where('title', 'like', "%{$search}%"))
-                ->orWhereHas('employee', fn (Builder $eq) => $eq->where('full_name', 'like', "%{$search}%")->orWhere('employee_code', 'like', "%{$search}%"))
-                ->orWhereHas('employee.department', fn (Builder $dq) => $dq->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"));
+        $like = $this->likeOperator($query);
+
+        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['activity_description'], function (Builder $q, string $search) use ($like): void {
+            $q->orWhereHas('taskAssignment.task', fn (Builder $tq) => $tq->where('title', $like, "%{$search}%"))
+                ->orWhereHas('employee', fn (Builder $eq) => $eq->where('full_name', $like, "%{$search}%")->orWhere('employee_code', $like, "%{$search}%"))
+                ->orWhereHas('employee.department', fn (Builder $dq) => $dq->where('name', $like, "%{$search}%")->orWhere('code', $like, "%{$search}%"));
         });
 
         if (! empty($filters['task_assignment_id'])) {
