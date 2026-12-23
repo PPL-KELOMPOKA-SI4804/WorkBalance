@@ -120,15 +120,7 @@ class EmployeeService
      */
     public function update(Employee $employee, array $data, ?UserAccount $actor = null): Employee
     {
-        if ($actor !== null && $employee->user_account_id !== null && $actor->id === $employee->user_account_id) {
-            if (array_key_exists('status', $data) && $data['status'] !== 'active') {
-                throw new ConflictHttpException('Anda tidak dapat menonaktifkan akun pegawai Anda sendiri.');
-            }
-
-            if (array_key_exists('role', $data) && $data['role'] !== $actor->role) {
-                throw new ConflictHttpException('Anda tidak dapat mengubah peran akses akun Anda sendiri.');
-            }
-        }
+        $this->guardSelfModification($employee, $data, $actor);
 
         return DB::transaction(function () use ($employee, $data) {
             $employeeFields = array_intersect_key($data, array_flip([
@@ -145,38 +137,72 @@ class EmployeeService
                 $employee->update($employeeFields);
             }
 
-            $isActive = $employee->status === 'active';
-            $userAccount = $employee->userAccount;
-
-            if ($userAccount) {
-                $accountUpdates = ['is_active' => $isActive];
-
-                if (array_key_exists('email', $data) && ! empty($data['email'])) {
-                    $accountUpdates['email'] = $data['email'];
-                }
-
-                if (array_key_exists('role', $data) && ! empty($data['role'])) {
-                    $accountUpdates['role'] = $data['role'];
-                }
-
-                if (! empty($data['password'])) {
-                    $accountUpdates['password_hash'] = Hash::make($data['password']);
-                }
-
-                $userAccount->update($accountUpdates);
-            } elseif (! empty($data['email'])) {
-                $newAccount = UserAccount::create([
-                    'email' => $data['email'],
-                    'password_hash' => Hash::make($data['password'] ?? Str::password(16)),
-                    'role' => $data['role'] ?? 'employee',
-                    'is_active' => $isActive,
-                ]);
-                $employee->userAccount()->associate($newAccount);
-                $employee->save();
-            }
+            $this->syncLinkedUserAccount($employee, $data);
 
             return $employee->fresh(['userAccount', 'department', 'position', 'employmentType']);
         });
+    }
+
+    /**
+     * Prevent administrators from locking themselves out via status or role changes.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function guardSelfModification(Employee $employee, array $data, ?UserAccount $actor): void
+    {
+        if ($actor === null || $employee->user_account_id === null || $actor->id !== $employee->user_account_id) {
+            return;
+        }
+
+        if (array_key_exists('status', $data) && $data['status'] !== 'active') {
+            throw new ConflictHttpException('Anda tidak dapat menonaktifkan akun pegawai Anda sendiri.');
+        }
+
+        if (array_key_exists('role', $data) && $data['role'] !== $actor->role) {
+            throw new ConflictHttpException('Anda tidak dapat mengubah peran akses akun Anda sendiri.');
+        }
+    }
+
+    /**
+     * Synchronize or provision the linked UserAccount when updating an employee profile.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function syncLinkedUserAccount(Employee $employee, array $data): void
+    {
+        $isActive = $employee->status === 'active';
+        $userAccount = $employee->userAccount;
+
+        if ($userAccount) {
+            $accountUpdates = ['is_active' => $isActive];
+
+            if (array_key_exists('email', $data) && ! empty($data['email'])) {
+                $accountUpdates['email'] = $data['email'];
+            }
+
+            if (array_key_exists('role', $data) && ! empty($data['role'])) {
+                $accountUpdates['role'] = $data['role'];
+            }
+
+            if (! empty($data['password'])) {
+                $accountUpdates['password_hash'] = Hash::make($data['password']);
+            }
+
+            $userAccount->update($accountUpdates);
+
+            return;
+        }
+
+        if (! empty($data['email'])) {
+            $newAccount = UserAccount::create([
+                'email' => $data['email'],
+                'password_hash' => Hash::make($data['password'] ?? Str::password(16)),
+                'role' => $data['role'] ?? 'employee',
+                'is_active' => $isActive,
+            ]);
+            $employee->userAccount()->associate($newAccount);
+            $employee->save();
+        }
     }
 
     /**
