@@ -42,8 +42,8 @@ class AnalyticsTrendsRequest extends FormRequest
                     return;
                 }
 
-                $start = Carbon::createFromFormat('Y-m', $from)->startOfMonth();
-                $end = Carbon::createFromFormat('Y-m', $to)->startOfMonth();
+                $start = Carbon::createFromFormat('!Y-m', $from)->startOfMonth();
+                $end = Carbon::createFromFormat('!Y-m', $to)->startOfMonth();
                 $monthSpan = (($end->year - $start->year) * 12) + ($end->month - $start->month) + 1;
 
                 if ($monthSpan > 12) {

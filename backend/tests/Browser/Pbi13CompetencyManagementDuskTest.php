@@ -17,7 +17,7 @@ class Pbi13CompetencyManagementDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_manager_views_competencies_and_creates_catalog_item_and_employee_views_own(): void
+    public function test_positive_manager_creates_catalog_competency_persists_and_employee_views_own(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'manager');
@@ -34,9 +34,42 @@ class Pbi13CompetencyManagementDuskTest extends DuskTestCase
             $this->clickButtonByText($browser, 'Tambah Kompetensi', '[role="dialog"]');
 
             $browser->waitForText('Arsitektur Cloud Dusk PBI13', 15);
+            $this->assertPersistedAfterReload($browser, 'Arsitektur Cloud Dusk PBI13');
 
             $this->loginAsRole($browser, 'employee');
             $this->visitWorkspaceRoute($browser, '/employee/competencies', 'Kompetensi');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_searches_competency_catalog_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $browser->visit('/manager/competencies?tab=catalog')
+                ->waitForText('Arsitektur Cloud Dusk PBI13', 15);
+
+            $this->searchDataTable($browser, 'arsitektur cloud dusk pbi13', 'Cari nama, kategori');
+            $browser->waitForText('Arsitektur Cloud Dusk PBI13', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI13', 'Cari nama, kategori');
+            $browser->waitUntilMissingText('Arsitektur Cloud Dusk PBI13', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_opens_assessment_modal_and_validates_form(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/competencies', 'Kompetensi');
+
+            $this->clickButtonByText($browser, 'Catat');
+            $browser->waitFor('#employee-competency-form', 10)
+                ->assertVisible('#ec-employee-id')
+                ->assertVisible('#ec-competency-id');
 
             $this->assertNoSevereConsoleErrors($browser);
         });

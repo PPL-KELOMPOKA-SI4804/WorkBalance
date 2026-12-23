@@ -17,7 +17,7 @@ class Pbi05TrainingCatalogDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_admin_creates_training_program(): void
+    public function test_positive_admin_creates_training_program_and_persists_after_reload(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'admin');
@@ -33,6 +33,49 @@ class Pbi05TrainingCatalogDuskTest extends DuskTestCase
 
             $browser->waitForText('Workshop Ergonomi Dusk PBI05', 15)
                 ->assertSee('WorkBalance Academy');
+
+            $this->assertPersistedAfterReload($browser, 'Workshop Ergonomi Dusk PBI05')
+                ->assertSee('WorkBalance Academy');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_admin_searches_trainings_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/trainings', 'Workshop Ergonomi Dusk PBI05');
+
+            $this->searchDataTable($browser, 'ergonomi dusk pbi05', 'Cari judul');
+            $browser->waitForText('Workshop Ergonomi Dusk PBI05', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI05', 'Cari judul');
+            $browser->waitUntilMissingText('Workshop Ergonomi Dusk PBI05', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_admin_edits_and_deletes_unused_training_program(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/trainings', 'Workshop Ergonomi Dusk PBI05');
+
+            $this->openRowActionsMenu($browser, 'Aksi untuk Workshop Ergonomi Dusk PBI05', 'Workshop Ergonomi Dusk PBI05');
+            $this->clickMenuItemByText($browser, 'Ubah');
+            $browser->waitFor('#training-title', 10);
+            $this->setReactInputValue($browser, '#training-title', 'Workshop Ergonomi Dusk PBI05 v2');
+            $this->clickButtonByText($browser, 'Simpan Perubahan', '[role="dialog"]');
+
+            $browser->waitForText('Workshop Ergonomi Dusk PBI05 v2', 15);
+            $this->assertPersistedAfterReload($browser, 'Workshop Ergonomi Dusk PBI05 v2');
+
+            $this->openRowActionsMenu($browser, 'Aksi untuk Workshop Ergonomi Dusk PBI05 v2', 'Workshop Ergonomi Dusk PBI05 v2');
+            $this->clickMenuItemByText($browser, 'Hapus');
+            $this->confirmDialogAction($browser, 'Hapus');
+            $browser->waitUntilMissingText('Workshop Ergonomi Dusk PBI05 v2', 15);
 
             $this->assertNoSevereConsoleErrors($browser);
         });

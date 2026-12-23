@@ -17,7 +17,7 @@ class Pbi03TaskManagementDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_manager_creates_task_and_toggles_kanban(): void
+    public function test_positive_manager_creates_task_persists_after_reload_and_toggles_kanban(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'manager');
@@ -31,6 +31,7 @@ class Pbi03TaskManagementDuskTest extends DuskTestCase
             $this->clickButtonByText($browser, 'Simpan', '[role="dialog"]');
 
             $browser->waitForText('Audit Infrastruktur Dusk PBI03', 15);
+            $this->assertPersistedAfterReload($browser, 'Audit Infrastruktur Dusk PBI03');
 
             $this->clickButtonByText($browser, 'Papan');
             $browser->waitForText('Papan Kanban Tugas', 10)
@@ -39,6 +40,42 @@ class Pbi03TaskManagementDuskTest extends DuskTestCase
             $this->loginAsRole($browser, 'employee');
             $this->visitWorkspaceRoute($browser, '/employee/tasks', 'Audit Infrastruktur Dusk PBI03')
                 ->assertSee('Audit Infrastruktur Dusk PBI03');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_searches_tasks_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/tasks', 'Audit Infrastruktur Dusk PBI03');
+
+            $this->searchDataTable($browser, 'audit infrastruktur dusk pbi03', 'Cari judul tugas');
+            $browser->waitForText('Audit Infrastruktur Dusk PBI03', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI03', 'Cari judul tugas');
+            $browser->waitUntilMissingText('Audit Infrastruktur Dusk PBI03', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_edits_task_hours_and_persists_after_reload(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/tasks', 'Audit Infrastruktur Dusk PBI03');
+
+            $this->openRowActionsMenu($browser, 'Menu aksi tugas', 'Audit Infrastruktur Dusk PBI03');
+            $this->clickMenuItemByText($browser, 'Ubah');
+            $browser->waitFor('#task-title', 10);
+            $this->setReactInputValue($browser, '#task-title', 'Audit Infrastruktur Dusk PBI03 v2');
+            $this->setReactInputValue($browser, '#task-estimated-hours', '16');
+            $this->clickButtonByText($browser, 'Simpan Perubahan', '[role="dialog"]');
+
+            $browser->waitForText('Audit Infrastruktur Dusk PBI03 v2', 15);
+            $this->assertPersistedAfterReload($browser, 'Audit Infrastruktur Dusk PBI03 v2');
 
             $this->assertNoSevereConsoleErrors($browser);
         });
@@ -53,6 +90,24 @@ class Pbi03TaskManagementDuskTest extends DuskTestCase
             $this->clickButtonByText($browser, 'Tambah Tugas');
             $browser->waitFor('#task-form', 10);
             $this->setReactInputValue($browser, '#task-estimated-hours', '0');
+            $this->submitFormBypassingHtmlValidation($browser, '#task-form');
+
+            $browser->waitFor('[role="dialog"] [role="alert"]', 10)
+                ->assertVisible('#task-form');
+        });
+    }
+
+    public function test_negative_manager_excessive_estimated_hours_is_rejected(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+
+            $this->visitWorkspaceRoute($browser, '/manager/tasks', 'Tambah Tugas');
+            $this->clickButtonByText($browser, 'Tambah Tugas');
+            $browser->waitFor('#task-form', 10);
+            $this->setReactInputValue($browser, '#task-title', 'Tugas Estimasi Tidak Masuk Akal');
+            $this->selectRadixOption($browser, '#task-department', 'Rekayasa Perangkat Lunak');
+            $this->setReactInputValue($browser, '#task-estimated-hours', '600');
             $this->submitFormBypassingHtmlValidation($browser, '#task-form');
 
             $browser->waitFor('[role="dialog"] [role="alert"]', 10)

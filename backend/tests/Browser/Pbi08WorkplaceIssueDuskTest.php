@@ -17,7 +17,7 @@ class Pbi08WorkplaceIssueDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_employee_reports_workplace_issue_and_manager_views_it(): void
+    public function test_positive_employee_reports_workplace_issue_persists_and_manager_views_it(): void
     {
         $this->browse(function (Browser $browser) {
             $description = 'Pencahayaan ruang kerja timur redup PBI08.';
@@ -30,10 +30,53 @@ class Pbi08WorkplaceIssueDuskTest extends DuskTestCase
             $this->clickButtonByText($browser, 'Kirim Laporan', '[role="dialog"]');
 
             $browser->waitForText($description, 15);
+            $this->assertPersistedAfterReload($browser, $description);
 
             $this->loginAsRole($browser, 'manager');
             $this->visitWorkspaceRoute($browser, '/manager/workplace-issues', $description)
                 ->assertSee($description);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_searches_workplace_issues_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/workplace-issues', 'Pencahayaan ruang kerja timur redup PBI08.');
+
+            $this->searchDataTable($browser, 'pencahayaan ruang kerja', 'Cari kategori');
+            $browser->waitForText('Pencahayaan ruang kerja timur redup PBI08.', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI08', 'Cari kategori');
+            $browser->waitUntilMissingText('Pencahayaan ruang kerja timur redup PBI08.', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_follows_up_issue_and_persists_resolution_notes(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $description = 'Pencahayaan ruang kerja timur redup PBI08.';
+            $notes = 'Lampu LED baru telah dipasang tim fasilitas PBI08.';
+
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/workplace-issues', $description);
+
+            $this->openRowActionsMenu($browser, 'Aksi laporan masalah', $description);
+            $this->clickMenuItemByText($browser, 'Tindak Lanjut');
+            $browser->waitFor('#wi-followup-notes', 10);
+            $this->selectRadixOption($browser, '#wi-followup-status', 'Selesai');
+            $this->setReactInputValue($browser, '#wi-followup-notes', $notes);
+            $this->clickButtonByText($browser, 'Simpan Tindak Lanjut', '[role="dialog"]');
+
+            $browser->waitUntilMissing('#wi-followup-notes', 10);
+            $this->loginAsRole($browser, 'employee');
+            $this->visitWorkspaceRoute($browser, '/employee/workplace-issues', $description);
+            $browser->script("const row = Array.from(document.querySelectorAll('tbody tr')).find((r) => (r.textContent || '').includes('PBI08')); if (row) row.click();");
+            $browser->waitForText($notes, 10);
 
             $this->assertNoSevereConsoleErrors($browser);
         });

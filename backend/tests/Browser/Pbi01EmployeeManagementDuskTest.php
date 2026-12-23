@@ -17,7 +17,7 @@ class Pbi01EmployeeManagementDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_admin_creates_employee_and_views_employment_types(): void
+    public function test_positive_admin_creates_employee_persists_after_reload_and_views_employment_types(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'admin');
@@ -38,10 +38,50 @@ class Pbi01EmployeeManagementDuskTest extends DuskTestCase
             $browser->waitForText('Dusk Pegawai PBI01', 15)
                 ->assertSee('EMP-901');
 
+            $this->assertPersistedAfterReload($browser, 'Dusk Pegawai PBI01')
+                ->assertSee('EMP-901');
+
             $browser->visit('/admin/employees?tab=employment-types')
                 ->waitForText('Tetap (PKWTT)', 15)
                 ->assertSee('Magang / Shift')
                 ->assertSee('40');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_admin_searches_employees_case_insensitively_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/employees', 'Alya Permata');
+
+            $this->searchDataTable($browser, 'alya', 'Cari nama');
+            $browser->waitForText('Alya Permata', 10)
+                ->assertDontSee('Bima Wijaya');
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI01', 'Cari nama');
+            $browser->waitUntilMissingText('Alya Permata', 10)
+                ->assertDontSee('EMP-003');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_admin_edits_created_employee_and_persists_after_reload(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/employees', 'Dusk Pegawai PBI01');
+
+            $this->openRowActionsMenu($browser, 'Aksi untuk Dusk Pegawai PBI01', 'Dusk Pegawai PBI01');
+            $this->clickMenuItemByText($browser, 'Ubah');
+            $browser->waitFor('#emp-full-name', 10);
+            $this->setReactInputValue($browser, '#emp-full-name', 'Dusk Pegawai PBI01 Diperbarui');
+            $this->clickButtonByText($browser, 'Simpan Perubahan', '[role="dialog"]');
+
+            $browser->waitForText('Dusk Pegawai PBI01 Diperbarui', 15);
+            $this->assertPersistedAfterReload($browser, 'Dusk Pegawai PBI01 Diperbarui');
 
             $this->assertNoSevereConsoleErrors($browser);
         });
@@ -61,6 +101,20 @@ class Pbi01EmployeeManagementDuskTest extends DuskTestCase
             $this->selectRadixOption($browser, '#emp-position', 'Senior Software Engineer');
             $this->selectRadixOption($browser, '#emp-type', 'Tetap (PKWTT)');
             $this->clickButtonByText($browser, 'Simpan Pegawai', '[role="dialog"]');
+
+            $browser->waitFor('[role="dialog"] [role="alert"]', 10)
+                ->assertVisible('#emp-code');
+        });
+    }
+
+    public function test_negative_admin_empty_employee_form_is_rejected(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/employees', 'Alya Permata');
+            $this->clickButtonByText($browser, 'Tambah Pegawai');
+            $browser->waitFor('#emp-code', 10);
+            $this->submitFormBypassingHtmlValidation($browser);
 
             $browser->waitFor('[role="dialog"] [role="alert"]', 10)
                 ->assertVisible('#emp-code');

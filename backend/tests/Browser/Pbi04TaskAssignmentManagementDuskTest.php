@@ -33,6 +33,36 @@ class Pbi04TaskAssignmentManagementDuskTest extends DuskTestCase
         });
     }
 
+    public function test_positive_manager_searches_assignments_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/task-assignments', 'Alya Permata');
+
+            $this->searchDataTable($browser, 'alya', 'Cari judul tugas');
+            $browser->waitForText('Alya Permata', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI04', 'Cari judul tugas');
+            $browser->waitUntilMissingText('Alya Permata', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_opens_assignment_detail_sheet(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/task-assignments', 'Alya Permata');
+
+            $browser->script("const row = Array.from(document.querySelectorAll('tbody tr')).find((r) => (r.textContent || '').includes('Alya Permata')); if (row) row.click();");
+            $browser->waitFor('[role="dialog"]', 10)
+                ->assertSee('Alya Permata');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
     public function test_negative_manager_duplicate_assignment_shows_validation_alert(): void
     {
         $this->browse(function (Browser $browser) {

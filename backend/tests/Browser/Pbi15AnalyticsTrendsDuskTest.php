@@ -33,6 +33,49 @@ class Pbi15AnalyticsTrendsDuskTest extends DuskTestCase
         });
     }
 
+    public function test_positive_manager_toggles_trend_granularity_monthly_and_weekly(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/analytics-trends', 'Matriks Perbandingan Tren Departemen');
+
+            $this->clickButtonByText($browser, 'Mingguan');
+            $browser->pause(500)
+                ->assertSee('Mingguan');
+
+            $this->clickButtonByText($browser, 'Bulanan');
+            $browser->pause(500)
+                ->assertSee('Bulanan');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_opens_department_six_dimension_detail_sheet(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/analytics-trends', 'Operasional & Layanan');
+
+            $browser->script("const row = Array.from(document.querySelectorAll('tbody tr')).find((r) => (r.textContent || '').includes('Operasional & Layanan')); if (row) row.click();");
+            $browser->waitFor('[role="dialog"]', 10)
+                ->assertSee('Operasional & Layanan');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_sees_navigation_link_to_reports(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/analytics-trends', 'Matriks Perbandingan Tren Departemen')
+                ->assertSee('Laporan');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
     public function test_negative_employee_and_guest_are_blocked_from_analytics_trends(): void
     {
         $this->browse(function (Browser $browser) {

@@ -204,7 +204,7 @@ class ManagerDashboardDataLoader
                 ->whereIn('employee_id', $employeeIds)->distinct('employee_id')->count('employee_id')
             : 0;
 
-        $monthDate = Carbon::createFromFormat('Y-m', $periodMonth);
+        $monthDate = Carbon::createFromFormat('!Y-m', $periodMonth);
         $monthStart = $monthDate->copy()->startOfMonth()->toDateString();
         $monthEnd = $monthDate->copy()->endOfMonth()->toDateString();
 

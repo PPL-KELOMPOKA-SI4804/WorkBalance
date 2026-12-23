@@ -208,7 +208,7 @@ export default function DashboardTrendsPanel({
               <p className="text-xs text-muted-foreground">{errorMsg}</p>
             </div>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={loadTrends}>
+          <Button type="button" variant="outline" size="sm" onClick={() => loadTrends()}>
             <RotateCcw className="size-3.5" data-icon="inline-start" />
             Coba Lagi
           </Button>

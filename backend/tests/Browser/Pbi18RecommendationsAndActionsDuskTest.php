@@ -39,8 +39,47 @@ class Pbi18RecommendationsAndActionsDuskTest extends DuskTestCase
             $this->clickButtonByText($browser, 'Simpan Rencana', '[role="dialog"]');
 
             $browser->waitForText('Redistribusi Sprint Dusk PBI18', 15);
+            $this->assertPersistedAfterReload($browser, 'Redistribusi Sprint Dusk PBI18');
+
             $this->clickButtonByText($browser, 'Papan');
             $browser->waitForText('Redistribusi Sprint Dusk PBI18', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_updates_action_progress_and_records_nfr08_audit_trail(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $title = 'Redistribusi Sprint Dusk PBI18';
+            $auditNote = 'Koordinasi sprint selesai dilakukan PBI18.';
+
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/improvement-actions', $title);
+
+            $browser->script("const row = Array.from(document.querySelectorAll('tbody tr')).find((r) => (r.textContent || '').includes('Redistribusi Sprint Dusk PBI18')); if (row) row.click();");
+            $browser->waitFor('#upd-notes', 10);
+            $this->setReactInputValue($browser, '#upd-notes', $auditNote);
+            $this->clickButtonByText($browser, 'Simpan Pembaruan', '[role="dialog"]');
+
+            $browser->waitForText($auditNote, 15)
+                ->assertSee('JEJAK AUDIT PERUBAHAN (NFR-08)');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_searches_improvement_actions_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/improvement-actions', 'Redistribusi Sprint Dusk PBI18');
+
+            $this->searchDataTable($browser, 'redistribusi sprint dusk pbi18', 'Cari judul, rencana');
+            $browser->waitForText('Redistribusi Sprint Dusk PBI18', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI18', 'Cari judul, rencana');
+            $browser->waitUntilMissingText('Redistribusi Sprint Dusk PBI18', 10);
 
             $this->assertNoSevereConsoleErrors($browser);
         });
