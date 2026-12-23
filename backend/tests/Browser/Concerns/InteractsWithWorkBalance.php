@@ -211,6 +211,114 @@ trait InteractsWithWorkBalance
     }
 
     /**
+     * Update the active DataTable search input using React's native value setter.
+     */
+    protected function searchDataTable(Browser $browser, string $term, string $placeholderFragment = 'Cari'): Browser
+    {
+        $escapedPlaceholder = json_encode($placeholderFragment, JSON_THROW_ON_ERROR);
+        $escapedTerm = json_encode($term, JSON_THROW_ON_ERROR);
+
+        $browser->waitUntil(
+            "(() => Array.from(document.querySelectorAll('main input[type=\"search\"], main input[type=\"text\"], main input:not([type])')).some((el) => el.offsetParent !== null && (el.placeholder || '').includes({$escapedPlaceholder})))()",
+            10
+        );
+
+        $browser->script(
+            "const input = Array.from(document.querySelectorAll('main input[type=\"search\"], main input[type=\"text\"], main input:not([type])')).find((el) => el.offsetParent !== null && (el.placeholder || '').includes({$escapedPlaceholder}));
+             if (!input) throw new Error('Search input not found for placeholder: ' + {$escapedPlaceholder});
+             const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+             setter.call(input, {$escapedTerm});
+             input.dispatchEvent(new Event('input', { bubbles: true }));
+             input.dispatchEvent(new Event('change', { bubbles: true }));"
+        );
+
+        return $browser->pause(500);
+    }
+
+    /**
+     * Open the row actions dropdown menu on the table row containing target text (or first row).
+     */
+    protected function openRowActionsMenu(Browser $browser, string $ariaLabelPrefix, ?string $rowText = null): Browser
+    {
+        $escapedPrefix = json_encode($ariaLabelPrefix, JSON_THROW_ON_ERROR);
+        $escapedRowText = json_encode($rowText, JSON_THROW_ON_ERROR);
+
+        $browser->waitUntil(
+            "(() => {
+                const rows = Array.from(document.querySelectorAll('tbody tr'));
+                const row = {$escapedRowText} ? rows.find((r) => (r.textContent || '').includes({$escapedRowText})) : rows[0];
+                return Boolean(row && row.querySelector('button[aria-label^=' + JSON.stringify({$escapedPrefix}) + ']'));
+            })()",
+            10
+        );
+
+        $browser->script(
+            "const rows = Array.from(document.querySelectorAll('tbody tr'));
+             const row = {$escapedRowText} ? rows.find((r) => (r.textContent || '').includes({$escapedRowText})) : rows[0];
+             if (!row) throw new Error('Table row not found for: ' + {$escapedRowText});
+             const trigger = row.querySelector('button[aria-label^=' + JSON.stringify({$escapedPrefix}) + ']');
+             if (!trigger) throw new Error('Row action trigger not found: ' + {$escapedPrefix});
+             trigger.scrollIntoView({ block: 'center' });
+             trigger.focus();
+             trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+             trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }));
+             trigger.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+             trigger.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0 }));
+             trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));"
+        );
+
+        return $browser->waitFor('[role="menu"]', 8);
+    }
+
+    /**
+     * Click a visible item inside an open Radix DropdownMenu.
+     */
+    protected function clickMenuItemByText(Browser $browser, string $label): Browser
+    {
+        $escaped = json_encode($label, JSON_THROW_ON_ERROR);
+        $browser->waitUntil(
+            "Array.from(document.querySelectorAll('[role=\"menuitem\"]')).some((el) => (el.textContent || '').includes({$escaped}))",
+            8
+        );
+        $browser->script(
+            "const item = Array.from(document.querySelectorAll('[role=\"menuitem\"]')).find((el) => (el.textContent || '').includes({$escaped}));
+             if (!item) throw new Error('Menu item not found: ' + {$escaped});
+             item.click();"
+        );
+
+        return $browser;
+    }
+
+    /**
+     * Confirm an action inside an open AlertDialog or Dialog.
+     */
+    protected function confirmDialogAction(Browser $browser, string $buttonLabel = 'Hapus'): Browser
+    {
+        $escaped = json_encode($buttonLabel, JSON_THROW_ON_ERROR);
+        $browser->waitUntil(
+            "Array.from(document.querySelectorAll('[role=\"alertdialog\"] button, [role=\"dialog\"] button')).some((b) => !b.disabled && (b.textContent || '').trim().includes({$escaped}))",
+            8
+        );
+        $browser->script(
+            "const btn = Array.from(document.querySelectorAll('[role=\"alertdialog\"] button, [role=\"dialog\"] button')).find((b) => !b.disabled && (b.textContent || '').trim().includes({$escaped}));
+             if (!btn) throw new Error('Confirm button not found: ' + {$escaped});
+             btn.click();"
+        );
+
+        return $browser;
+    }
+
+    /**
+     * Reload the current route and verify persisted state remains rendered.
+     */
+    protected function assertPersistedAfterReload(Browser $browser, string $expectedText, int $seconds = 15): Browser
+    {
+        return $browser
+            ->refresh()
+            ->waitForText($expectedText, $seconds);
+    }
+
+    /**
      * Assert that browser console has no severe JavaScript runtime errors.
      */
     protected function assertNoSevereConsoleErrors(Browser $browser): void
