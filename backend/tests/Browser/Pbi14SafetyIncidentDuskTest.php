@@ -17,7 +17,7 @@ class Pbi14SafetyIncidentDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_employee_reports_safety_incident_and_manager_views_it(): void
+    public function test_positive_employee_reports_safety_incident_persists_and_manager_views_it(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'employee');
@@ -30,10 +30,48 @@ class Pbi14SafetyIncidentDuskTest extends DuskTestCase
             $this->clickButtonByText($browser, 'Kirim Laporan K3', '[role="dialog"]');
 
             $browser->waitForText('Gudang Lantai 2 Dusk PBI14', 15);
+            $this->assertPersistedAfterReload($browser, 'Gudang Lantai 2 Dusk PBI14');
 
             $this->loginAsRole($browser, 'manager');
             $this->visitWorkspaceRoute($browser, '/manager/safety-incidents', 'Gudang Lantai 2 Dusk PBI14')
                 ->assertSee('Gudang Lantai 2 Dusk PBI14');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_searches_safety_incidents_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/safety-incidents', 'Gudang Lantai 2 Dusk PBI14');
+
+            $this->searchDataTable($browser, 'gudang lantai 2 dusk pbi14', 'Cari pelapor');
+            $browser->waitForText('Gudang Lantai 2 Dusk PBI14', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI14', 'Cari pelapor');
+            $browser->waitUntilMissingText('Gudang Lantai 2 Dusk PBI14', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_updates_k3_mitigation_status_and_persists(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $location = 'Gudang Lantai 2 Dusk PBI14';
+
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/safety-incidents', $location);
+
+            $this->openRowActionsMenu($browser, 'Aksi insiden K3', $location);
+            $this->clickMenuItemByText($browser, 'Tindak Lanjut K3');
+            $browser->waitFor('#si-mitigation-status', 10);
+            $this->selectRadixOption($browser, '#si-mitigation-status', 'Selesai Dimitigasi');
+            $this->clickButtonByText($browser, 'Simpan Status K3', '[role="dialog"]');
+
+            $browser->waitUntilMissing('#si-mitigation-status', 10);
+            $this->assertPersistedAfterReload($browser, $location);
 
             $this->assertNoSevereConsoleErrors($browser);
         });

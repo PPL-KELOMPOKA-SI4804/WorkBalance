@@ -18,7 +18,25 @@ class Pbi07WorkSurveyDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_employee_submits_survey_and_manager_views_aggregate(): void
+    public function test_positive_admin_creates_active_survey_and_persists_after_reload(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'admin');
+            $this->visitWorkspaceRoute($browser, '/admin/surveys', 'Buat Survei');
+            $this->clickButtonByText($browser, 'Buat Survei');
+            $browser->waitFor('#survey-title', 10);
+            $this->setReactInputValue($browser, '#survey-title', 'Survei Iklim Kerja Dusk PBI07');
+            $this->setReactInputValue($browser, '#survey-description', 'Survei dibuat melalui UI oleh Admin.');
+            $this->clickButtonByText($browser, 'Buat Survei', '[role="dialog"]');
+
+            $browser->waitForText('Survei Iklim Kerja Dusk PBI07', 15);
+            $this->assertPersistedAfterReload($browser, 'Survei Iklim Kerja Dusk PBI07');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_employee_submits_and_updates_survey_and_manager_views_aggregate(): void
     {
         $this->browse(function (Browser $browser) {
             $activeSurvey = WorkSurvey::create([
@@ -31,22 +49,19 @@ class Pbi07WorkSurveyDuskTest extends DuskTestCase
             $this->loginAsRole($browser, 'employee');
             $this->visitWorkspaceRoute($browser, '/employee/surveys', $activeSurvey->title);
 
-            $browser->waitUntil(
-                "document.querySelector('tr button[aria-label=\"Aksi survei\"]') !== null",
-                10
-            );
-            $this->openRadixTrigger($browser, 'button[aria-label="Aksi survei"]', '[role="menu"]')
-                ->script(
-                    "const item = Array.from(document.querySelectorAll('[role=\"menuitem\"]')).find(
-                        (el) => el.textContent && (el.textContent.includes('Isi Survei') || el.textContent.includes('Perbarui Jawaban'))
-                     );
-                     if (!item) throw new Error('Survey response menuitem not found');
-                     item.click();"
-                );
+            $this->openRowActionsMenu($browser, 'Aksi survei', $activeSurvey->title);
+            $this->clickMenuItemByText($browser, 'Isi Survei');
 
             $browser->waitFor('#survey-response-comments', 10);
-            $this->setReactInputValue($browser, '#survey-response-comments', 'Komentar positif pengujian PBI-07.');
+            $this->setReactInputValue($browser, '#survey-response-comments', 'Komentar positif awal PBI-07.');
             $this->clickButtonByText($browser, 'Kirim Jawaban', '[role="dialog"]');
+            $browser->waitUntilMissing('#survey-response-comments', 10);
+
+            $this->openRowActionsMenu($browser, 'Aksi survei', $activeSurvey->title);
+            $this->clickMenuItemByText($browser, 'Perbarui Jawaban');
+            $browser->waitFor('#survey-response-comments', 10);
+            $this->setReactInputValue($browser, '#survey-response-comments', 'Komentar positif diperbarui PBI-07.');
+            $this->clickButtonByText($browser, 'Perbarui Jawaban', '[role="dialog"]');
             $browser->waitUntilMissing('#survey-response-comments', 10);
 
             $this->loginAsRole($browser, 'manager');
@@ -57,7 +72,23 @@ class Pbi07WorkSurveyDuskTest extends DuskTestCase
         });
     }
 
-    public function test_negative_nfr02_blocks_individual_survey_comment_from_manager(): void
+    public function test_positive_manager_searches_surveys_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/surveys', 'Survei Kesejahteraan Dusk PBI07');
+
+            $this->searchDataTable($browser, 'kesejahteraan dusk pbi07', 'Cari judul atau periode');
+            $browser->waitForText('Survei Kesejahteraan Dusk PBI07', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI07', 'Cari judul atau periode');
+            $browser->waitUntilMissingText('Survei Kesejahteraan Dusk PBI07', 10);
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_negative_nfr02_blocks_individual_survey_comment_from_manager_list_and_detail(): void
     {
         $this->browse(function (Browser $browser) {
             $activeSurvey = WorkSurvey::create([
@@ -72,18 +103,8 @@ class Pbi07WorkSurveyDuskTest extends DuskTestCase
             $this->loginAsRole($browser, 'employee');
             $this->visitWorkspaceRoute($browser, '/employee/surveys', $activeSurvey->title);
 
-            $browser->waitUntil(
-                "document.querySelector('tr button[aria-label=\"Aksi survei\"]') !== null",
-                10
-            );
-            $this->openRadixTrigger($browser, 'button[aria-label="Aksi survei"]', '[role="menu"]')
-                ->script(
-                    "const item = Array.from(document.querySelectorAll('[role=\"menuitem\"]')).find(
-                        (el) => el.textContent && (el.textContent.includes('Isi Survei') || el.textContent.includes('Perbarui Jawaban'))
-                     );
-                     if (!item) throw new Error('Survey response menuitem not found');
-                     item.click();"
-                );
+            $this->openRowActionsMenu($browser, 'Aksi survei', $activeSurvey->title);
+            $this->clickMenuItemByText($browser, 'Isi Survei');
 
             $browser->waitFor('#survey-response-comments', 10);
             $this->setReactInputValue($browser, '#survey-response-comments', $privateComment);
@@ -93,6 +114,10 @@ class Pbi07WorkSurveyDuskTest extends DuskTestCase
             $this->loginAsRole($browser, 'manager');
             $this->visitWorkspaceRoute($browser, '/manager/surveys', $activeSurvey->title)
                 ->assertSee($activeSurvey->title)
+                ->assertDontSee($privateComment);
+
+            $browser->script("const row = Array.from(document.querySelectorAll('tbody tr')).find((r) => (r.textContent || '').includes('Survei Privasi Dusk PBI07')); if (row) row.click();");
+            $browser->waitFor('[role="dialog"]', 10)
                 ->assertDontSee($privateComment);
 
             $this->assertNoSevereConsoleErrors($browser);
