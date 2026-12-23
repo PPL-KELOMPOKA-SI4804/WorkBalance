@@ -243,4 +243,74 @@ class Pbi10ManagerDashboardTest extends TestCase
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('data.kpi_summary.active_employees_count', 5);
     }
+
+    public function test_dashboard_exposes_metric_provenance_and_respects_nfr07_dynamic_weights(): void
+    {
+        config([
+            'workbalance.decent_work.weights' => [
+                'workload' => 0.5,
+                'wlb' => 0.1,
+                'compensation' => 0.1,
+                'safety' => 0.1,
+                'voice' => 0.1,
+                'competency' => 0.1,
+            ],
+            'workbalance.decent_work.safety_severe_penalty' => 40.0,
+        ]);
+
+        $token = $this->issueJwt($this->manager);
+        $res = $this->withToken($token)
+            ->getJson('/api/v1/dashboard/manager?period_month=2026-10');
+
+        $res->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    'decent_work_meta' => [
+                        'thresholds' => ['good', 'needs_attention'],
+                        'safety_severe_penalty',
+                        'active_employees_count',
+                    ],
+                    'decent_work_dimensions' => [
+                        '*' => ['key', 'label', 'score', 'status_category', 'description', 'weight_pct', 'formula', 'source', 'inputs_summary'],
+                    ],
+                    'workload_risk_breakdown' => [
+                        'active_employees_count',
+                        'avg_score',
+                        'distribution' => ['high', 'medium', 'low', 'overridden'],
+                        'thresholds' => [
+                            'medium',
+                            'high',
+                            'normal_weekly_hours',
+                            'critical_weekly_hours',
+                            'max_daily_overtime',
+                            'max_weekly_overtime',
+                            'task_load_safe_ratio',
+                            'task_load_max_ratio',
+                            'deadline_window_days',
+                        ],
+                        'category_rule_note',
+                        'sub_indicators' => [
+                            '*' => ['key', 'label', 'avg_score', 'weight_pct', 'formula', 'source', 'inputs_summary'],
+                        ],
+                    ],
+                ],
+            ])
+            ->assertJsonCount(4, 'data.workload_risk_breakdown.sub_indicators')
+            ->assertJsonPath('data.decent_work_meta.safety_severe_penalty', 40)
+            ->assertJsonPath('data.decent_work_dimensions.0.weight_pct', 50);
+
+        // Verify weighted composite score matches dynamic NFR-07 weights
+        $dims = collect($res->json('data.decent_work_dimensions'));
+        $expectedWeighted = round($dims->sum(fn (array $d) => $d['score'] * ($d['weight_pct'] / 100.0)), 2);
+        $this->assertEqualsWithDelta($expectedWeighted, (float) $res->json('data.kpi_summary.decent_work_score'), 0.05);
+
+        // NFR-02 privacy check: provenance fields must not leak individual comments or employee names
+        $provenanceJson = json_encode([
+            'dimensions' => $res->json('data.decent_work_dimensions'),
+            'workload_risk_breakdown' => $res->json('data.workload_risk_breakdown'),
+        ]);
+        $this->assertStringNotContainsString('Pembagian sprint cukup terstruktur', $provenanceJson);
+        $this->assertStringNotContainsString('employee_id', $provenanceJson);
+        $this->assertStringNotContainsString('full_name', $provenanceJson);
+    }
 }

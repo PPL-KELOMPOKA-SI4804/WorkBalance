@@ -119,6 +119,8 @@ class ManagerDashboardService
             'departments' => $this->formatDepartmentOptions($datasets['all_departments']),
             'kpi_summary' => $kpiSummary,
             'decent_work_dimensions' => $decentWorkResult['dimensions'],
+            'decent_work_meta' => $decentWorkResult['meta'],
+            'workload_risk_breakdown' => $this->assembler->buildWorkloadRiskBreakdown($prioritiesAll, $context),
             'department_comparison' => $this->assembler->buildDepartmentComparison($departmentsToCompare, $datasets, $context),
             'employee_priorities' => $this->assembler->filterAndSortPriorities($prioritiesAll, $parsed['search']),
             'workplace_issues_summary' => $issuesSummary,
