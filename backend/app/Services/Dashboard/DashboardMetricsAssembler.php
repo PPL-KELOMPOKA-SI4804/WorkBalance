@@ -19,6 +19,7 @@ class DashboardMetricsAssembler
         private readonly WorkloadRiskPresenter $workloadPresenter,
         private readonly DecentWorkConfigProvider $configProvider,
         private readonly ManagerDashboardDataLoader $dataLoader,
+        private readonly DashboardProvenanceBuilder $provenanceBuilder,
     ) {}
 
     /**
@@ -113,50 +114,53 @@ class DashboardMetricsAssembler
         $empIds = $params['employee_ids'];
         $empCount = count($empIds);
         $inputs = $this->dataLoader->loadDecentWorkInputs($empIds, $params['period_month'], $params['department_id']);
+        $config = $this->configProvider->getModelConfig();
+        $meta = $this->configProvider->getDimensionMeta();
+        $weights = $config['normalized_weights'];
+        $thresholds = $config['thresholds'];
+        $severePenalty = (float) $config['safety_severe_penalty'];
 
-        $avgRisk = $params['priorities']->isNotEmpty() ? (float) $params['priorities']->avg('final_score') : 0.0;
-        $dimWorkload = round(min(100.0, max(0.0, 100.0 - $avgRisk)), 2);
-        $dimWlb = round(min(100.0, max(0.0, (float) ($params['survey']['converted_wlb_dimension_score'] ?? 0.0))), 2);
-        $dimComp = $empCount > 0 ? round(($inputs['comp_complete_count'] / $empCount) * 100.0, 2) : 0.0;
+        $rawDims = $this->provenanceBuilder->buildDecentWorkEntries($empCount, $inputs, $params, $severePenalty);
+        $dimensions = [];
+        $weightedTotal = 0.0;
 
-        $incidents = $inputs['incidents'];
-        $totalIncidents = $incidents->count();
-        $resolvedIncidents = $incidents->where('status', 'resolved')->count();
-        $safetySeverity = max(0.0, 100.0 - (50.0 * $incidents->where('severity', 'severe')->count()));
-        $safetyResolution = $totalIncidents > 0 ? (($resolvedIncidents / $totalIncidents) * 100.0) : 100.0;
-        $dimSafety = round(($safetySeverity + $safetyResolution) / 2.0, 2);
+        foreach ($rawDims as $entry) {
+            $key = $entry['key'];
+            $weight = (float) ($weights[$key] ?? (1.0 / 6.0));
+            $weightedTotal += $entry['score'] * $weight;
+            $dimensions[] = $this->makeDimension($key, $entry['label'], $entry['score'], [
+                'description' => $entry['description'],
+                'weight_pct' => round($weight * 100.0, 1),
+                'formula' => $entry['formula'],
+                'source' => $meta[$key]['source'] ?? '',
+                'inputs_summary' => $entry['inputs_summary'],
+                'thresholds' => $thresholds,
+            ]);
+        }
 
-        $issuePct = $params['total_issues'] > 0 ? (($params['resolved_issues'] / $params['total_issues']) * 100.0) : 100.0;
-        $surveyPct = (float) ($params['survey']['participation_rate'] ?? 0.0);
-        $dimVoice = round(($issuePct + $surveyPct) / 2.0, 2);
-
-        $trainingPct = $empCount > 0 ? (($inputs['trained_count'] / $empCount) * 100.0) : 0.0;
-        $competencies = $inputs['competencies'];
-        $totalComp = $competencies->count();
-        $metComp = $competencies->filter(fn ($c) => $c->current_level >= $c->target_level)->count();
-        $compTargetPct = $totalComp > 0 ? (($metComp / $totalComp) * 100.0) : 0.0;
-        $dimCompetency = round(($trainingPct + $compTargetPct) / 2.0, 2);
-
-        $dimensions = [
-            $this->makeDimension('workload', '1. Waktu Kerja & Beban', $dimWorkload, '100 dikurangi rata-rata skor Workload Risk pegawai.'),
-            $this->makeDimension('wlb', '2. Keseimbangan Kerja-Hidup', $dimWlb, $params['survey']['avg_wlb_score'] !== null
-                ? "Skor WLB survei agregat {$params['survey']['avg_wlb_score']} / 5."
-                : 'Menunggu pengisian survei periode berjalan.'),
-            $this->makeDimension('compensation', '3. Kelengkapan Kompensasi', $dimComp, "{$inputs['comp_complete_count']} dari {$empCount} pegawai memiliki catatan kompensasi lengkap."),
-            $this->makeDimension('safety', '4. Keselamatan Kerja (K3)', $dimSafety, $totalIncidents === 0
-                ? '0 insiden keselamatan tercatat pada periode ini.'
-                : "{$resolvedIncidents} dari {$totalIncidents} insiden selesai ditangani."),
-            $this->makeDimension('voice', '5. Suara Pekerja', $dimVoice, 'Rasio penyelesaian isu ('.round($issuePct, 1).'%) & partisipasi survei ('.round($surveyPct, 1).'%).'),
-            $this->makeDimension('competency', '6. Pengembangan Kompetensi', $dimCompetency, "{$inputs['trained_count']} dari {$empCount} pegawai mengikuti pelatihan; {$metComp}/{$totalComp} target kompetensi."),
-        ];
-
-        $finalScore = round(collect($dimensions)->avg('score') ?? 0.0, 2);
+        $finalScore = round(min(100.0, max(0.0, $weightedTotal)), 2);
 
         return [
             'final_score' => $finalScore,
-            'status_category' => $this->configProvider->resolveStatusCategory($finalScore),
+            'status_category' => $this->configProvider->resolveStatusCategory($finalScore, $thresholds),
             'dimensions' => $dimensions,
+            'meta' => [
+                'thresholds' => $thresholds,
+                'safety_severe_penalty' => $severePenalty,
+                'active_employees_count' => $empCount,
+            ],
         ];
+    }
+
+    /**
+     * Build team-average Workload Risk breakdown and threshold metadata for provenance inspection.
+     *
+     * @param  Collection<int, array<string, mixed>>  $priorities
+     * @return array<string, mixed>
+     */
+    public function buildWorkloadRiskBreakdown(Collection $priorities, WorkloadPeriodContext $context): array
+    {
+        return $this->provenanceBuilder->buildWorkloadRiskBreakdown($priorities, $context);
     }
 
     /**
@@ -294,16 +298,21 @@ class DashboardMetricsAssembler
     }
 
     /**
+     * @param  array<string, mixed>  $meta
      * @return array<string, mixed>
      */
-    private function makeDimension(string $key, string $label, float $score, string $description): array
+    private function makeDimension(string $key, string $label, float $score, array $meta): array
     {
         return [
             'key' => $key,
             'label' => $label,
             'score' => $score,
-            'status_category' => $this->configProvider->resolveStatusCategory($score),
-            'description' => $description,
+            'status_category' => $this->configProvider->resolveStatusCategory($score, $meta['thresholds'] ?? null),
+            'description' => $meta['description'],
+            'weight_pct' => $meta['weight_pct'],
+            'formula' => $meta['formula'],
+            'source' => $meta['source'],
+            'inputs_summary' => $meta['inputs_summary'],
         ];
     }
 

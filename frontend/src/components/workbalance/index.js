@@ -26,6 +26,7 @@ export {
 } from './EntityIdentity';
 export {
   DecentWorkDonutChart,
+  WorkloadRiskDonutChart,
   WorkHoursBarChart,
   WorkloadTrendAreaChart,
   PerformanceLineChart,

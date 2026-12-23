@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
@@ -9,6 +9,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 
+let savedDesktopSidebarScrollTop = 0;
+
 export function SidebarNav({
   dashboardItem,
   groups,
@@ -18,6 +20,7 @@ export function SidebarNav({
   layoutScope = 'desktop',
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const navScrollRef = useRef(null);
 
   const [openGroups, setOpenGroups] = useState(() => {
     const initial = {};
@@ -45,6 +48,21 @@ export function SidebarNav({
     });
   }, [groups, pathname]);
 
+  useLayoutEffect(() => {
+    if (layoutScope !== 'desktop' || !navScrollRef.current) {
+      return;
+    }
+    if (savedDesktopSidebarScrollTop > 0) {
+      navScrollRef.current.scrollTop = savedDesktopSidebarScrollTop;
+    }
+  }, [layoutScope, pathname, collapsed]);
+
+  const handleNavScroll = (event) => {
+    if (layoutScope === 'desktop') {
+      savedDesktopSidebarScrollTop = event.currentTarget.scrollTop;
+    }
+  };
+
   const toggleGroup = (id) => {
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -54,6 +72,9 @@ export function SidebarNav({
 
   return (
     <div
+      ref={navScrollRef}
+      onScroll={handleNavScroll}
+      data-slot="sidebar-nav-scroll"
       className={cn(
         'flex flex-1 flex-col overflow-x-hidden overflow-y-auto',
         collapsed
