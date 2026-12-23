@@ -196,6 +196,35 @@ npm run build
 
 Catatan untuk clone lama: project dulu berada di folder `workbalance/` sebelum dipindah ke root repo. Jika folder `workbalance/` masih muncul sebagai untracked (isinya hanya `vendor/`, `node_modules/`, `dist/`, cache, dan `.env` lama), folder itu aman dihapus. Kode yang dipakai ada di `backend/` dan `frontend/`.
 
+## Deployment (Supabase PostgreSQL + Vercel Services)
+
+Aplikasi sudah kompatibel dengan **PostgreSQL (Supabase)** sambil tetap mendukung MySQL lokal dan SQLite pengujian.
+
+### 1. Database: Supabase PostgreSQL (`ap-southeast-1` Singapore)
+
+- Buat proyek Supabase di region **Singapore (`ap-southeast-1`)**.
+- Ambil kredensial **Supavisor Session Pooler (port `5432`, IPv4)** agar mendukung prepared statements dan tipe boolean strict PostgreSQL.
+- Gunakan skema privat `DB_SCHEMA=workbalance` (bukan `public`) agar tabel internal tidak terekspos ke PostgREST Data API (menjaga NFR-01 & NFR-02).
+- Dari folder `backend/`, jalankan migrasi dan seeder awal (`MidSizeCompanySeeder`) sekali setelah env Supabase diset:
+  ```bash
+  php artisan migrate --force
+  php artisan db:seed --class=MidSizeCompanySeeder --force
+  ```
+
+### 2. Primary: Full Vercel (`vercel.json` di root repo)
+
+Konfigurasi root `vercel.json` menggunakan **Vercel Services (Beta)** dan **Container Images (`backend/Dockerfile.vercel`, FrankenPHP PHP 8.4)** di region `sin1` (Singapore):
+- Import repo dari **root directory** (jangan arahkan ke `frontend/`).
+- Set environment variables backend di Vercel Project Settings: `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `JWT_SECRET`, `APP_TIMEZONE=Asia/Jakarta`, `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT=5432`, `DB_DATABASE=postgres`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SCHEMA=workbalance`, `DB_SSLMODE=require`, `LOG_CHANNEL=stderr`, `CACHE_STORE=file`, `SESSION_DRIVER=array`, `QUEUE_CONNECTION=sync`.
+- Frontend & API berjalan *same-origin* (`/api/v1`), sehingga `VITE_API_BASE_URL` cukup dibiarkan kosong.
+
+### 3. Fallback: Render Free Docker (Singapore) + Vercel Frontend
+
+Jika memilih platform GA non-beta untuk backend:
+- Deploy backend lewat Blueprint `render.yaml` (`rootDir: backend`, `Dockerfile.vercel`, region `singapore`, plan `free`, otomatis menjalankan `migrate` & `MidSizeCompanySeeder` saat `RUN_MIGRATIONS=true`).
+- Deploy frontend secara terpisah dengan Root Directory `frontend/` (menggunakan `frontend/vercel.json`) dan set `VITE_API_BASE_URL=https://<render-url>/api/v1`.
+- Set `CORS_ALLOWED_ORIGINS=https://<vercel-url>` di Render.
+
 ## Product backlog
 
 Backlog ditulis sebagai user story dengan estimasi dalam hari kerja. Pengembangan memakai Scrum (Beck dkk., 2001; Schwaber & Sutherland, 2020) dalam tiga sprint, dan setiap sprint ditutup dengan Sprint Review dan Sprint Retrospective.

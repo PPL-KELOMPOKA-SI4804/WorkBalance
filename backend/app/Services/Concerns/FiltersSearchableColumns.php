@@ -23,26 +23,27 @@ trait FiltersSearchableColumns
         }
 
         $term = trim($rawSearch);
-        // Escape SQL LIKE wildcards using '!' so '%' and '_' are matched literally on MySQL & SQLite.
+        // Escape SQL LIKE wildcards using '!' so '%' and '_' are matched literally across pgsql/mysql/sqlite.
         $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term);
         $pattern = "%{$escaped}%";
+        $operator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
 
-        $query->where(function (Builder $q) use ($pattern, $columns, $relationColumns): void {
+        $query->where(function (Builder $q) use ($pattern, $operator, $columns, $relationColumns): void {
             $grammar = $q->getGrammar();
 
             foreach ($columns as $column) {
                 $wrapped = $grammar->wrap($q->qualifyColumn($column));
-                $q->orWhereRaw("{$wrapped} LIKE ? ESCAPE '!'", [$pattern]);
+                $q->orWhereRaw("{$wrapped} {$operator} ? ESCAPE '!'", [$pattern]);
             }
 
             foreach ($relationColumns as $relation => $relCols) {
-                $q->orWhereHas($relation, function (Builder $rq) use ($pattern, $relCols): void {
-                    $rq->where(function (Builder $inner) use ($pattern, $relCols): void {
+                $q->orWhereHas($relation, function (Builder $rq) use ($pattern, $operator, $relCols): void {
+                    $rq->where(function (Builder $inner) use ($pattern, $operator, $relCols): void {
                         $innerGrammar = $inner->getGrammar();
 
                         foreach ($relCols as $col) {
                             $wrapped = $innerGrammar->wrap($inner->qualifyColumn($col));
-                            $inner->orWhereRaw("{$wrapped} LIKE ? ESCAPE '!'", [$pattern]);
+                            $inner->orWhereRaw("{$wrapped} {$operator} ? ESCAPE '!'", [$pattern]);
                         }
                     });
                 });

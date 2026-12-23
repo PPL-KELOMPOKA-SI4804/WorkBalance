@@ -154,10 +154,11 @@ class TaskAssignmentService
 
         if (! empty($filters['search'])) {
             $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search): void {
-                $q->whereHas('task', fn ($tq) => $tq->where('title', 'like', "%{$search}%"))
-                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', 'like', "%{$search}%")->orWhere('employee_code', 'like', "%{$search}%"))
-                    ->orWhereHas('assigner', fn ($aq) => $aq->where('full_name', 'like', "%{$search}%"));
+            $like = $this->likeOperator($query);
+            $query->where(function ($q) use ($search, $like): void {
+                $q->whereHas('task', fn ($tq) => $tq->where('title', $like, "%{$search}%"))
+                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', $like, "%{$search}%")->orWhere('employee_code', $like, "%{$search}%"))
+                    ->orWhereHas('assigner', fn ($aq) => $aq->where('full_name', $like, "%{$search}%"));
             });
         }
         if (! empty($filters['task_id'])) {

@@ -48,7 +48,15 @@ trait AppliesServiceListQueries
     }
 
     /**
-     * Apply LIKE search over direct columns and optional relation callback.
+     * Resolve case-insensitive LIKE operator for the active database driver.
+     */
+    protected function likeOperator(Builder $query): string
+    {
+        return $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+    }
+
+    /**
+     * Apply LIKE/ILIKE search over direct columns and optional relation callback.
      *
      * @param  array<int, string>  $columns
      */
@@ -63,10 +71,12 @@ trait AppliesServiceListQueries
             return;
         }
 
-        $query->where(function (Builder $q) use ($needle, $columns, $extra): void {
+        $like = $this->likeOperator($query);
+
+        $query->where(function (Builder $q) use ($needle, $like, $columns, $extra): void {
             foreach ($columns as $index => $col) {
                 $method = $index === 0 ? 'where' : 'orWhere';
-                $q->{$method}($col, 'like', "%{$needle}%");
+                $q->{$method}($col, $like, "%{$needle}%");
             }
 
             if ($extra !== null) {
@@ -76,7 +86,7 @@ trait AppliesServiceListQueries
     }
 
     /**
-     * Apply LIKE search over direct columns plus employee/department identity fields on a named relation.
+     * Apply LIKE/ILIKE search over direct columns plus employee/department identity fields on a named relation.
      *
      * @param  array<int, string>  $directColumns
      */
@@ -86,13 +96,15 @@ trait AppliesServiceListQueries
         string $employeeRelation,
         array $directColumns = []
     ): void {
-        $this->applyDirectColumnsSearch($query, $search, $directColumns, function (Builder $q, string $needle) use ($employeeRelation): void {
-            $q->orWhereHas($employeeRelation, function (Builder $eq) use ($needle): void {
-                $eq->where('full_name', 'like', "%{$needle}%")
-                    ->orWhere('employee_code', 'like', "%{$needle}%");
-            })->orWhereHas('department', function (Builder $dq) use ($needle): void {
-                $dq->where('name', 'like', "%{$needle}%")
-                    ->orWhere('code', 'like', "%{$needle}%");
+        $like = $this->likeOperator($query);
+
+        $this->applyDirectColumnsSearch($query, $search, $directColumns, function (Builder $q, string $needle) use ($employeeRelation, $like): void {
+            $q->orWhereHas($employeeRelation, function (Builder $eq) use ($needle, $like): void {
+                $eq->where('full_name', $like, "%{$needle}%")
+                    ->orWhere('employee_code', $like, "%{$needle}%");
+            })->orWhereHas('department', function (Builder $dq) use ($needle, $like): void {
+                $dq->where('name', $like, "%{$needle}%")
+                    ->orWhere('code', $like, "%{$needle}%");
             });
         });
     }

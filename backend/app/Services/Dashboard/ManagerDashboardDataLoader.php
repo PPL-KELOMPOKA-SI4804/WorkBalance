@@ -204,8 +204,13 @@ class ManagerDashboardDataLoader
                 ->whereIn('employee_id', $employeeIds)->distinct('employee_id')->count('employee_id')
             : 0;
 
+        $monthDate = Carbon::createFromFormat('Y-m', $periodMonth);
+        $monthStart = $monthDate->copy()->startOfMonth()->toDateString();
+        $monthEnd = $monthDate->copy()->endOfMonth()->toDateString();
+
         $incidents = SafetyIncident::query()
-            ->where('incident_date', 'like', "{$periodMonth}%")
+            ->whereDate('incident_date', '>=', $monthStart)
+            ->whereDate('incident_date', '<=', $monthEnd)
             ->when($departmentId !== null, fn ($q) => $q->where('department_id', $departmentId))
             ->get(['severity', 'status']);
 

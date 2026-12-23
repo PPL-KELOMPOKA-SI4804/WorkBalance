@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'survey.privacy' => SurveyPrivacyGuard::class,
@@ -85,7 +87,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (QueryException $e, Request $request) {
             if ($request->is('api/*') || $request->expectsJson()) {
                 $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
-                $isConstraintViolation = in_array($sqlState, ['23000', '23503', '23505'], true);
+                $isConstraintViolation = in_array($sqlState, ['23000', '23503', '23505', '23514'], true);
 
                 return response()->json([
                     'status' => 'error',

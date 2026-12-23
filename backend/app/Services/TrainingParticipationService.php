@@ -126,9 +126,10 @@ class TrainingParticipationService
     {
         if (! empty($filters['search'])) {
             $search = trim((string) $filters['search']);
-            $query->where(function ($q) use ($search): void {
-                $q->whereHas('training', fn ($tq) => $tq->where('title', 'like', "%{$search}%")->orWhere('category', 'like', "%{$search}%")->orWhere('provider', 'like', "%{$search}%"))
-                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', 'like', "%{$search}%")->orWhere('employee_code', 'like', "%{$search}%"));
+            $like = $this->likeOperator($query);
+            $query->where(function ($q) use ($search, $like): void {
+                $q->whereHas('training', fn ($tq) => $tq->where('title', $like, "%{$search}%")->orWhere('category', $like, "%{$search}%")->orWhere('provider', $like, "%{$search}%"))
+                    ->orWhereHas('employee', fn ($eq) => $eq->where('full_name', $like, "%{$search}%")->orWhere('employee_code', $like, "%{$search}%"));
             });
         }
         if (! empty($filters['training_id'])) {

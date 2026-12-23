@@ -29,11 +29,13 @@ class TaskService
             ->with(['department', 'creator.position'])
             ->withCount('assignments');
 
-        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['title', 'description'], function (Builder $q, string $search): void {
-            $q->orWhereHas('department', function (Builder $dq) use ($search): void {
-                $dq->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%");
-            })->orWhereHas('creator', fn (Builder $cq) => $cq->where('full_name', 'like', "%{$search}%"));
+        $like = $this->likeOperator($query);
+
+        $this->applyDirectColumnsSearch($query, $filters['search'] ?? null, ['title', 'description'], function (Builder $q, string $search) use ($like): void {
+            $q->orWhereHas('department', function (Builder $dq) use ($search, $like): void {
+                $dq->where('name', $like, "%{$search}%")
+                    ->orWhere('code', $like, "%{$search}%");
+            })->orWhereHas('creator', fn (Builder $cq) => $cq->where('full_name', $like, "%{$search}%"));
         });
 
         if (! empty($filters['department_id'])) {
