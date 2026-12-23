@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AnimatedNumber } from './AnimatedNumber';
 import { StatusBadge } from './StatusBadge';
@@ -32,11 +33,24 @@ export function HeroBentoCard({
       <div className="grid grid-cols-1 divide-y divide-border border-b border-border sm:grid-cols-2 sm:divide-y-0 xl:col-span-5 xl:border-r xl:border-b-0">
         {safeMetrics.map((item, index) => {
           const Icon = item.icon;
+          const isInteractive = typeof item.onClick === 'function';
+          const CellTag = isInteractive ? 'button' : 'div';
+          const cellProps = isInteractive
+            ? {
+                type: 'button',
+                onClick: item.onClick,
+                'aria-label': item.ariaLabel || `Lihat asal metrik ${item.label}`,
+              }
+            : {};
+
           return (
-            <div
+            <CellTag
               key={item.key || item.label || index}
+              {...cellProps}
               className={cn(
                 'group flex flex-col justify-between gap-3.5 p-4 transition-colors duration-150 hover:bg-[var(--ds-surface-raised-hovered)] sm:p-5',
+                isInteractive &&
+                  'w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                 CELL_BORDER_CLASSES[index] || ''
               )}
             >
@@ -46,7 +60,13 @@ export function HeroBentoCard({
                     <Icon aria-hidden="true" className="size-4" />
                   </span>
                 )}
-                {item.topRight}
+                {item.topRight ??
+                  (isInteractive ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ds-text-subtlest)] transition-colors group-hover:text-[var(--ds-link)]">
+                      <Info aria-hidden="true" className="size-3.5" />
+                      <span>Asal skor</span>
+                    </span>
+                  ) : null)}
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -83,7 +103,7 @@ export function HeroBentoCard({
                   )}
                 </div>
               </div>
-            </div>
+            </CellTag>
           );
         })}
       </div>

@@ -28,6 +28,7 @@ import EmployeeRiskDetailSheet from '@/features/dashboard/EmployeeRiskDetailShee
 import ManagerActionableRow from '@/features/dashboard/ManagerActionableRow';
 import { buildManagerEmployeeColumns } from '@/features/dashboard/managerDashboardColumns';
 import ManagerInsightsSidebar from '@/features/dashboard/ManagerInsightsSidebar';
+import MetricProvenanceSheet from '@/features/dashboard/MetricProvenanceSheet';
 import { useManagerDashboard } from '@/features/dashboard/useManagerDashboard';
 
 export default function ManagerDashboardPage() {
@@ -236,8 +237,13 @@ export default function ManagerDashboardPage() {
               <ManagerInsightsSidebar
                 kpi={state.kpi}
                 periodMonth={state.activeFiltersMeta.period_month}
+                periodWeek={state.activeFiltersMeta.period_week}
                 dimensions={state.dimensions}
+                workloadBreakdown={state.workloadBreakdown}
                 surveySummary={state.surveySummary}
+                activeDonutMetric={state.donutMetric}
+                onDonutMetricChange={state.setDonutMetric}
+                onOpenMetricProvenance={state.setProvenanceMetric}
               />
             </section>
 
@@ -255,6 +261,18 @@ export default function ManagerDashboardPage() {
         employee={state.selectedEmployee}
         routePrefix={routePrefix}
         onClose={() => state.setSelectedEmployee(null)}
+      />
+
+      <MetricProvenanceSheet
+        metricKey={state.provenanceMetric}
+        kpi={state.kpi}
+        dimensions={state.dimensions}
+        decentWorkMeta={state.decentWorkMeta}
+        workloadBreakdown={state.workloadBreakdown}
+        filtersMeta={state.activeFiltersMeta}
+        scopeLabel={state.activeScopeLabel}
+        routePrefix={routePrefix}
+        onClose={() => state.setProvenanceMetric(null)}
       />
     </AppShell>
   );

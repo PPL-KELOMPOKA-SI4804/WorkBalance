@@ -28,6 +28,8 @@ export function useManagerDashboard({ user, routePrefix }) {
   const [riskFilter, setRiskFilter] = useState(ALL_VALUE);
   const [deptView, setDeptView] = useState('chart');
   const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [donutMetric, setDonutMetric] = useState('decent-work');
+  const [provenanceMetric, setProvenanceMetric] = useState(null);
 
   const loadDashboard = useCallback(async (options) => {
     const silent = Boolean(options?.silent);
@@ -68,12 +70,20 @@ export function useManagerDashboard({ user, routePrefix }) {
   const departments = dashboard?.departments || [];
   const kpi = dashboard?.kpi_summary || {};
   const dimensions = dashboard?.decent_work_dimensions || [];
+  const decentWorkMeta = dashboard?.decent_work_meta || null;
+  const workloadBreakdown = dashboard?.workload_risk_breakdown || null;
   const departmentComparison = dashboard?.department_comparison || [];
   const employeePrioritiesAll = dashboard?.employee_priorities || [];
   const issuesSummary = dashboard?.workplace_issues_summary || EMPTY_ISSUES_SUMMARY;
   const surveySummary = dashboard?.survey_wellbeing_summary || {};
   const priorityHighlights = dashboard?.priority_highlights || [];
   const activeFiltersMeta = dashboard?.filters || {};
+
+  const activeScopeLabel = useMemo(() => {
+    if (!departmentFilter) return 'Semua Departemen';
+    const found = departments.find((dept) => String(dept.id) === String(departmentFilter));
+    return found ? `${found.code} - ${found.name}` : 'Departemen Terpilih';
+  }, [departmentFilter, departments]);
 
   const filteredEmployeePriorities = useMemo(() => {
     if (!riskFilter || riskFilter === ALL_VALUE) return employeePrioritiesAll;
@@ -124,6 +134,7 @@ export function useManagerDashboard({ user, routePrefix }) {
         unit: '/ 100',
         icon: Activity,
         status: kpi.workload_risk_category || 'low',
+        onClick: () => setProvenanceMetric('workload-risk'),
       },
       {
         key: 'high-risk',
@@ -142,6 +153,7 @@ export function useManagerDashboard({ user, routePrefix }) {
         unit: '/ 100',
         icon: ShieldCheck,
         status: kpi.decent_work_category || 'needs_attention',
+        onClick: () => setProvenanceMetric('decent-work'),
       },
       {
         key: 'issues-deadlines',
@@ -164,6 +176,9 @@ export function useManagerDashboard({ user, routePrefix }) {
     departments,
     kpi,
     dimensions,
+    decentWorkMeta,
+    workloadBreakdown,
+    activeScopeLabel,
     departmentComparison,
     filteredEmployeePriorities,
     deptChartData,
@@ -184,6 +199,10 @@ export function useManagerDashboard({ user, routePrefix }) {
     setDeptView,
     selectedEmployee,
     setSelectedEmployee,
+    donutMetric,
+    setDonutMetric,
+    provenanceMetric,
+    setProvenanceMetric,
     hasActiveFilters,
     resetFilters,
     resolveContextualRoute,

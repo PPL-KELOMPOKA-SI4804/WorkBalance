@@ -109,6 +109,101 @@ export function DecentWorkDonutChart({
   );
 }
 
+const WORKLOAD_RISK_META = {
+  low: {
+    label: 'Risiko Rendah',
+    color: 'var(--ds-chart-green-bold)',
+    textClass: 'text-success',
+  },
+  medium: {
+    label: 'Risiko Sedang',
+    color: 'var(--ds-chart-orange-bold)',
+    textClass: 'text-warning',
+  },
+  high: {
+    label: 'Risiko Tinggi',
+    color: 'var(--ds-chart-red-bold)',
+    textClass: 'text-danger',
+  },
+};
+
+export function WorkloadRiskDonutChart({
+  score = 0,
+  category = 'low',
+  isOverridden = false,
+  className,
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const clamped = Math.min(100, Math.max(0, Number(score || 0)));
+  const meta = WORKLOAD_RISK_META[category] || WORKLOAD_RISK_META.low;
+
+  const chartData = [
+    { name: 'Skor Risiko', value: Number(clamped.toFixed(1)), fill: meta.color },
+    {
+      name: 'Ruang Aman',
+      value: Number((100 - clamped).toFixed(1)),
+      fill: 'var(--ds-background-neutral)',
+    },
+  ];
+
+  const chartConfig = {
+    score: { label: 'Workload Risk', color: meta.color },
+  };
+
+  return (
+    <div
+      data-slot="workload-risk-donut"
+      className={cn('relative mx-auto flex size-52 items-center justify-center', className)}
+    >
+      <ChartContainer config={chartConfig} className="size-52 aspect-square">
+        <PieChart>
+          <ChartTooltip
+            cursor={false}
+            content={<ChartTooltipContent hideLabel />}
+          />
+          <Pie
+            data={chartData}
+            dataKey="value"
+            nameKey="name"
+            cx="50%"
+            cy="50%"
+            innerRadius="68%"
+            outerRadius="92%"
+            startAngle={90}
+            endAngle={-270}
+            paddingAngle={2}
+            cornerRadius={4}
+            stroke="none"
+            isAnimationActive={!prefersReducedMotion}
+            animationDuration={220}
+            animationEasing="ease-out"
+          >
+            {chartData.map((entry) => (
+              <Cell key={entry.name} fill={entry.fill} />
+            ))}
+          </Pie>
+        </PieChart>
+      </ChartContainer>
+
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+        <AnimatedNumber
+          value={clamped}
+          decimals={1}
+          className="text-[32px] leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums"
+        />
+        <span className={cn('mt-1.5 text-xs font-semibold', meta.textClass)}>
+          {meta.label}
+        </span>
+        {isOverridden && (
+          <span className="mt-0.5 text-[11px] font-medium text-danger">
+            Override PP 35
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function WorkHoursBarChart({
   data = [],
   xKey = 'label',
