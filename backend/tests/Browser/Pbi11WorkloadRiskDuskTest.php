@@ -17,7 +17,7 @@ class Pbi11WorkloadRiskDuskTest extends DuskTestCase
 {
     use InteractsWithWorkBalance;
 
-    public function test_positive_manager_recalculates_workload_risk_with_non_punitive_labels_and_employee_views_summary(): void
+    public function test_positive_manager_recalculates_workload_risk_with_non_punitive_labels(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'manager');
@@ -28,21 +28,60 @@ class Pbi11WorkloadRiskDuskTest extends DuskTestCase
                 ->assertDontSee('Kinerja Buruk')
                 ->assertDontSee('Pegawai Bermasalah');
 
-            $this->loginAsRole($browser, 'employee');
-            $this->visitWorkspaceRoute($browser, '/employee/workload-risk', 'Alya Permata');
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_searches_workload_risk_and_sees_empty_state(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/workload-risk', 'Alya Permata');
+
+            $this->searchDataTable($browser, 'alya', 'Cari');
+            $browser->waitForText('Alya Permata', 10);
+
+            $this->searchDataTable($browser, 'ZZZ_TIDAK_ADA_PBI11', 'Cari');
+            $browser->waitUntilMissingText('Alya Permata', 10);
 
             $this->assertNoSevereConsoleErrors($browser);
         });
     }
 
-    public function test_negative_employee_cannot_recalculate_or_access_manager_workload_risk(): void
+    public function test_positive_manager_opens_employee_workload_risk_detail_sheet(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/workload-risk', 'Alya Permata');
+
+            $browser->script("const row = Array.from(document.querySelectorAll('tbody tr')).find((r) => (r.textContent || '').includes('Alya Permata')); if (row) row.click();");
+            $browser->waitFor('[role="dialog"]', 10)
+                ->assertSee('Alya Permata');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_employee_views_personal_workload_risk_summary(): void
     {
         $this->browse(function (Browser $browser) {
             $this->loginAsRole($browser, 'employee');
             $this->visitWorkspaceRoute($browser, '/employee/workload-risk', 'Alya Permata')
                 ->assertDontSee('Hitung Ulang');
 
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_negative_employee_is_blocked_from_manager_and_admin_workload_risk(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'employee');
             $browser->visit('/manager/workload-risk')
+                ->waitForLocation('/employee/dashboard', 15)
+                ->assertPathIs('/employee/dashboard');
+
+            $browser->visit('/admin/workload-risk')
                 ->waitForLocation('/employee/dashboard', 15)
                 ->assertPathIs('/employee/dashboard');
 

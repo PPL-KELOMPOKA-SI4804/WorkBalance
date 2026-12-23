@@ -33,6 +33,37 @@ class Pbi16WorkConditionReportsDuskTest extends DuskTestCase
         });
     }
 
+    public function test_positive_manager_generates_report_edits_preview_dialog_and_saves_changes(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/reports', 'Susun Laporan');
+
+            $this->clickButtonByText($browser, 'Susun Laporan');
+            $browser->waitFor('#rpt-modal-title', 15);
+            $this->setReactInputValue($browser, '#rpt-modal-title', 'Laporan Evaluasi Dusk PBI16');
+            $this->setReactInputValue($browser, '#rpt-modal-notes', 'Catatan eksekutif hasil pengujian E2E PBI-16.');
+            $this->clickButtonByText($browser, 'Simpan Perubahan', '[role="dialog"]');
+
+            $browser->waitUntilMissing('#rpt-modal-title', 10)
+                ->waitForText('Laporan Evaluasi Dusk PBI16', 10)
+                ->assertSee('Catatan eksekutif hasil pengujian E2E PBI-16.');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
+    public function test_positive_manager_views_department_summary_table_in_report(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $this->loginAsRole($browser, 'manager');
+            $this->visitWorkspaceRoute($browser, '/manager/reports', 'Evaluasi Kondisi Kerja per Departemen')
+                ->assertSee('NFR-02');
+
+            $this->assertNoSevereConsoleErrors($browser);
+        });
+    }
+
     public function test_negative_employee_and_guest_are_blocked_from_reports(): void
     {
         $this->browse(function (Browser $browser) {
