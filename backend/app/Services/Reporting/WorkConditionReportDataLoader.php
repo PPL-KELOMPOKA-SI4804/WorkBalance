@@ -31,8 +31,8 @@ class WorkConditionReportDataLoader
      */
     public function load(string $periodMonth, ?int $departmentId): array
     {
-        $monthStart = Carbon::createFromFormat('Y-m', $periodMonth)->startOfMonth()->toDateString();
-        $monthEnd = Carbon::createFromFormat('Y-m', $periodMonth)->endOfMonth()->toDateString();
+        $monthStart = Carbon::createFromFormat('!Y-m', $periodMonth)->startOfMonth()->toDateString();
+        $monthEnd = Carbon::createFromFormat('!Y-m', $periodMonth)->endOfMonth()->toDateString();
 
         $allDepartments = Department::query()
             ->withCount(['employees as active_employees_count' => fn ($q) => $q->where('status', 'active')])

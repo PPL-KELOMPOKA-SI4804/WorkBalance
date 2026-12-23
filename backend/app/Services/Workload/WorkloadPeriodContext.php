@@ -82,7 +82,7 @@ readonly class WorkloadPeriodContext
             $monthTrimmed = trim($requestedMonth);
             $weekStart = $monthTrimmed === now()->format('Y-m')
                 ? now()->startOfWeek()
-                : Carbon::createFromFormat('Y-m', $monthTrimmed)->endOfMonth()->startOfWeek();
+                : Carbon::createFromFormat('!Y-m', $monthTrimmed)->endOfMonth()->startOfWeek();
 
             return [$weekStart->format('o-\WW'), $monthTrimmed, $weekStart, $weekStart->copy()->endOfWeek()];
         }

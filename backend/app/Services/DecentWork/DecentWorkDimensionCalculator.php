@@ -176,8 +176,8 @@ class DecentWorkDimensionCalculator
      */
     private function loadDepartmentDatasets(array $deptIds, string $periodMonth): array
     {
-        $monthStart = Carbon::createFromFormat('Y-m', $periodMonth)->startOfMonth()->toDateString();
-        $monthEnd = Carbon::createFromFormat('Y-m', $periodMonth)->endOfMonth()->toDateString();
+        $monthStart = Carbon::createFromFormat('!Y-m', $periodMonth)->startOfMonth()->toDateString();
+        $monthEnd = Carbon::createFromFormat('!Y-m', $periodMonth)->endOfMonth()->toDateString();
 
         $activeEmployees = Employee::query()
             ->where('status', 'active')
